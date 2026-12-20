@@ -1,6 +1,6 @@
 // The progress engine: pure functions from (course, event log) to everything the app shows.
 // No UI, no storage, no clock reads. This is the main test seam (see CLAUDE.md).
-import { XP } from './config'
+import { RANKS, XP } from './config'
 
 export type CourseOutline = { units: { id: string; lessons: { id: string }[] }[] }
 
@@ -12,7 +12,8 @@ export type StepAnswered = Base & {
 }
 export type LessonCompleted = Base & { type: 'lesson_completed'; lessonId: string }
 export type GoalSet = Base & { type: 'goal_set'; goal: number }
-export type ProgressEvent = StepAnswered | LessonCompleted | GoalSet
+export type LabCompleted = Base & { type: 'lab_completed'; labId: string }
+export type ProgressEvent = StepAnswered | LessonCompleted | GoalSet | LabCompleted
 
 export type UnitStatus = 'locked' | 'current' | 'done'
 
@@ -23,7 +24,11 @@ export type Progress = {
   nextLesson: { unitId: string; lessonId: string } | null
   /** Steps whose answer had to be shown: they go into spaced review (#10). */
   needsReview: Set<string>
+  labsDone: Set<string>
+  rank: Rank
 }
+
+export type Rank = { name: string; next: { name: string; xp: number; unit: string; labs: number } | null }
 
 function stepXp(e: StepAnswered): number {
   if (!e.correct) return 0
@@ -36,6 +41,7 @@ function stepXp(e: StepAnswered): number {
 export function ledger(events: ProgressEvent[]): { event: ProgressEvent; xp: number }[] {
   const seen = new Set<string>()
   const finished = new Set<string>()
+  const labs = new Set<string>()
   const out: { event: ProgressEvent; xp: number }[] = []
   for (const e of events) {
     if (seen.has(e.id)) continue
@@ -45,6 +51,9 @@ export function ledger(events: ProgressEvent[]): { event: ProgressEvent; xp: num
     else if (e.type === 'lesson_completed' && !finished.has(e.lessonId)) {
       finished.add(e.lessonId)
       xp = XP.lessonBonus
+    } else if (e.type === 'lab_completed' && !labs.has(e.labId)) {
+      labs.add(e.labId)
+      xp = XP.lab
     }
     out.push({ event: e, xp })
   }
@@ -54,12 +63,14 @@ export function ledger(events: ProgressEvent[]): { event: ProgressEvent; xp: num
 export function progress(course: CourseOutline, events: ProgressEvent[]): Progress {
   const finished = new Set<string>()
   const needsReview = new Set<string>()
+  const labsDone = new Set<string>()
   let xp = 0
 
   for (const { event: e, xp: earned } of ledger(events)) {
     xp += earned
     if (e.type === 'step_answered' && e.help === 'answer') needsReview.add(e.stepId)
     if (e.type === 'lesson_completed') finished.add(e.lessonId)
+    if (e.type === 'lab_completed') labsDone.add(e.labId)
   }
 
   const known = new Set(course.units.flatMap((u) => u.lessons.map((l) => l.id)))
@@ -79,5 +90,16 @@ export function progress(course: CourseOutline, events: ProgressEvent[]): Progre
     previousDone = done
   }
 
-  return { xp, completedLessons, units, nextLesson, needsReview }
+  return { xp, completedLessons, units, nextLesson, needsReview, labsDone, rank: rankFor(xp, units, labsDone.size) }
+}
+
+function rankFor(xp: number, units: Record<string, UnitStatus>, labs: number): Rank {
+  let i = 0
+  while (i + 1 < RANKS.length) {
+    const r = RANKS[i + 1]
+    if (xp < r.xp || (r.unit && units[r.unit] !== 'done') || labs < r.labs) break
+    i++
+  }
+  const next = RANKS[i + 1]
+  return { name: RANKS[i].name, next: next ? { name: next.name, xp: next.xp, unit: next.unit ?? '', labs: next.labs } : null }
 }

@@ -96,6 +96,7 @@ describe('App: playing a lesson', () => {
     await userEvent.click(await screen.findByRole('button', { name: /start: print and variables/i }))
     await userEvent.click(screen.getByRole('button', { name: /check/i }))
     await userEvent.click(await screen.findByRole('button', { name: /finish lesson/i }))
+    while (screen.queryByRole('dialog')) await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /continue/i }))
     expect(await screen.findByRole('button', { name: /continue: clean up a line of text/i })).toBeInTheDocument()
     expect(screen.getByRole('listitem', { name: 'Print and variables, done' })).toBeInTheDocument()
     expect((await store.all()).map((e) => e.type)).toEqual(['step_answered', 'lesson_completed'])
@@ -129,5 +130,69 @@ describe('App: daily goal and streak', () => {
     await userEvent.click(screen.getByRole('button', { name: /20 of 20 XP today/i }))
     await userEvent.click(within(screen.getByRole('group', { name: /daily goal/i })).getByRole('button', { name: /serious/i }))
     expect(screen.getByRole('button', { name: /20 of 80 XP today/i })).toBeInTheDocument()
+  })
+})
+
+describe('App: celebrations and profile', () => {
+  const noon = () => new Date('2026-12-20T18:00:00Z')
+  const tz = 'America/Chicago'
+  const code = { id: 'c', type: 'code' as const, prompt: 'Go', starter: '', solution: '', checks: '', hints: [], alternatives: [] }
+  const twoLessons: Course = {
+    version: 1, harness: '',
+    units: [
+      {
+        id: 'access', title: 'Access', host: 'acc-01', labs: [],
+        lessons: [
+          { id: 'acc-l01', title: 'Print and variables', minutes: 5, steps: [{ ...code, id: 'c1' }] },
+          { id: 'acc-l02', title: 'Clean up a line of text', minutes: 6, steps: [{ ...code, id: 'c2' }] },
+        ],
+      },
+      { id: 'distribution', title: 'Distribution', host: 'dist-01', labs: [], lessons: [] },
+    ],
+  }
+  const seed = async (store: MemoryStore, xp: number) => {
+    await store.append({ id: 'g', type: 'goal_set', at: '2026-12-01T18:00:00Z', goal: 20 })
+    for (let i = 0; i < xp / 10; i++)
+      await store.append({ id: `x${i}`, type: 'step_answered', at: '2026-12-01T18:00:00Z', lessonId: 'acc-l01', stepId: `x${i}`, kind: 'code', correct: true, firstTry: false })
+  }
+  const finishNext = async () => {
+    await userEvent.click(await screen.findByRole('button', { name: /^(start|continue):/i }))
+    await userEvent.click(screen.getByRole('button', { name: /check/i }))
+    await userEvent.click(await screen.findByRole('button', { name: /finish lesson/i }))
+  }
+
+  it('finishing a lesson celebrates it with the XP earned, and hitting the goal too', async () => {
+    const store = new MemoryStore()
+    await seed(store, 0)
+    render(<App load={async () => twoLessons} openStore={async () => store} makeRunner={fakeRunner} clock={noon} timeZone={tz} />)
+    await finishNext()
+    const done = await screen.findByRole('dialog', { name: /lesson complete/i })
+    expect(done).toHaveTextContent('+25 XP') // 15 first-try code step + 10 lesson bonus
+    await userEvent.click(within(done).getByRole('button', { name: /continue/i }))
+    const goal = screen.getByRole('dialog', { name: /daily goal hit/i })
+    await userEvent.click(within(goal).getByRole('button', { name: /continue/i }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /continue: clean up a line of text/i })).toBeInTheDocument()
+  })
+
+  it('a promotion gets its own full-screen moment', async () => {
+    const store = new MemoryStore()
+    await seed(store, 480)
+    await store.append({ id: 'l1', type: 'lesson_completed', at: '2026-12-01T18:00:00Z', lessonId: 'acc-l01' })
+    render(<App load={async () => twoLessons} openStore={async () => store} makeRunner={fakeRunner} clock={noon} timeZone={tz} />)
+    await finishNext() // finishes Access and passes 500 XP
+    await userEvent.click(within(await screen.findByRole('dialog', { name: /lesson complete/i })).getByRole('button', { name: /continue/i }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: /daily goal hit/i })).getByRole('button', { name: /continue/i }))
+    expect(screen.getByRole('dialog', { name: /promoted to network engineer/i })).toBeInTheDocument()
+  })
+
+  it('opens the profile from home and comes back', async () => {
+    const store = new MemoryStore()
+    await seed(store, 40)
+    render(<App load={async () => twoLessons} openStore={async () => store} makeRunner={fakeRunner} clock={noon} timeZone={tz} />)
+    await userEvent.click(await screen.findByRole('button', { name: /profile/i }))
+    expect(screen.getByRole('heading', { name: 'NOC Tech' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /back/i }))
+    expect(screen.getByRole('list', { name: /skill map/i })).toBeInTheDocument()
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { daily } from './daily'
+import { daily, weeklyTotals } from './daily'
 import type { ProgressEvent } from './engine'
 
 // Each right first-try code step is 15 XP. Times are UTC; the learner is in Chicago unless stated.
@@ -124,5 +124,17 @@ describe('streak repair', () => {
 describe('calendar', () => {
   it('lists the days the goal was hit, for the profile calendar', () => {
     expect(daily(days([20, 0, 20]), now(3), TZ).goalDays).toEqual(['2026-12-01', '2026-12-03'])
+  })
+})
+
+describe('weekly totals', () => {
+  it('sums XP per Monday-to-Sunday week, newest last, including empty weeks', () => {
+    // Dec 1 2026 is a Tuesday. Weeks: Nov 30-Dec 6, Dec 7-13, Dec 14-20
+    const d = daily(days([20, 0, 0, 0, 0, 20, 30, 0, 0, 0, 0, 0, 0, 0, 45]), now(15), TZ)
+    expect(weeklyTotals(d.xpByDay, '2026-12-15', 3)).toEqual([
+      { weekOf: '2026-11-30', xp: 40 }, // Dec 1 and Dec 6
+      { weekOf: '2026-12-07', xp: 30 },
+      { weekOf: '2026-12-14', xp: 45 },
+    ])
   })
 })

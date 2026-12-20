@@ -19,3 +19,11 @@ export const STREAK = {
   bigDayMultiple: 3, // a day at 3x goal earns a freeze
   repairMultiple: 2, // 2x goal the day after a break restores the streak, once a calendar month
 } as const
+
+/** Ranks in order (spec S3). Each needs XP, a finished unit and labs, plus the rank before it. */
+export const RANKS = [
+  { name: 'NOC Tech', xp: 0, unit: null, labs: 0 },
+  { name: 'Network Engineer', xp: 500, unit: 'access', labs: 0 },
+  { name: 'Senior Network Engineer', xp: 1500, unit: 'distribution', labs: 0 },
+  { name: 'Automation Engineer', xp: 3500, unit: 'core', labs: 4 },
+] as const
