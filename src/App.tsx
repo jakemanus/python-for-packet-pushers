@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import './App.css'
 import { type Course, type Lesson, type Unit, fetchCourse } from './course/course'
 import { type ProgressEvent, progress } from './engine/engine'
@@ -16,6 +16,8 @@ import { quizLesson, quizRecorder } from './quiz/session'
 import { LessonPlayer, type PythonRunner } from './lesson/LessonPlayer'
 import { createBrowserRunner } from './runner/browser'
 import { type ProgressStore, openDeviceStore } from './store/store'
+import { syncLogs } from './store/sync'
+import type { Account, AccountState } from './account/account'
 
 const newEventId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`
 
@@ -25,13 +27,18 @@ type Props = {
   makeRunner?: (harness: string) => PythonRunner
   clock?: () => Date
   timeZone?: string
+  /** Sign-in and cloud sync; without one the app is guest-only. */
+  account?: Account | null
 }
 
 const deviceTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
 export default function App({
   load = fetchCourse, openStore = openDeviceStore, makeRunner = createBrowserRunner, clock = () => new Date(), timeZone = deviceTimeZone(),
+  account = null,
 }: Props) {
+  const [accountState, setAccountState] = useState<AccountState>(() => account?.state() ?? { status: 'guest' })
+  useEffect(() => account?.subscribe(setAccountState), [account])
   const [course, setCourse] = useState<Course | null>(null)
   const [store, setStore] = useState<ProgressStore | null>(null)
   const [runner, setRunner] = useState<PythonRunner | null>(null)
@@ -70,7 +77,31 @@ export default function App({
   const record = async (e: ProgressEvent) => {
     await store?.append(e) // saved first: what the screen shows is never ahead of the device
     setEvents((evs) => [...evs, e])
+    // then to the account in the background; if that fails (offline), the next sync carries it
+    account?.store()?.append(e).catch(() => {})
   }
+
+  // Sync is a union of the two logs: it merges a guest's progress on sign-in and catches up after offline use.
+  const sync = useCallback(async () => {
+    const cloud = account?.store()
+    if (!store || !cloud) return
+    try {
+      const { downloaded } = await syncLogs(store, cloud)
+      if (downloaded) setEvents(await store.all())
+    } catch {
+      // offline or the backend is unreachable: the device keeps everything, and we try again later
+    }
+  }, [account, store])
+  useEffect(() => {
+    // syncing with an external system: state only changes after the network answers
+    // oxlint-disable-next-line react/set-state-in-effect
+    if (accountState.status === 'signed_in') void sync()
+  }, [accountState, sync])
+  useEffect(() => {
+    const again = () => void sync()
+    window.addEventListener('online', again)
+    return () => window.removeEventListener('online', again)
+  }, [sync])
 
   const state = useMemo(() => (course ? progress(course, events) : null), [course, events])
   const selected =
@@ -156,6 +187,13 @@ export default function App({
         today={localDay(clock(), timeZone)}
         onPickGoal={pickGoal}
         onBack={() => setView('home')}
+        account={
+          account && {
+            state: accountState,
+            onSendLink: (email) => account.sendSignInLink(email),
+            onSignOut: () => void account.signOut(),
+          }
+        }
       />
     )
   }
