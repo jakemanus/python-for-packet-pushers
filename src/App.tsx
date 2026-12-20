@@ -81,6 +81,8 @@ export default function App({
     account?.store()?.append(e).catch(() => {})
   }
 
+  const googleAvailable = useCallback(() => account?.googleAvailable() ?? Promise.resolve(false), [account])
+
   // Sync is a union of the two logs: it merges a guest's progress on sign-in and catches up after offline use.
   const sync = useCallback(async () => {
     const cloud = account?.store()
@@ -192,6 +194,8 @@ export default function App({
             state: accountState,
             onSendLink: (email) => account.sendSignInLink(email),
             onSignOut: () => void account.signOut(),
+            googleAvailable,
+            onGoogle: () => account.signInWithGoogle(),
           }
         }
       />
