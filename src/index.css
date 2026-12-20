@@ -1,0 +1,15 @@
+/* Placeholder tokens; the real design system lands with ticket #3. */
+:root {
+  --bg: #0a1628;
+  --panel: #10213a;
+  --ink: #e8f0fa;
+  --muted: #8fa6c2;
+  --line: #24406a;
+  --signal: #39e58c;
+  --amber: #ffb020;
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, 'JetBrains Mono', 'Cascadia Code', Menlo, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.5 var(--sans); -webkit-tap-highlight-color: transparent; }

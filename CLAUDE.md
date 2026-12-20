@@ -1,0 +1,35 @@
+# Python for Packet Pushers
+
+A phone-first, gamified app that teaches Python through network engineering. Read `docs/SPEC.md` (also issue #1) and `GLOSSARY.md` before working, and the ADRs in `docs/adr/`.
+
+## Stack
+
+- App: TypeScript, React, Vite, installable PWA (`vite-plugin-pwa`). Learner code runs as real Python via Pyodide in a Web Worker.
+- Content: authored in Python, validated and exported to JSON by the content pipeline (arrives with #4).
+- Backend: Supabase (auth + Postgres with row-level security), arrives with #14.
+- Hosting: GitHub Pages, deployed by `.github/workflows/deploy.yml` on merge to `main`.
+
+## Commands
+
+- `npm run dev`: local dev server
+- `npm test`: unit tests (Vitest)
+- `npm run test:e2e`: end-to-end tests (Playwright, Pixel 7 viewport). Set `PW_CHROMIUM_PATH` to use a preinstalled Chromium.
+- `npm run lint`, `npm run typecheck`
+
+## How we work
+
+- One GitHub issue = one pull request. Branch `feat/<issue>-<slug>`. Jake merges; CI must be green.
+- Test-first for behaviour (Matt Pocock `tdd` skill): test through public interfaces, never internals.
+- The progress engine stays pure (no UI, no I/O) and is the main test seam.
+- Keep XP, goal and rank numbers in one config.
+- Never lose learner progress: lesson IDs are permanent.
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues on jakemanus/python-for-packet-pushers. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` at the root and `docs/adr/`. See `docs/agents/domain.md`.
