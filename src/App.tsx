@@ -1,31 +1,49 @@
 import { useEffect, useMemo, useState } from 'react'
 import './App.css'
-import { type Course, fetchCourse } from './course/course'
+import { type Course, type Lesson, fetchCourse } from './course/course'
 import { type ProgressEvent, progress } from './engine/engine'
 import { SkillMap } from './home/SkillMap'
+import { LessonPlayer, type PythonRunner } from './lesson/LessonPlayer'
+import { createBrowserRunner } from './runner/browser'
 import { type ProgressStore, openDeviceStore } from './store/store'
 
-type Props = { load?: () => Promise<Course>; openStore?: () => Promise<ProgressStore> }
+type Props = {
+  load?: () => Promise<Course>
+  openStore?: () => Promise<ProgressStore>
+  makeRunner?: (harness: string) => PythonRunner
+}
 
-export default function App({ load = fetchCourse, openStore = openDeviceStore }: Props) {
+export default function App({ load = fetchCourse, openStore = openDeviceStore, makeRunner = createBrowserRunner }: Props) {
   const [course, setCourse] = useState<Course | null>(null)
+  const [store, setStore] = useState<ProgressStore | null>(null)
+  const [runner, setRunner] = useState<PythonRunner | null>(null)
+  const [playing, setPlaying] = useState<Lesson | null>(null)
   const [events, setEvents] = useState<ProgressEvent[]>([])
   const [error, setError] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
 
   useEffect(() => {
     let live = true
-    Promise.all([load(), openStore().then((s) => s.all())])
-      .then(([c, evs]) => {
+    Promise.all([load(), openStore()])
+      .then(async ([c, s]) => {
+        const evs = await s.all()
         if (!live) return
         setCourse(c)
+        setStore(s)
+        // Start Python now, so it's warm by the first code step.
+        setRunner((r) => r ?? makeRunner(c.harness))
         setEvents(evs)
       })
       .catch((e: unknown) => live && setError(e instanceof Error ? e.message : String(e)))
     return () => {
       live = false
     }
-  }, [load, openStore])
+  }, [load, openStore, makeRunner])
+
+  const record = async (e: ProgressEvent) => {
+    setEvents((evs) => [...evs, e])
+    await store?.append(e)
+  }
 
   const state = useMemo(() => (course ? progress(course, events) : null), [course, events])
   const selected =
@@ -34,6 +52,18 @@ export default function App({ load = fetchCourse, openStore = openDeviceStore }:
     course?.units[0]
   const next = state?.nextLesson && course?.units.flatMap((u) => u.lessons).find((l) => l.id === state.nextLesson?.lessonId)
   const started = (state?.completedLessons.size ?? 0) > 0
+
+  if (playing && runner) {
+    return (
+      <LessonPlayer
+        lesson={playing}
+        runner={runner}
+        record={record}
+        onDone={() => setPlaying(null)}
+        onExit={() => setPlaying(null)}
+      />
+    )
+  }
 
   return (
     <main className="shell">
@@ -77,7 +107,7 @@ export default function App({ load = fetchCourse, openStore = openDeviceStore }:
 
       <footer className="dock">
         {next && (
-          <button type="button" className="primary">
+          <button type="button" className="primary" onClick={() => setPlaying(next)} disabled={!runner}>
             {started ? 'Continue' : 'Start'}: {next.title}
           </button>
         )}
