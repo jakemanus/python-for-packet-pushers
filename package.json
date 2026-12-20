@@ -13,7 +13,8 @@
     "test:e2e": "playwright test",
     "typecheck": "tsc -b --noEmit",
     "content": "cd content && python -m pfpp.build",
-    "test:content": "cd content && python -m pytest -q && python -m pfpp.build --check"
+    "test:content": "cd content && python -m pytest -q && python -m pfpp.build --check",
+    "test:supabase": "vitest run -c vitest.supabase.config.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
@@ -25,6 +26,7 @@
     "@fontsource/atkinson-hyperlegible-mono": "^5.3.1",
     "@fontsource/atkinson-hyperlegible-next": "^5.3.1",
     "@lezer/highlight": "^1.2.5",
+    "@supabase/supabase-js": "^2.120.1",
     "idb": "^8.0.4",
     "pyodide": "^314.0.8",
     "react": "^19.3.1",
@@ -42,6 +44,7 @@
     "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.3.0",
     "oxlint": "^1.97.0",
+    "supabase": "^3.7.0",
     "typescript": "~7.0.2",
     "vite": "^8.4.3",
     "vite-plugin-pwa": "^2.0.0",

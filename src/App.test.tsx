@@ -1,9 +1,10 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import App from './App'
 import type { Course } from './course/course'
 import { MemoryStore } from './store/store'
+import { FakeAccount } from './account/testing'
 
 const course: Course = {
   version: 1,
@@ -269,5 +270,71 @@ describe('App: test-out quiz', () => {
     expect(screen.getByRole('button', { name: /start: print and variables/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /test out of access/i })).toBeInTheDocument()
     expect((await store.all()).map((e) => e.type)).not.toContain('unit_tested_out')
+  })
+})
+
+describe('App: accounts and sync', () => {
+  const done = (id: string, lessonId: string, at = '2026-12-20T15:00:00Z') => ({ id, type: 'lesson_completed' as const, at, lessonId })
+  const openProfile = async () => userEvent.click(await screen.findByRole('button', { name: /profile:/i }))
+
+  it('a guest asks for a sign-in link by email from the profile', async () => {
+    const account = new FakeAccount()
+    render(<App load={async () => course} openStore={async () => new MemoryStore()} makeRunner={fakeRunner} account={account} />)
+    await openProfile()
+    await userEvent.type(screen.getByRole('textbox', { name: /email/i }), 'jake@example.com')
+    await userEvent.click(screen.getByRole('button', { name: /email me a sign-in link/i }))
+    expect(account.linksSent).toEqual(['jake@example.com'])
+    expect(await screen.findByText(/check your email/i)).toHaveTextContent('jake@example.com')
+  })
+
+  it('signing in merges guest progress up and the account\'s progress down', async () => {
+    const account = new FakeAccount()
+    await account.cloud.append(done('pc', 'acc-l02', '2026-12-19T15:00:00Z'))
+    const store = new MemoryStore()
+    await store.append(done('phone', 'acc-l01'))
+    render(<App load={async () => course} openStore={async () => store} makeRunner={fakeRunner} account={account} />)
+    expect(await screen.findByRole('listitem', { name: /print and variables, done/i })).toBeInTheDocument()
+    act(() => account.signIn('jake@example.com'))
+    expect(await screen.findByRole('listitem', { name: /clean up a line of text, done/i })).toBeInTheDocument()
+    expect((await account.cloud.all()).map((e) => e.id)).toEqual(['pc', 'phone'])
+    expect((await store.all()).map((e) => e.id)).toEqual(['pc', 'phone'])
+  })
+
+  it('a signed-in learner syncs on opening the app, and new progress goes up as it happens', async () => {
+    const account = new FakeAccount()
+    account.signIn('jake@example.com')
+    await account.cloud.append(done('pc', 'acc-l01'))
+    render(<App load={async () => course} openStore={async () => new MemoryStore()} makeRunner={fakeRunner} account={account} />)
+    expect(await screen.findByRole('listitem', { name: /print and variables, done/i })).toBeInTheDocument()
+    const picker = await screen.findByRole('group', { name: /daily goal/i })
+    await userEvent.click(within(picker).getByRole('button', { name: /casual/i }))
+    await waitFor(async () => expect((await account.cloud.all()).map((e) => e.type)).toContain('goal_set'))
+  })
+
+  it('progress made offline goes up when the connection comes back', async () => {
+    const account = new FakeAccount()
+    account.signIn('jake@example.com')
+    account.offline = true
+    const store = new MemoryStore()
+    render(<App load={async () => course} openStore={async () => store} makeRunner={fakeRunner} account={account} />)
+    const picker = await screen.findByRole('group', { name: /daily goal/i })
+    await userEvent.click(within(picker).getByRole('button', { name: /casual/i }))
+    expect(await account.cloud.all()).toEqual([]) // couldn't reach it
+    account.offline = false
+    act(() => void window.dispatchEvent(new Event('online')))
+    await waitFor(async () => expect((await account.cloud.all()).map((e) => e.type)).toEqual(['goal_set']))
+  })
+
+  it('the profile shows who is signed in, and signing out keeps progress on the device', async () => {
+    const account = new FakeAccount()
+    account.signIn('jake@example.com')
+    const store = new MemoryStore()
+    await store.append(done('a', 'acc-l01'))
+    render(<App load={async () => course} openStore={async () => store} makeRunner={fakeRunner} account={account} />)
+    await openProfile()
+    expect(screen.getByText(/signed in as jake@example.com/i)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /sign out/i }))
+    expect(await screen.findByRole('button', { name: /email me a sign-in link/i })).toBeInTheDocument()
+    expect(await store.all()).toHaveLength(1)
   })
 })

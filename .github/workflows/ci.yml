@@ -23,6 +23,26 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
+  supabase:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Start a local Supabase with our migrations
+        run: npx supabase start -x studio,imgproxy,mailpit,edge-runtime,logflare,vector,supavisor,realtime,storage-api,postgres-meta
+        env:
+          SUPABASE_TELEMETRY_DISABLED: 1
+      - name: Point the tests at the local stack
+        run: |
+          npx supabase status -o env | grep -E '^(API_URL|PUBLISHABLE_KEY|SECRET_KEY)=' | tr -d '"' >> "$GITHUB_ENV"
+        env:
+          SUPABASE_TELEMETRY_DISABLED: 1
+      - run: npm run test:supabase
+
   content:
     runs-on: ubuntu-latest
     steps:

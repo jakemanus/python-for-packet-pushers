@@ -3,6 +3,8 @@ import { RANKS } from '../engine/config'
 import { type Daily, addDays, weekOf, weeklyTotals } from '../engine/daily'
 import type { Rank } from '../engine/engine'
 import { GoalPicker } from '../home/Today'
+import type { AccountState } from '../account/account'
+import { AccountPanel } from '../account/AccountPanel'
 import './Profile.css'
 
 type Props = {
@@ -15,6 +17,8 @@ type Props = {
   today: string
   onPickGoal: (goal: number) => void
   onBack: () => void
+  /** null when accounts aren't available (tests, or no backend configured) */
+  account?: { state: AccountState; onSendLink: (email: string) => Promise<void>; onSignOut: () => void } | null
 }
 
 const WEEKS = 5
@@ -52,6 +56,8 @@ export function Profile(p: Props) {
         <h1>{p.rank.name}</h1>
         {nextRankNeeds(p) && <p className="profile__next">{nextRankNeeds(p)}</p>}
       </section>
+
+      {p.account && <AccountPanel {...p.account} />}
 
       <ul className="profile__stats">
         <li>{p.daily.streak} day streak</li>
