@@ -39,7 +39,7 @@ async function solveTapSteps(page: Page) {
 }
 
 test('a guest finishes lesson 1 by tapping and writing real Python', async ({ page }) => {
-  test.setTimeout(90_000) // first Pyodide load downloads ~10 MB
+  test.setTimeout(150_000) // first Pyodide load downloads ~10 MB
   await page.goto('./')
   await page.getByRole('button', { name: /start: print and variables/i }).click()
   await page.getByRole('button', { name: /continue/i }).click() // explain
@@ -90,8 +90,9 @@ test('a guest finishes lesson 1 by tapping and writing real Python', async ({ pa
   await page.getByRole('textbox', { name: /your code/i }).fill(
     'text = """Et1 server-a connected\nEt2 server-b notconnect\nEt3 uplink connected\nEt4 server-c errdisabled"""\nbad = [l.split()[0] for l in text.splitlines() if l.split()[-1] != "connected"]\n',
   )
+  await expect(page.getByRole('textbox', { name: /your code/i })).toContainText('bad = [l.split()[0]')
   await check(page)
-  await expect(page.getByText(/all checks passed/i)).toBeVisible()
+  await expect(page.getByText(/all checks passed/i)).toBeVisible({ timeout: 30_000 })
   await page.getByRole('button', { name: /finish quiz/i }).click()
   await expect(page.getByRole('dialog', { name: /tested out of access/i })).toContainText('6 of 6 right')
   while (await page.getByRole('dialog').count()) await page.getByRole('dialog').getByRole('button', { name: /continue/i }).click()
@@ -103,8 +104,9 @@ test('a guest finishes lesson 1 by tapping and writing real Python', async ({ pa
   await page.getByRole('textbox', { name: /your code/i }).fill(
     'def solve(text):\n    results = []\n    for line in text.splitlines():\n        if not line.strip() or line.startswith("Port"):\n            continue\n        parts = line.split()\n        if parts[1] != "connected":\n            results.append(parts[0])\n    return results\n',
   )
+  await expect(page.getByRole('textbox', { name: /your code/i })).toContainText('return results')
   await page.getByRole('button', { name: /^check$/i }).click()
-  await expect(page.getByText(/all checks passed/i)).toBeVisible()
+  await expect(page.getByText(/all checks passed/i)).toBeVisible({ timeout: 30_000 })
   await page.getByRole('button', { name: /finish lesson/i }).click()
   await expect(page.getByRole('dialog', { name: /review done/i })).toContainText('+15 XP')
   while (await page.getByRole('dialog').count()) await page.getByRole('dialog').getByRole('button', { name: /continue/i }).click()
