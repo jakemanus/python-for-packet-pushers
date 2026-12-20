@@ -1,7 +1,7 @@
-// The keyboard-free step types: predict, tap-fill, reorder and spot-the-bug.
+// The keyboard-free step types: predict, tap-fill, reorder, spot-the-bug and another-way.
 // Each one collects an answer, grades it on Check, then shows the right answer while locked.
 import { useMemo, useState } from 'react'
-import type { PredictStep, ReorderStep, SpotBugStep, TapFillStep } from '../course/course'
+import type { AnotherWayStep, PredictStep, ReorderStep, SpotBugStep, TapFillStep } from '../course/course'
 import { pieces } from './answers'
 import type { PythonRunner } from './LessonPlayer'
 
@@ -185,6 +185,42 @@ export function SpotBug({ step, locked, onCheck }: StepProps<SpotBugStep>) {
         ))}
       </div>
       {!locked && <CheckDock disabled={pick === null} onClick={() => onCheck(pick === step.bug_line)} />}
+    </>
+  )
+}
+
+export function AnotherWay({ step, locked, onCheck }: StepProps<AnotherWayStep>) {
+  const [calls, setCalls] = useState<(boolean | null)[]>(() => step.variants.map(() => null)) // true = same
+  const set = (i: number, same: boolean) => setCalls(calls.map((c, j) => (j === i ? same : c)))
+  return (
+    <>
+      <p className="prompt">{step.prompt}</p>
+      <figure className="terminal">
+        <figcaption>The way you know</figcaption>
+        <pre className="terminal__code">{step.reference}</pre>
+      </figure>
+      <ul className="variants">
+        {step.variants.map((v, i) => (
+          <li key={i} className="variant" role="group" aria-label={v.code}>
+            <pre className="variant__code">{v.code}</pre>
+            <div className="variant__calls">
+              {([true, false] as const).map((same) => (
+                <button
+                  key={String(same)}
+                  type="button"
+                  className={`chip${calls[i] === same ? ' is-picked' : ''}${locked && v.same === same ? ' is-right' : ''}`}
+                  aria-pressed={calls[i] === same}
+                  disabled={locked}
+                  onClick={() => set(i, same)}
+                >
+                  {same ? `Same ${step.target}` : 'Different'}
+                </button>
+              ))}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {!locked && <CheckDock disabled={calls.includes(null)} onClick={() => onCheck(calls.every((c, i) => c === step.variants[i].same))} />}
     </>
   )
 }

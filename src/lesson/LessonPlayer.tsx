@@ -1,12 +1,11 @@
-// Plays one lesson, one step at a time. "Another way" steps arrive with #13 and are
-// skippable placeholders until then.
+// Plays one lesson, one step at a time.
 import { useState } from 'react'
 import type { CodeStep, ExplainStep, Lesson, Step } from '../course/course'
 import type { ProgressEvent } from '../engine/engine'
 import type { RunInput, RunResult } from '../runner/protocol'
 import './LessonPlayer.css'
 import { predictAnswer, tapFillAnswer } from './answers'
-import { Predict, Reorder, SpotBug, TapFill } from './TapSteps'
+import { AnotherWay, Predict, Reorder, SpotBug, TapFill } from './TapSteps'
 
 export type PythonRunner = { run(input: RunInput): Promise<RunResult> }
 
@@ -51,7 +50,7 @@ export function LessonPlayer({ lesson, runner, record, onDone, onExit }: Props) 
 
   const locked = verdict !== null
   const key = `${step.id}@${pos}` // fresh state when a step comes back
-  let body: React.ReactNode
+  let body: React.ReactNode = null
   switch (step.type) {
     case 'explain':
       body = <Explain key={key} step={step} onNext={next} />
@@ -73,13 +72,9 @@ export function LessonPlayer({ lesson, runner, record, onDone, onExit }: Props) 
     case 'spot_bug':
       body = <SpotBug key={key} step={step} locked={locked} onCheck={checked} />
       break
-    default:
-      body = (
-        <>
-          <p className="notice">This kind of practice step is coming soon.</p>
-          <Dock onClick={next}>Skip for now</Dock>
-        </>
-      )
+    case 'another_way':
+      body = <AnotherWay key={key} step={step} locked={locked} onCheck={checked} />
+      break
   }
 
   return (
@@ -118,6 +113,19 @@ function Feedback({ step, correct }: { step: Step; correct: boolean }) {
   if (step.type === 'predict') answer = <pre className="feedback__code">{predictAnswer(step)}</pre>
   if (step.type === 'tap_fill') answer = <pre className="feedback__code">{tapFillAnswer(step)}</pre>
   if (step.type === 'reorder') answer = <pre className="feedback__code">{step.lines.join('\n')}</pre>
+  if (step.type === 'another_way')
+    answer = (
+      <>
+        <ul className="feedback__whys">
+          {step.variants.map((v, i) => (
+            <li key={i}>
+              <code>{v.code}</code> {v.same ? 'is the same.' : 'is different.'} {v.why}
+            </li>
+          ))}
+        </ul>
+        <p className="feedback__when">{step.when_to_use}</p>
+      </>
+    )
   if (step.type === 'spot_bug')
     answer = (
       <>
@@ -128,9 +136,9 @@ function Feedback({ step, correct }: { step: Step; correct: boolean }) {
   return (
     <div className={`result ${correct ? 'is-pass' : 'is-fail'}`} role="status">
       <p className="result__head">{correct ? 'Correct!' : "Not quite. You'll see this one again before the end."}</p>
-      {(!correct || step.type === 'spot_bug') && answer && (
+      {(!correct || step.type === 'spot_bug' || step.type === 'another_way') && answer && (
         <div className="feedback">
-          {!correct && step.type !== 'spot_bug' && <p>The answer:</p>}
+          {!correct && step.type !== 'spot_bug' && step.type !== 'another_way' && <p>The answer:</p>}
           {answer}
         </div>
       )}
@@ -286,6 +294,20 @@ function Code({ step, lessonId, runner, record, onNext, last, firstTry }: CodePr
             </figure>
           )}
         </div>
+      )}
+      {passed && step.alternatives.length > 0 && (
+        <section className="alts" aria-labelledby={`${step.id}-alts`}>
+          <h2 id={`${step.id}-alts`}>Other ways to write it</h2>
+          <figure className="terminal">
+            <figcaption>Yours</figcaption>
+            <pre className="terminal__code">{code.trim()}</pre>
+          </figure>
+          {step.alternatives.map((a) => (
+            <figure key={a} className="terminal">
+              <pre className="terminal__code">{a.trim()}</pre>
+            </figure>
+          ))}
+        </section>
       )}
       {passed ? (
         <Dock onClick={onNext}>{last ? 'Finish lesson' : 'Continue'}</Dock>
