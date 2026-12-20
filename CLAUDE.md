@@ -18,7 +18,7 @@ A phone-first, gamified app that teaches Python through network engineering. Rea
 
 ## How we work
 
-- One GitHub issue = one pull request. Branch `feat/<issue>-<slug>`. Jake merges; CI must be green.
+- One GitHub issue = one pull request. Branch `feat/<issue>-<slug>`. Claude squash-merges its own PRs once CI is green (Jake asked for this on 2026-12-20); never merge on red.
 - Test-first for behaviour (Matt Pocock `tdd` skill): test through public interfaces, never internals.
 - The progress engine stays pure (no UI, no I/O) and is the main test seam.
 - Keep XP, goal and rank numbers in one config.
