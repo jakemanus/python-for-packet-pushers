@@ -7,4 +7,5 @@ export const XP = {
   incident: 25,
   reviewSession: 15,
   firstTryMultiplier: 1.5, // rounded up
+  shownAnswerShare: 0.5, // retyping a shown answer, rounded down
 } as const

@@ -11,7 +11,22 @@ import traceback
 LEARNER_FILE = "<your code>"
 
 
-def _describe_error(exc):
+def _traceback(exc, sources):
+    """A normal Python traceback, minus this harness's own frames."""
+    frames = [f for f in traceback.extract_tb(exc.__traceback__) if f.filename in sources]
+    out = []
+    if frames:
+        out.append("Traceback (most recent call last):")
+        for f in frames:
+            out.append(f'  File "{f.filename}", line {f.lineno}, in {f.name}')
+            lines = sources[f.filename].splitlines()
+            if f.lineno and 0 < f.lineno <= len(lines):
+                out.append("    " + lines[f.lineno - 1].strip())
+    out.append("".join(traceback.format_exception_only(type(exc), exc)).rstrip())
+    return "\n".join(out)
+
+
+def _describe_error(exc, sources):
     line = None
     for frame in traceback.extract_tb(exc.__traceback__):
         if frame.filename == LEARNER_FILE:
@@ -22,7 +37,7 @@ def _describe_error(exc):
         "type": type(exc).__name__,
         "message": str(exc),
         "line": line,
-        "traceback": "".join(traceback.format_exception_only(type(exc), exc)).strip(),
+        "traceback": _traceback(exc, sources),
     }
 
 
@@ -49,7 +64,7 @@ def run(code, checks, setup=""):
         except BaseException as exc:  # learner code can raise anything, including SystemExit
             if isinstance(exc, KeyboardInterrupt):
                 raise
-            error = _describe_error(exc)
+            error = _describe_error(exc, {"<setup>": setup, LEARNER_FILE: code, "<checks>": checks})
             if _came_from_learner(exc):
                 results = []  # checks never ran against working code
     ok = error is None and all(r["passed"] for r in results)
