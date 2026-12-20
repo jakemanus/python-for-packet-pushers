@@ -30,10 +30,11 @@ export function LessonPlayer({ lesson, runner, record, onDone, onExit }: Props) 
   const step = lesson.steps[queue[pos]]
   const last = pos === queue.length - 1
 
-  const next = () => {
+  const next = async () => {
     setVerdict(null)
     if (!last) return setPos(pos + 1)
-    void record({ id: newId(), at: now(), type: 'lesson_completed', lessonId: lesson.id })
+    // Leave only once the finish is saved, so closing the app right away can't lose it.
+    await record({ id: newId(), at: now(), type: 'lesson_completed', lessonId: lesson.id })
     onDone()
   }
 
@@ -137,7 +138,7 @@ function Feedback({ step, correct }: { step: Step; correct: boolean }) {
   )
 }
 
-function Dock({ onClick, children, disabled }: { onClick: () => void; children: React.ReactNode; disabled?: boolean }) {
+function Dock({ onClick, children, disabled }: { onClick: () => unknown; children: React.ReactNode; disabled?: boolean }) {
   return (
     <footer className="dock">
       <button type="button" className="primary" onClick={onClick} disabled={disabled}>
@@ -147,7 +148,7 @@ function Dock({ onClick, children, disabled }: { onClick: () => void; children: 
   )
 }
 
-function Explain({ step, onNext }: { step: ExplainStep; onNext: () => void }) {
+function Explain({ step, onNext }: { step: ExplainStep; onNext: () => unknown }) {
   return (
     <>
       {/* body is trusted, authored HTML from our own content pipeline */}
@@ -168,7 +169,7 @@ type CodeProps = {
   lessonId: string
   runner: PythonRunner
   record: Props['record']
-  onNext: () => void
+  onNext: () => unknown
   last: boolean
   firstTry: boolean
 }
