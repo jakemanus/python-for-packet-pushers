@@ -179,7 +179,11 @@ function Code({ step, lessonId, runner, record, onNext, last, firstTry }: CodePr
   const [result, setResult] = useState<RunResult | null>(null)
   const [running, setRunning] = useState(false)
   const [tries, setTries] = useState(0)
+  const [hintsShown, setHintsShown] = useState(0)
+  const [answerShown, setAnswerShown] = useState(false)
   const passed = result !== null && result.ok
+  const help = answerShown ? 'answer' : hintsShown > 0 ? 'hint' : undefined
+  const hintsLeft = step.hints.length - hintsShown
 
   const check = async () => {
     setRunning(true)
@@ -188,6 +192,7 @@ function Code({ step, lessonId, runner, record, onNext, last, firstTry }: CodePr
       setResult(r)
       await record({
         id: newId(), at: now(), type: 'step_answered', lessonId, stepId: step.id, kind: 'code', correct: r.ok, firstTry: firstTry && tries === 0,
+        ...(help && { help }),
       })
       setTries((t) => t + 1)
     } catch (e) {
@@ -214,6 +219,37 @@ function Code({ step, lessonId, runner, record, onNext, last, firstTry }: CodePr
           rows={Math.max(6, code.split('\n').length + 1)}
         />
       </label>
+      {!passed && (hintsShown > 0 || answerShown) && (
+        <div className="help">
+          {hintsShown > 0 && (
+            <ol className="help__hints" aria-label="Hints">
+              {step.hints.slice(0, hintsShown).map((h) => (
+                <li key={h}>{h}</li>
+              ))}
+            </ol>
+          )}
+          {answerShown && (
+            <figure className="terminal help__answer">
+              <figcaption>One answer. Type it in yourself, then press Check.</figcaption>
+              <pre className="terminal__code">{step.solution.replace(/\n$/, '')}</pre>
+            </figure>
+          )}
+        </div>
+      )}
+      {!passed && (hintsLeft > 0 || (tries > 0 && !answerShown)) && (
+        <div className="help__actions">
+          {hintsLeft > 0 && !answerShown && (
+            <button type="button" className="secondary" onClick={() => setHintsShown(hintsShown + 1)}>
+              Hint ({hintsLeft} left)
+            </button>
+          )}
+          {tries > 0 && !answerShown && (
+            <button type="button" className="secondary" onClick={() => setAnswerShown(true)}>
+              Show answer
+            </button>
+          )}
+        </div>
+      )}
       {result && (
         <div className={`result ${passed ? 'is-pass' : 'is-fail'}`} role="status">
           <p className="result__head">
@@ -223,7 +259,14 @@ function Code({ step, lessonId, runner, record, onNext, last, firstTry }: CodePr
                 ? `${result.error.type}${result.error.line ? ` on line ${result.error.line}` : ''}`
                 : `${failed.length} check${failed.length === 1 ? '' : 's'} failed`}
           </p>
-          {result.error && <pre className="result__trace">{result.error.message}</pre>}
+          {result.error && (
+            <>
+              <p className="result__msg">{result.error.message}</p>
+              {result.error.traceback !== result.error.message && (
+                <pre className="result__trace" aria-label="Full traceback">{result.error.traceback}</pre>
+              )}
+            </>
+          )}
           {failed.length > 0 && (
             <ul className="result__checks">
               {failed.map((c) => (

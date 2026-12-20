@@ -36,3 +36,18 @@ def test_no_checks_and_no_error_is_ok():
 def test_setup_runs_before_learner_code():
     result = run("n = len(text.splitlines())", 'check("lines", n, 2)', setup='text = "a\\nb"')
     assert result["ok"] is True
+
+
+def test_traceback_shows_learner_frames_with_their_lines_and_hides_the_harness():
+    code = "def up(d):\n    return d.upper()\n\nup(42)\n"
+    tb = run(code, "")["error"]["traceback"]
+    assert tb.startswith("Traceback (most recent call last):")
+    assert 'File "<your code>", line 4, in <module>\n    up(42)' in tb
+    assert 'File "<your code>", line 2, in up\n    return d.upper()' in tb
+    assert tb.endswith("AttributeError: 'int' object has no attribute 'upper'")
+    assert "harness" not in tb
+
+
+def test_syntax_error_traceback_points_at_the_line():
+    tb = run("x = (1,\n", "")["error"]["traceback"]
+    assert '<your code>' in tb and "SyntaxError" in tb

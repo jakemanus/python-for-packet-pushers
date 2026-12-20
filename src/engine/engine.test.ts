@@ -33,6 +33,23 @@ describe('progress: XP', () => {
     expect(progress(course, [answered('c1', 'code', true, true)]).xp).toBe(15)
   })
 
+  it('using a hint keeps the base XP but loses the first-try bonus', () => {
+    expect(progress(course, [{ ...answered('c1', 'code', true, true), help: 'hint' } as ProgressEvent]).xp).toBe(10)
+  })
+
+  it('retyping a shown answer earns half the base XP', () => {
+    expect(progress(course, [{ ...answered('c1', 'code', true, false), help: 'answer' } as ProgressEvent]).xp).toBe(5)
+    expect(progress(course, [{ ...answered('c1', 'code', true, true), help: 'answer' } as ProgressEvent]).xp).toBe(5)
+  })
+
+  it('steps whose answer was shown are queued for review', () => {
+    const events = [
+      { ...answered('c1', 'code', true, false), help: 'answer' } as ProgressEvent,
+      { ...answered('c2', 'code', true, true), help: 'hint' } as ProgressEvent,
+    ]
+    expect(progress(course, events).needsReview).toEqual(new Set(['c1']))
+  })
+
   it('wrong answers cost nothing and earn nothing', () => {
     const events = [answered('t1', 'tap', false, true), answered('t1', 'tap', true, false)]
     expect(progress(course, events).xp).toBe(5)

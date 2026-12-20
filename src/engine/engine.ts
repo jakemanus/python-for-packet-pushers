@@ -7,6 +7,8 @@ export type CourseOutline = { units: { id: string; lessons: { id: string }[] }[]
 type Base = { id: string; at: string } // id is unique per event (dedup across devices); at is ISO time
 export type StepAnswered = Base & {
   type: 'step_answered'; lessonId: string; stepId: string; kind: 'tap' | 'code'; correct: boolean; firstTry: boolean
+  /** Help used before this answer: a hint, or the answer shown and retyped. */
+  help?: 'hint' | 'answer'
 }
 export type LessonCompleted = Base & { type: 'lesson_completed'; lessonId: string }
 export type ProgressEvent = StepAnswered | LessonCompleted
@@ -18,23 +20,30 @@ export type Progress = {
   completedLessons: Set<string>
   units: Record<string, UnitStatus>
   nextLesson: { unitId: string; lessonId: string } | null
+  /** Steps whose answer had to be shown: they go into spaced review (#10). */
+  needsReview: Set<string>
 }
 
 function stepXp(e: StepAnswered): number {
   if (!e.correct) return 0
   const base = e.kind === 'code' ? XP.codeStep : XP.tapStep
-  return e.firstTry ? Math.ceil(base * XP.firstTryMultiplier) : base
+  if (e.help === 'answer') return Math.floor(base * XP.shownAnswerShare)
+  return e.firstTry && !e.help ? Math.ceil(base * XP.firstTryMultiplier) : base
 }
 
 export function progress(course: CourseOutline, events: ProgressEvent[]): Progress {
   const seen = new Set<string>()
   const finished = new Set<string>()
+  const needsReview = new Set<string>()
   let xp = 0
 
   for (const e of events) {
     if (seen.has(e.id)) continue
     seen.add(e.id)
-    if (e.type === 'step_answered') xp += stepXp(e)
+    if (e.type === 'step_answered') {
+      xp += stepXp(e)
+      if (e.help === 'answer') needsReview.add(e.stepId)
+    }
     else if (e.type === 'lesson_completed' && !finished.has(e.lessonId)) {
       finished.add(e.lessonId)
       xp += XP.lessonBonus
@@ -58,5 +67,5 @@ export function progress(course: CourseOutline, events: ProgressEvent[]): Progre
     previousDone = done
   }
 
-  return { xp, completedLessons, units, nextLesson }
+  return { xp, completedLessons, units, nextLesson, needsReview }
 }
