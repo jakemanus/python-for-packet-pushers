@@ -41,8 +41,8 @@ export default function App({ load = fetchCourse, openStore = openDeviceStore, m
   }, [load, openStore, makeRunner])
 
   const record = async (e: ProgressEvent) => {
+    await store?.append(e) // saved first: what the screen shows is never ahead of the device
     setEvents((evs) => [...evs, e])
-    await store?.append(e)
   }
 
   const state = useMemo(() => (course ? progress(course, events) : null), [course, events])

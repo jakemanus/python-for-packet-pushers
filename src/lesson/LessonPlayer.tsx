@@ -1,10 +1,12 @@
-// Plays one lesson, one step at a time. Explain and code steps work here (#5);
-// the tap-style steps arrive with #6 and are skippable placeholders until then.
+// Plays one lesson, one step at a time. "Another way" steps arrive with #13 and are
+// skippable placeholders until then.
 import { useState } from 'react'
-import type { CodeStep, ExplainStep, Lesson } from '../course/course'
+import type { CodeStep, ExplainStep, Lesson, Step } from '../course/course'
 import type { ProgressEvent } from '../engine/engine'
 import type { RunInput, RunResult } from '../runner/protocol'
 import './LessonPlayer.css'
+import { predictAnswer, tapFillAnswer } from './answers'
+import { Predict, Reorder, SpotBug, TapFill } from './TapSteps'
 
 export type PythonRunner = { run(input: RunInput): Promise<RunResult> }
 
@@ -20,14 +22,64 @@ const newId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.
 const now = () => new Date().toISOString()
 
 export function LessonPlayer({ lesson, runner, record, onDone, onExit }: Props) {
-  const [index, setIndex] = useState(0)
-  const step = lesson.steps[index]
-  const last = index === lesson.steps.length - 1
+  // A queue of step indexes: a missed tap step goes back on the end, so it comes up again later.
+  const [queue, setQueue] = useState(() => lesson.steps.map((_, i) => i))
+  const [pos, setPos] = useState(0)
+  const [verdict, setVerdict] = useState<boolean | null>(null) // set once a tap step is checked
+  const [missed, setMissed] = useState<Set<string>>(new Set())
+  const step = lesson.steps[queue[pos]]
+  const last = pos === queue.length - 1
 
-  const next = () => {
-    if (!last) return setIndex(index + 1)
-    void record({ id: newId(), at: now(), type: 'lesson_completed', lessonId: lesson.id })
+  const next = async () => {
+    setVerdict(null)
+    if (!last) return setPos(pos + 1)
+    // Leave only once the finish is saved, so closing the app right away can't lose it.
+    await record({ id: newId(), at: now(), type: 'lesson_completed', lessonId: lesson.id })
     onDone()
+  }
+
+  const checked = (correct: boolean) => {
+    setVerdict(correct)
+    void record({
+      id: newId(), at: now(), type: 'step_answered', lessonId: lesson.id, stepId: step.id, kind: 'tap', correct, firstTry: !missed.has(step.id),
+    })
+    if (!correct) {
+      setMissed(new Set(missed).add(step.id))
+      setQueue([...queue, queue[pos]])
+    }
+  }
+
+  const locked = verdict !== null
+  const key = `${step.id}@${pos}` // fresh state when a step comes back
+  let body: React.ReactNode
+  switch (step.type) {
+    case 'explain':
+      body = <Explain key={key} step={step} onNext={next} />
+      break
+    case 'code':
+      body = (
+        <Code key={key} step={step} lessonId={lesson.id} runner={runner} record={record} onNext={next} last={last} firstTry={!missed.has(step.id)} />
+      )
+      break
+    case 'predict':
+      body = <Predict key={key} step={step} locked={locked} onCheck={checked} />
+      break
+    case 'tap_fill':
+      body = <TapFill key={key} step={step} locked={locked} onCheck={checked} />
+      break
+    case 'reorder':
+      body = <Reorder key={key} step={step} locked={locked} onCheck={checked} runner={runner} />
+      break
+    case 'spot_bug':
+      body = <SpotBug key={key} step={step} locked={locked} onCheck={checked} />
+      break
+    default:
+      body = (
+        <>
+          <p className="notice">This kind of practice step is coming soon.</p>
+          <Dock onClick={next}>Skip for now</Dock>
+        </>
+      )
   }
 
   return (
@@ -39,30 +91,54 @@ export function LessonPlayer({ lesson, runner, record, onDone, onExit }: Props) 
         <div
           className="player__bar"
           role="progressbar"
-          aria-label={`Step ${index + 1} of ${lesson.steps.length}`}
+          aria-label={`Step ${pos + 1} of ${queue.length}`}
           aria-valuemin={1}
-          aria-valuemax={lesson.steps.length}
-          aria-valuenow={index + 1}
+          aria-valuemax={queue.length}
+          aria-valuenow={pos + 1}
         >
-          <span style={{ width: `${((index + 1) / lesson.steps.length) * 100}%` }} />
+          <span style={{ width: `${((pos + 1) / queue.length) * 100}%` }} />
         </div>
       </header>
       <h1 className="player__title">{lesson.title}</h1>
-      {step.type === 'explain' ? (
-        <Explain key={step.id} step={step} onNext={next} />
-      ) : step.type === 'code' ? (
-        <Code key={step.id} step={step} lessonId={lesson.id} runner={runner} record={record} onNext={next} last={last} />
-      ) : (
-        <section className="step">
-          <p className="notice">This kind of practice step is coming soon.</p>
-          <Dock onClick={next}>Skip for now</Dock>
-        </section>
-      )}
+      <section className="step">
+        {body}
+        {locked && (
+          <>
+            <Feedback step={step} correct={verdict} />
+            <Dock onClick={next}>{last ? 'Finish lesson' : 'Continue'}</Dock>
+          </>
+        )}
+      </section>
     </main>
   )
 }
 
-function Dock({ onClick, children, disabled }: { onClick: () => void; children: React.ReactNode; disabled?: boolean }) {
+function Feedback({ step, correct }: { step: Step; correct: boolean }) {
+  let answer: React.ReactNode = null
+  if (step.type === 'predict') answer = <pre className="feedback__code">{predictAnswer(step)}</pre>
+  if (step.type === 'tap_fill') answer = <pre className="feedback__code">{tapFillAnswer(step)}</pre>
+  if (step.type === 'reorder') answer = <pre className="feedback__code">{step.lines.join('\n')}</pre>
+  if (step.type === 'spot_bug')
+    answer = (
+      <>
+        <p>Line {step.bug_line + 1} is the broken one. {step.explanation}</p>
+        <pre className="feedback__code">{step.fixed_line}</pre>
+      </>
+    )
+  return (
+    <div className={`result ${correct ? 'is-pass' : 'is-fail'}`} role="status">
+      <p className="result__head">{correct ? 'Correct!' : "Not quite. You'll see this one again before the end."}</p>
+      {(!correct || step.type === 'spot_bug') && answer && (
+        <div className="feedback">
+          {!correct && step.type !== 'spot_bug' && <p>The answer:</p>}
+          {answer}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Dock({ onClick, children, disabled }: { onClick: () => unknown; children: React.ReactNode; disabled?: boolean }) {
   return (
     <footer className="dock">
       <button type="button" className="primary" onClick={onClick} disabled={disabled}>
@@ -72,9 +148,9 @@ function Dock({ onClick, children, disabled }: { onClick: () => void; children: 
   )
 }
 
-function Explain({ step, onNext }: { step: ExplainStep; onNext: () => void }) {
+function Explain({ step, onNext }: { step: ExplainStep; onNext: () => unknown }) {
   return (
-    <section className="step">
+    <>
       {/* body is trusted, authored HTML from our own content pipeline */}
       <div className="prose" dangerouslySetInnerHTML={{ __html: step.body }} />
       {step.example && (
@@ -84,7 +160,7 @@ function Explain({ step, onNext }: { step: ExplainStep; onNext: () => void }) {
         </figure>
       )}
       <Dock onClick={onNext}>Continue</Dock>
-    </section>
+    </>
   )
 }
 
@@ -93,11 +169,12 @@ type CodeProps = {
   lessonId: string
   runner: PythonRunner
   record: Props['record']
-  onNext: () => void
+  onNext: () => unknown
   last: boolean
+  firstTry: boolean
 }
 
-function Code({ step, lessonId, runner, record, onNext, last }: CodeProps) {
+function Code({ step, lessonId, runner, record, onNext, last, firstTry }: CodeProps) {
   const [code, setCode] = useState(step.starter)
   const [result, setResult] = useState<RunResult | null>(null)
   const [running, setRunning] = useState(false)
@@ -110,7 +187,7 @@ function Code({ step, lessonId, runner, record, onNext, last }: CodeProps) {
       const r = await runner.run({ code, checks: step.checks, setup: step.setup ?? '' })
       setResult(r)
       await record({
-        id: newId(), at: now(), type: 'step_answered', lessonId, stepId: step.id, kind: 'code', correct: r.ok, firstTry: tries === 0,
+        id: newId(), at: now(), type: 'step_answered', lessonId, stepId: step.id, kind: 'code', correct: r.ok, firstTry: firstTry && tries === 0,
       })
       setTries((t) => t + 1)
     } catch (e) {
@@ -124,7 +201,7 @@ function Code({ step, lessonId, runner, record, onNext, last }: CodeProps) {
   const failed = result?.checks.filter((c) => !c.passed) ?? []
 
   return (
-    <section className="step">
+    <>
       <div className="prose" dangerouslySetInnerHTML={{ __html: step.prompt }} />
       <label className="editor">
         <span className="editor__label">Your code</span>
@@ -174,6 +251,6 @@ function Code({ step, lessonId, runner, record, onNext, last }: CodeProps) {
           {running ? 'Running…' : 'Check'}
         </Dock>
       )}
-    </section>
+    </>
   )
 }

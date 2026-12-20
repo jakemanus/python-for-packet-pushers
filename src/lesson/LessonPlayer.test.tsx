@@ -67,4 +67,22 @@ describe('LessonPlayer', () => {
     expect(new Set(events.map((e) => e.id)).size).toBe(3)
     expect(onDone).toHaveBeenCalled()
   })
+
+  it('leaves the lesson only after the finish is saved', async () => {
+    let save!: () => void
+    const onDone = vi.fn()
+    render(
+      <LessonPlayer
+        lesson={{ ...lesson, steps: [lesson.steps[0]] }}
+        runner={{ run: async () => pass }}
+        record={() => new Promise<void>((r) => { save = r })}
+        onDone={onDone}
+        onExit={() => {}}
+      />,
+    )
+    await userEvent.click(screen.getByRole('button', { name: /continue/i }))
+    expect(onDone).not.toHaveBeenCalled()
+    save()
+    await vi.waitFor(() => expect(onDone).toHaveBeenCalled())
+  })
 })

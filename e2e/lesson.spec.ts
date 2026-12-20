@@ -1,0 +1,65 @@
+import { type Page, expect, test } from '@playwright/test'
+
+const check = (page: Page) => page.getByRole('button', { name: /^check$/i }).click()
+const next = async (page: Page) => {
+  await expect(page.getByRole('status')).toContainText(/correct/i)
+  await page.getByRole('button', { name: /continue/i }).click()
+}
+
+/** Lesson 1's keyboard-free steps, answered by tapping only. */
+async function solveTapSteps(page: Page) {
+  await page.getByRole('button', { name: 'spine1 is up' }).click()
+  await check(page)
+  await next(page)
+
+  await page.getByRole('button', { name: 'f', exact: true }).click()
+  await page.getByRole('button', { name: '{vlan}', exact: true }).click()
+  await check(page)
+  await next(page)
+
+  // reorder: swapping the two assignments still prints the same, and real Python agrees
+  await page.getByRole('button', { name: 'peer = "10.1.1.2"' }).click()
+  await page.getByRole('button', { name: 'asn = 65001' }).click()
+  await page.getByRole('button', { name: /^print\(f"neighbor/ }).click()
+  await check(page)
+  await expect(page.getByRole('status')).toContainText(/correct/i, { timeout: 60_000 })
+  await page.getByRole('button', { name: /continue/i }).click()
+
+  await page.getByRole('button', { name: /skip for now/i }).click() // "another way" arrives with #13
+
+  await page.getByRole('button', { name: /^line 3:/i }).click()
+  await check(page)
+  await next(page)
+}
+
+test('a guest finishes lesson 1 by tapping and writing real Python', async ({ page }) => {
+  test.setTimeout(90_000) // first Pyodide load downloads ~10 MB
+  await page.goto('./')
+  await page.getByRole('button', { name: /start: print and variables/i }).click()
+  await page.getByRole('button', { name: /continue/i }).click() // explain
+  await solveTapSteps(page)
+
+  const editor = page.getByRole('textbox', { name: /your code/i })
+  await expect(editor).toHaveValue(/msg = None/)
+
+  // First try as given: a real failing check from Python.
+  await page.getByRole('button', { name: /^check$/i }).click()
+  await expect(page.getByText(/check failed/i)).toBeVisible({ timeout: 60_000 })
+
+  // A real Python error points at the right line.
+  await editor.fill('device = "spine2"\nasn = 65001\nmsg = f"{devce} uses AS{asn}"\n')
+  await page.getByRole('button', { name: /^check$/i }).click()
+  await expect(page.getByText(/NameError on line 3/)).toBeVisible()
+
+  await editor.fill('device = "spine2"\nasn = 65001\nmsg = f"{device} uses AS{asn}"\nprint(msg)\n')
+  await page.getByRole('button', { name: /^check$/i }).click()
+  await expect(page.getByText(/all checks passed/i)).toBeVisible()
+  await expect(page.getByText('spine2 uses AS65001', { exact: true })).toBeVisible()
+
+  await page.getByRole('button', { name: /finish lesson/i }).click()
+  await expect(page.getByRole('listitem', { name: 'Print and variables, done' })).toBeVisible()
+
+  // Progress survives a reload (stored on the device).
+  await page.reload()
+  await expect(page.getByRole('listitem', { name: 'Print and variables, done' })).toBeVisible()
+})
