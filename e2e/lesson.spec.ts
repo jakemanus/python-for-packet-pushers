@@ -11,6 +11,18 @@ async function expectPass(page: Page) {
   }
 }
 
+/** Replace everything in the editor. fill() alone can leave the starter behind on CI's Chromium. */
+async function replaceCode(page: Page, text: string) {
+  const editor = page.getByRole('textbox', { name: /your code/i })
+  await editor.click()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.press('Delete')
+  await expect(editor.locator('.cm-line')).toHaveCount(1)
+  await expect(editor).toHaveText('')
+  await editor.fill(text)
+  await expect(editor.locator('.cm-line')).toHaveCount(text.split('\n').length)
+}
+
 const check = (page: Page) => page.getByRole('button', { name: /^check$/i }).click()
 const next = async (page: Page) => {
   await expect(page.getByRole('status')).toContainText(/correct/i)
@@ -98,10 +110,10 @@ test('a guest finishes lesson 1 by tapping and writing real Python', async ({ pa
   await page.getByRole('button', { name: /^line 2:/i }).click()
   await check(page)
   await next(page)
-  await page.getByRole('textbox', { name: /your code/i }).fill(
+  await replaceCode(
+    page,
     'text = """Et1 server-a connected\nEt2 server-b notconnect\nEt3 uplink connected\nEt4 server-c errdisabled"""\nbad = [l.split()[0] for l in text.splitlines() if l.split()[-1] != "connected"]\n',
   )
-  await expect(page.getByRole('textbox', { name: /your code/i })).toContainText('bad = [l.split()[0]')
   await check(page)
   await expectPass(page)
   await page.getByRole('button', { name: /finish quiz/i }).click()
@@ -112,10 +124,10 @@ test('a guest finishes lesson 1 by tapping and writing real Python', async ({ pa
   // Finishing Access brings in the first recall drill; solve its level 1 with real Python
   await page.getByRole('button', { name: /review: 1 card/i }).click()
   await expect(page.getByText(/ports not connected/i)).toBeVisible()
-  await page.getByRole('textbox', { name: /your code/i }).fill(
+  await replaceCode(
+    page,
     'def solve(text):\n    results = []\n    for line in text.splitlines():\n        if not line.strip() or line.startswith("Port"):\n            continue\n        parts = line.split()\n        if parts[1] != "connected":\n            results.append(parts[0])\n    return results\n',
   )
-  await expect(page.getByRole('textbox', { name: /your code/i })).toContainText('return results')
   await page.getByRole('button', { name: /^check$/i }).click()
   await expectPass(page)
   await page.getByRole('button', { name: /finish lesson/i }).click()
