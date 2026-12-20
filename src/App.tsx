@@ -1,32 +1,47 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import './App.css'
 import { type Course, fetchCourse } from './course/course'
+import { type ProgressEvent, progress } from './engine/engine'
 import { SkillMap } from './home/SkillMap'
+import { type ProgressStore, openDeviceStore } from './store/store'
 
-type Props = { load?: () => Promise<Course> }
+type Props = { load?: () => Promise<Course>; openStore?: () => Promise<ProgressStore> }
 
-export default function App({ load = fetchCourse }: Props) {
+export default function App({ load = fetchCourse, openStore = openDeviceStore }: Props) {
   const [course, setCourse] = useState<Course | null>(null)
+  const [events, setEvents] = useState<ProgressEvent[]>([])
   const [error, setError] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
 
   useEffect(() => {
     let live = true
-    load()
-      .then((c) => live && setCourse(c))
+    Promise.all([load(), openStore().then((s) => s.all())])
+      .then(([c, evs]) => {
+        if (!live) return
+        setCourse(c)
+        setEvents(evs)
+      })
       .catch((e: unknown) => live && setError(e instanceof Error ? e.message : String(e)))
     return () => {
       live = false
     }
-  }, [load])
+  }, [load, openStore])
 
-  const selected = course?.units.find((u) => u.id === selectedId) ?? course?.units[0]
-  const firstLesson = selected?.lessons[0]
+  const state = useMemo(() => (course ? progress(course, events) : null), [course, events])
+  const selected =
+    course?.units.find((u) => u.id === selectedId) ??
+    course?.units.find((u) => u.id === state?.nextLesson?.unitId) ??
+    course?.units[0]
+  const next = state?.nextLesson && course?.units.flatMap((u) => u.lessons).find((l) => l.id === state.nextLesson?.lessonId)
+  const started = (state?.completedLessons.size ?? 0) > 0
 
   return (
     <main className="shell">
       <header className="masthead">
-        <h1>Python for Packet Pushers</h1>
+        <div className="masthead__row">
+          <h1>Python for Packet Pushers</h1>
+          {state && <span className="xp">{state.xp} XP</span>}
+        </div>
         <p className="tagline">Bring each link up by finishing the device below it.</p>
       </header>
 
@@ -37,20 +52,23 @@ export default function App({ load = fetchCourse }: Props) {
           </p>
         )}
         {!course && !error && <p className="notice">Loading lessons…</p>}
-        {course && selected && (
+        {course && state && selected && (
           <>
-            <SkillMap units={course.units} selectedId={selected.id} onSelect={setSelectedId} />
+            <SkillMap units={course.units} progress={state} selectedId={selected.id} onSelect={setSelectedId} />
             <h2 className="lessons-heading">{selected.title}</h2>
             {selected.lessons.length === 0 ? (
               <p className="notice">Lessons for {selected.title} are on the way.</p>
             ) : (
               <ol className="lessons">
-                {selected.lessons.map((l) => (
-                  <li key={l.id}>
-                    <span>{l.title}</span>
-                    <span className="lessons__meta">{l.minutes} min</span>
-                  </li>
-                ))}
+                {selected.lessons.map((l) => {
+                  const done = state.completedLessons.has(l.id)
+                  return (
+                    <li key={l.id} aria-label={`${l.title}${done ? ', done' : ''}`} className={done ? 'is-done' : undefined}>
+                      <span>{l.title}</span>
+                      <span className="lessons__meta">{done ? 'done' : `${l.minutes} min`}</span>
+                    </li>
+                  )
+                })}
               </ol>
             )}
           </>
@@ -58,9 +76,9 @@ export default function App({ load = fetchCourse }: Props) {
       </section>
 
       <footer className="dock">
-        {firstLesson && (
+        {next && (
           <button type="button" className="primary">
-            Start: {firstLesson.title}
+            {started ? 'Continue' : 'Start'}: {next.title}
           </button>
         )}
       </footer>

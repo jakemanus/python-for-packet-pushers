@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import App from './App'
 import type { Course } from './course/course'
+import { MemoryStore } from './store/store'
 
 const course: Course = {
   version: 1,
@@ -20,26 +21,44 @@ const course: Course = {
 
 describe('App', () => {
   it('shows the app name', async () => {
-    render(<App load={async () => course} />)
+    render(<App load={async () => course} openStore={async () => new MemoryStore()} />)
     expect(screen.getByRole('heading', { name: /python for packet pushers/i })).toBeInTheDocument()
   })
 
   it('draws every unit from the course as a device on the skill map', async () => {
-    render(<App load={async () => course} />)
+    render(<App load={async () => course} openStore={async () => new MemoryStore()} />)
     const map = await screen.findByRole('list', { name: /skill map/i })
     expect(within(map).getByRole('button', { name: /access/i })).toBeInTheDocument()
     expect(within(map).getByRole('button', { name: /distribution/i })).toBeInTheDocument()
   })
 
   it('lists the lessons of the first unit and offers to start the first one', async () => {
-    render(<App load={async () => course} />)
+    render(<App load={async () => course} openStore={async () => new MemoryStore()} />)
     expect(await screen.findByText('Print and variables')).toBeInTheDocument()
     expect(screen.getByText('Clean up a line of text')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /start: print and variables/i })).toBeInTheDocument()
   })
 
   it('says what went wrong when the course cannot load', async () => {
-    render(<App load={async () => { throw new Error('course.json: 404') }} />)
+    render(<App load={async () => { throw new Error('course.json: 404') }} openStore={async () => new MemoryStore()} />)
     expect(await screen.findByRole('alert')).toHaveTextContent(/couldn't load the lessons/i)
+  })
+
+  it('picks up where you left off: done lessons, XP and the next lesson', async () => {
+    const store = new MemoryStore()
+    await store.append({ id: 'e1', type: 'lesson_completed', at: '2026-12-20T15:00:00Z', lessonId: 'acc-l01' })
+    render(<App load={async () => course} openStore={async () => store} />)
+    expect(await screen.findByRole('button', { name: /continue: clean up a line of text/i })).toBeInTheDocument()
+    expect(screen.getByText(/10 XP/)).toBeInTheDocument()
+    expect(screen.getByRole('listitem', { name: /print and variables, done/i })).toBeInTheDocument()
+  })
+
+  it('brings the link up when a unit is finished', async () => {
+    const store = new MemoryStore()
+    await store.append({ id: 'e1', type: 'lesson_completed', at: '2026-12-20T15:00:00Z', lessonId: 'acc-l01' })
+    await store.append({ id: 'e2', type: 'lesson_completed', at: '2026-12-20T15:10:00Z', lessonId: 'acc-l02' })
+    render(<App load={async () => course} openStore={async () => store} />)
+    expect(await screen.findByText(/Gi0\/1 up/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /access, done/i })).toBeInTheDocument()
   })
 })
