@@ -17,3 +17,6 @@ h1 { font-size: 26px; line-height: 1.1; font-weight: 800; margin: 0; letter-spac
   color: var(--bg); font: 800 18px/1 var(--sans); cursor: pointer;
 }
 button:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+.masthead__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.xp { font-family: var(--mono); font-size: 14px; color: var(--signal); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
+.lessons li.is-done .lessons__meta { color: var(--signal); }
