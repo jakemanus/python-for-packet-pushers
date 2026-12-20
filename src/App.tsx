@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import './App.css'
-import { type Course, type Lesson, fetchCourse } from './course/course'
+import { type Course, type Lesson, type Unit, fetchCourse } from './course/course'
 import { type ProgressEvent, progress } from './engine/engine'
+import { QUIZ } from './engine/config'
 import { daily as dailyStatus } from './engine/daily'
 import { SkillMap } from './home/SkillMap'
 import { GoalPicker, TodayStatus } from './home/Today'
@@ -10,6 +11,8 @@ import { Profile } from './profile/Profile'
 import { review } from './engine/review'
 import { REVIEW_LESSON_ID, reviewLesson, reviewRecorder } from './review/session'
 import { localDay } from './engine/daily'
+import type { QuizResult } from './engine/quiz'
+import { quizLesson, quizRecorder } from './quiz/session'
 import { LessonPlayer, type PythonRunner } from './lesson/LessonPlayer'
 import { createBrowserRunner } from './runner/browser'
 import { type ProgressStore, openDeviceStore } from './store/store'
@@ -37,7 +40,9 @@ export default function App({
   const [pickingGoal, setPickingGoal] = useState(false)
   const [view, setView] = useState<'home' | 'profile'>('home')
   // set when a lesson starts, so its end can be compared with how things stood before
-  const [before, setBefore] = useState<{ lesson: Lesson; xp: number; rank: string; goalMet: boolean } | null>(null)
+  const [before, setBefore] = useState<
+    { lesson: Lesson; xp: number; rank: string; goalMet: boolean; quiz?: { unit: Unit; result: () => QuizResult } } | null
+  >(null)
   const [finished, setFinished] = useState<typeof before>(null)
   const [momentIndex, setMomentIndex] = useState(0)
   const [events, setEvents] = useState<ProgressEvent[]>([])
@@ -91,16 +96,23 @@ export default function App({
   const session = course && reviewToday ? reviewLesson(course, reviewToday.due) : null
   const cardsDue = session?.lesson.steps.length ?? 0
 
-  const startLesson = (lesson: Lesson, rec: (e: ProgressEvent) => Promise<void> | void = record) => {
-    if (state && day) setBefore({ lesson, xp: state.xp, rank: state.rank.name, goalMet: day.today.met })
+  const startLesson = (
+    lesson: Lesson, rec: (e: ProgressEvent) => Promise<void> | void = record, quiz?: { unit: Unit; result: () => QuizResult },
+  ) => {
+    if (state && day) setBefore({ lesson, xp: state.xp, rank: state.rank.name, goalMet: day.today.met, quiz })
     setPlayRecord({ fn: rec })
     setPlaying(lesson)
+  }
+  const startQuiz = (unit: Unit) => {
+    const quiz = quizRecorder(unit, record)
+    startLesson(quizLesson(unit), quiz.record, { unit, result: quiz.result })
   }
 
   if (playing && runner) {
     return (
       <LessonPlayer
         lesson={playing}
+        quiz={Boolean(before?.quiz)}
         runner={runner}
         record={playRecord?.fn ?? record}
         onDone={() => {
@@ -115,11 +127,10 @@ export default function App({
 
   const moments: Moment[] = []
   if (finished && state && day) {
-    moments.push(
-      finished.lesson.id === REVIEW_LESSON_ID
-        ? { kind: 'review', xp: state.xp - finished.xp }
-        : { kind: 'lesson', title: finished.lesson.title, xp: state.xp - finished.xp },
-    )
+    const xp = state.xp - finished.xp
+    if (finished.quiz) moments.push({ kind: 'quiz', unit: finished.quiz.unit.title, ...finished.quiz.result(), xp })
+    else if (finished.lesson.id === REVIEW_LESSON_ID) moments.push({ kind: 'review', xp })
+    else moments.push({ kind: 'lesson', title: finished.lesson.title, xp })
     if (!finished.goalMet && day.today.met) moments.push({ kind: 'goal', goal: day.goal, streak: day.streak })
     if (state.rank.name !== finished.rank) moments.push({ kind: 'rank', name: state.rank.name })
   }
@@ -190,6 +201,14 @@ export default function App({
                   )
                 })}
               </ol>
+            )}
+            {selected.quiz && selected.quiz.length > 0 && state.units[selected.id] === 'current' && (
+              <div className="testout">
+                <p>Know this already? Get {Math.ceil(selected.quiz.length * QUIZ.passShare)} of {selected.quiz.length} right to skip these lessons.</p>
+                <button type="button" className="secondary" onClick={() => startQuiz(selected)} disabled={!runner}>
+                  Test out of {selected.title}
+                </button>
+              </div>
             )}
           </>
         )}

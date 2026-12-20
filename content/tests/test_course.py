@@ -43,3 +43,11 @@ def test_recall_drills_ship_with_five_levels_each():
     assert len(data["drills"]) >= 10
     assert all(len(d["levels"]) == 5 for d in data["drills"])
     assert data["drills_unlock_after"] == "access"
+
+
+def test_every_unit_with_lessons_has_a_test_out_quiz():
+    data = json.loads(export(COURSE))
+    for unit in data["units"]:
+        if unit["lessons"]:
+            assert len(unit["quiz"]) >= 4, unit["id"]
+            assert any(s["type"] == "code" for s in unit["quiz"]), unit["id"]

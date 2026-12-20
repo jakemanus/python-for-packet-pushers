@@ -34,3 +34,6 @@ export const REVIEW = {
   sessionSize: 10,
   newDrillsPerDay: 1,
 } as const
+
+/** Test-out quizzes (spec 20d): the share of questions to get right, first try and without help. */
+export const QUIZ = { passShare: 0.8 } as const

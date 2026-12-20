@@ -23,7 +23,7 @@ export type Lab = {
   id: string; title: string; prompt: string; files: Record<string, string>
   starter: string; solution: string; checks: string; hints: string[]
 }
-export type Unit = { id: string; title: string; host: string; lessons: Lesson[]; labs: Lab[] }
+export type Unit = { id: string; title: string; host: string; lessons: Lesson[]; labs: Lab[]; quiz?: Step[] }
 export type Drill = { id: string; title: string; levels: CodeStep[] }
 export type Course = { version: number; harness: string; units: Unit[]; drills?: Drill[]; drills_unlock_after?: string }
 

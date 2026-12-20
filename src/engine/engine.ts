@@ -15,7 +15,10 @@ export type GoalSet = Base & { type: 'goal_set'; goal: number }
 export type LabCompleted = Base & { type: 'lab_completed'; labId: string }
 export type ReviewAnswered = Base & { type: 'review_answered'; cardId: string; correct: boolean }
 export type ReviewSessionCompleted = Base & { type: 'review_session_completed' }
-export type ProgressEvent = StepAnswered | LessonCompleted | GoalSet | LabCompleted | ReviewAnswered | ReviewSessionCompleted
+/** Passed a unit's test-out quiz: its lessons count as done, without lesson bonuses. */
+export type UnitTestedOut = Base & { type: 'unit_tested_out'; unitId: string }
+export type ProgressEvent =
+  | StepAnswered | LessonCompleted | GoalSet | LabCompleted | ReviewAnswered | ReviewSessionCompleted | UnitTestedOut
 
 export type UnitStatus = 'locked' | 'current' | 'done'
 
@@ -68,6 +71,7 @@ export function progress(course: CourseOutline, events: ProgressEvent[]): Progre
   const finished = new Set<string>()
   const needsReview = new Set<string>()
   const labsDone = new Set<string>()
+  const testedOut = new Set<string>()
   let xp = 0
 
   for (const { event: e, xp: earned } of ledger(events)) {
@@ -75,7 +79,9 @@ export function progress(course: CourseOutline, events: ProgressEvent[]): Progre
     if (e.type === 'step_answered' && e.help === 'answer') needsReview.add(e.stepId)
     if (e.type === 'lesson_completed') finished.add(e.lessonId)
     if (e.type === 'lab_completed') labsDone.add(e.labId)
+    if (e.type === 'unit_tested_out') testedOut.add(e.unitId)
   }
+  for (const unit of course.units) if (testedOut.has(unit.id)) for (const l of unit.lessons) finished.add(l.id)
 
   const known = new Set(course.units.flatMap((u) => u.lessons.map((l) => l.id)))
   const completedLessons = new Set([...finished].filter((id) => known.has(id)))

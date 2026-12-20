@@ -7,15 +7,28 @@ export type Moment =
   | { kind: 'review'; xp: number }
   | { kind: 'goal'; goal: number; streak: number }
   | { kind: 'rank'; name: string }
+  | { kind: 'quiz'; unit: string; right: number; total: number; passed: boolean; xp: number }
 
-const heading = (m: Moment) =>
-  m.kind === 'lesson' ? 'Lesson complete' : m.kind === 'review' ? 'Review done' : m.kind === 'goal' ? 'Daily goal hit' : `Promoted to ${m.name}`
+function heading(m: Moment): string {
+  if (m.kind === 'lesson') return 'Lesson complete'
+  if (m.kind === 'review') return 'Review done'
+  if (m.kind === 'goal') return 'Daily goal hit'
+  if (m.kind === 'quiz') return m.passed ? `Tested out of ${m.unit}` : 'Not this time'
+  return `Promoted to ${m.name}`
+}
+
+function status(m: Moment): string {
+  if (m.kind === 'rank') return 'line protocol is up'
+  if (m.kind === 'goal') return 'goal reached'
+  if (m.kind === 'quiz' && !m.passed) return 'link still down'
+  return 'link up'
+}
 
 export function Celebration({ moment, onContinue }: { moment: Moment; onContinue: () => void }) {
   const button = useRef<HTMLButtonElement>(null)
   useEffect(() => button.current?.focus(), [moment])
   return (
-    <div className={`celebrate celebrate--${moment.kind}`} role="dialog" aria-modal="true" aria-label={heading(moment)}>
+    <div className={`celebrate celebrate--${moment.kind}${moment.kind === 'quiz' && !moment.passed ? ' celebrate--down' : ''}`} role="dialog" aria-modal="true" aria-label={heading(moment)}>
       <div className="celebrate__body">
         <div className="celebrate__link" aria-hidden="true">
           <span className="celebrate__port" />
@@ -23,7 +36,7 @@ export function Celebration({ moment, onContinue }: { moment: Moment; onContinue
           <span className="celebrate__port" />
         </div>
         <p className="celebrate__status" aria-hidden="true">
-          {moment.kind === 'rank' ? 'line protocol is up' : moment.kind === 'goal' ? 'goal reached' : 'link up'}
+          {status(moment)}
         </p>
         <h1>{heading(moment)}</h1>
         {moment.kind === 'lesson' && (
@@ -41,6 +54,15 @@ export function Celebration({ moment, onContinue }: { moment: Moment; onContinue
         {moment.kind === 'goal' && (
           <p className="celebrate__detail">
             {moment.goal} XP today. Streak: {moment.streak} day{moment.streak === 1 ? '' : 's'}. Keep going if you like: there's no cap.
+          </p>
+        )}
+        {moment.kind === 'quiz' && (
+          <p className="celebrate__detail">
+            {moment.right} of {moment.total} right.{' '}
+            {moment.passed
+              ? `The ${moment.unit} lessons are marked done, and the next device is up.`
+              : 'The lessons will get you there, and you can test out again any time.'}
+            {moment.xp > 0 && <strong>+{moment.xp} XP</strong>}
           </p>
         )}
         {moment.kind === 'rank' && <p className="celebrate__detail">A new rank on your profile. Next stop: the next device up the map.</p>}

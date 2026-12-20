@@ -18,6 +18,11 @@ describe('review session', () => {
     expect(lesson.steps.map((s) => s.id)).toEqual(['c1', 'recall-01-l3'])
   })
 
+  it('test-out quiz questions come back in review like lesson steps', () => {
+    const withQuiz: Course = { ...course, units: [{ ...course.units[0], quiz: [code('acc-quiz-code')] }] }
+    expect(reviewLesson(withQuiz, [{ id: 'acc-quiz-code', kind: 'step' }]).lesson.steps.map((s) => s.id)).toEqual(['acc-quiz-code'])
+  })
+
   it('records only the first answer per card, a shown answer counts as wrong, and the end as a session', () => {
     const { cardOf } = reviewLesson(course, [{ id: 'recall-01', kind: 'drill', level: 3 }])
     const out: ProgressEvent[] = []

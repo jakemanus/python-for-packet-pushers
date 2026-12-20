@@ -139,3 +139,32 @@ def test_drills_unlock_after_a_real_unit():
     c.drills, c.drills_unlock_after = [drill()], "nowhere"
     with pytest.raises(ContentError, match="unlock"):
         validate(c)
+
+
+def quiz_course(quiz):
+    lesson = Lesson(id="acc-l01", title="T", minutes=5, steps=[code_step()])
+    return Course(version=1, units=[Unit(id="access", title="Access", host="acc-01", lessons=[lesson], quiz=quiz)])
+
+
+def predict(i):
+    return Predict(id=f"q{i}", prompt="?", code=f"print({i})", options=[str(i), "x"], answer=0)
+
+
+def test_a_test_out_quiz_validates_its_steps():
+    with pytest.raises(ContentError, match="q1"):
+        validate(quiz_course([Predict(id="q1", prompt="?", code="print(1)", options=["2", "1"], answer=0)] + [predict(i) for i in range(2, 5)]))
+
+
+def test_a_test_out_quiz_has_no_explain_steps():
+    with pytest.raises(ContentError, match="quiz"):
+        validate(quiz_course([Explain(id="e9", body="Hi")] + [predict(i) for i in range(1, 5)]))
+
+
+def test_a_test_out_quiz_needs_at_least_four_questions():
+    with pytest.raises(ContentError, match="at least 4"):
+        validate(quiz_course([predict(1), predict(2)]))
+
+
+def test_quiz_step_ids_count_toward_uniqueness():
+    with pytest.raises(ContentError, match="duplicate"):
+        validate(quiz_course([predict(1), predict(2), predict(3), code_step()]))

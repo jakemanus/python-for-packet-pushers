@@ -68,6 +68,35 @@ test('a guest finishes lesson 1 by tapping and writing real Python', async ({ pa
   while (await page.getByRole('dialog').count()) await page.getByRole('dialog').getByRole('button', { name: /continue/i }).click()
   await expect(page.getByRole('listitem', { name: 'Print and variables, done' })).toBeVisible()
 
+  // Test out of the rest of Access with the real quiz, graded by real Python where it needs to be
+  await page.getByRole('button', { name: /test out of access/i }).click()
+  await page.getByRole('button', { name: 'leaf3 trunk allows 30' }).click()
+  await check(page)
+  await next(page)
+  await page.getByRole('button', { name: 'errdisabled', exact: true }).click()
+  await check(page)
+  await next(page)
+  await page.getByRole('button', { name: 'int', exact: true }).click()
+  await page.getByRole('button', { name: '+', exact: true }).click()
+  await check(page)
+  await next(page)
+  for (const line of [/^down = \[\]/, /^for line/, /^port, state/, /^if state/, /^down\.append/, /^print\(down\)/])
+    await page.getByRole('button', { name: line }).click()
+  await check(page)
+  await next(page)
+  await page.getByRole('button', { name: /^line 2:/i }).click()
+  await check(page)
+  await next(page)
+  await page.getByRole('textbox', { name: /your code/i }).fill(
+    'text = """Et1 server-a connected\nEt2 server-b notconnect\nEt3 uplink connected\nEt4 server-c errdisabled"""\nbad = [l.split()[0] for l in text.splitlines() if l.split()[-1] != "connected"]\n',
+  )
+  await check(page)
+  await expect(page.getByText(/all checks passed/i)).toBeVisible()
+  await page.getByRole('button', { name: /finish quiz/i }).click()
+  await expect(page.getByRole('dialog', { name: /tested out of access/i })).toContainText('6 of 6 right')
+  while (await page.getByRole('dialog').count()) await page.getByRole('dialog').getByRole('button', { name: /continue/i }).click()
+  await expect(page.getByRole('button', { name: /access, done/i })).toBeVisible()
+
   // Finishing Access brings in the first recall drill; solve its level 1 with real Python
   await page.getByRole('button', { name: /review: 1 card/i }).click()
   await expect(page.getByText(/ports not connected/i)).toBeVisible()
@@ -83,7 +112,8 @@ test('a guest finishes lesson 1 by tapping and writing real Python', async ({ pa
 
   // Progress survives a reload (stored on the device).
   await page.reload()
-  await expect(page.getByRole('listitem', { name: 'Print and variables, done' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /access, done/i })).toBeVisible()
+  await expect(page.getByRole('button', { name: /continue: the core pattern/i })).toBeVisible()
 })
 
 test('the phone editor: typing, auto-indent, auto-close and the key bar', async ({ page }) => {
