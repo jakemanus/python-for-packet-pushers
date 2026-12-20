@@ -29,6 +29,7 @@ export function review(course: ReviewOutline, events: ProgressEvent[], now: Date
     seen.add(e.id)
     const day = localDay(new Date(e.at), timeZone)
     if (e.type === 'lesson_completed') finished.add(e.lessonId)
+    if (e.type === 'unit_tested_out') for (const l of course.units.find((u) => u.id === e.unitId)?.lessons ?? []) finished.add(l.id)
     if (e.type === 'step_answered') {
       const enters = !e.correct || e.kind === 'code'
       if (enters && !boxes[e.stepId] && !mastered.has(e.stepId)) boxes[e.stepId] = { box: 1, due: addDays(day, 1) }

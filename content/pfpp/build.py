@@ -39,6 +39,7 @@ def export(course: Course) -> str:
                     for l in u.lessons
                 ],
                 "labs": [dataclasses.asdict(lab) for lab in u.labs],
+                "quiz": [_step_dict(s) for s in u.quiz],
             }
             for u in course.units
         ],

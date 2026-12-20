@@ -138,6 +138,8 @@ class Unit:
     host: str  # the device name on the skill map, e.g. acc-01
     lessons: list[Lesson]
     labs: list[Lab] = field(default_factory=list)
+    # Test-out quiz: pass it to skip the unit's lessons. Questions only, no explain steps.
+    quiz: list[Step] = field(default_factory=list)
 
 
 @dataclass
@@ -149,6 +151,7 @@ class Drill:
 
 
 DRILL_LEVELS = 5
+QUIZ_MIN_STEPS = 4
 
 
 @dataclass
@@ -270,6 +273,14 @@ def validate(course: Course) -> None:
                 _fail(lesson.id, "every lesson must end with a code step")
             for step in lesson.steps:
                 claim(step.id)
+                _validate_step(step)
+        if unit.quiz:
+            if len(unit.quiz) < QUIZ_MIN_STEPS:
+                _fail(unit.id, f"a test-out quiz needs at least {QUIZ_MIN_STEPS} questions")
+            for step in unit.quiz:
+                claim(step.id)
+                if isinstance(step, Explain):
+                    _fail(step.id, "a test-out quiz asks questions only, no explain steps")
                 _validate_step(step)
         for lab in unit.labs:
             claim(lab.id)

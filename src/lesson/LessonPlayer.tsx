@@ -1,5 +1,5 @@
 // Plays one lesson, one step at a time.
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { CodeStep, ExplainStep, Lesson, Step } from '../course/course'
 import type { ProgressEvent } from '../engine/engine'
 import type { RunInput, RunResult } from '../runner/protocol'
@@ -16,12 +16,14 @@ type Props = {
   record: (e: ProgressEvent) => void | Promise<void>
   onDone: () => void
   onExit: () => void
+  /** A test-out quiz: a missed question is not asked again. */
+  quiz?: boolean
 }
 
 const newId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`)
 const now = () => new Date().toISOString()
 
-export function LessonPlayer({ lesson, runner, record, onDone, onExit }: Props) {
+export function LessonPlayer({ lesson, runner, record, onDone, onExit, quiz = false }: Props) {
   // A queue of step indexes: a missed tap step goes back on the end, so it comes up again later.
   const [queue, setQueue] = useState(() => lesson.steps.map((_, i) => i))
   const [pos, setPos] = useState(0)
@@ -45,10 +47,11 @@ export function LessonPlayer({ lesson, runner, record, onDone, onExit }: Props) 
     })
     if (!correct) {
       setMissed(new Set(missed).add(step.id))
-      setQueue([...queue, queue[pos]])
+      if (!quiz) setQueue([...queue, queue[pos]])
     }
   }
 
+  const finishLabel = quiz ? 'Finish quiz' : 'Finish lesson'
   const locked = verdict !== null
   const key = `${step.id}@${pos}` // fresh state when a step comes back
   let body: React.ReactNode = null
@@ -58,7 +61,7 @@ export function LessonPlayer({ lesson, runner, record, onDone, onExit }: Props) 
       break
     case 'code':
       body = (
-        <Code key={key} step={step} lessonId={lesson.id} runner={runner} record={record} onNext={next} last={last} firstTry={!missed.has(step.id)} />
+        <Code key={key} step={step} lessonId={lesson.id} runner={runner} record={record} onNext={next} last={last} finishLabel={finishLabel} firstTry={!missed.has(step.id)} />
       )
       break
     case 'predict':
@@ -100,8 +103,8 @@ export function LessonPlayer({ lesson, runner, record, onDone, onExit }: Props) 
         {body}
         {locked && (
           <>
-            <Feedback step={step} correct={verdict} />
-            <Dock onClick={next}>{last ? 'Finish lesson' : 'Continue'}</Dock>
+            <Feedback step={step} correct={verdict} quiz={quiz} />
+            <Dock onClick={next}>{last ? finishLabel : 'Continue'}</Dock>
           </>
         )}
       </section>
@@ -109,7 +112,7 @@ export function LessonPlayer({ lesson, runner, record, onDone, onExit }: Props) 
   )
 }
 
-function Feedback({ step, correct }: { step: Step; correct: boolean }) {
+function Feedback({ step, correct, quiz }: { step: Step; correct: boolean; quiz: boolean }) {
   let answer: React.ReactNode = null
   if (step.type === 'predict') answer = <pre className="feedback__code">{predictAnswer(step)}</pre>
   if (step.type === 'tap_fill') answer = <pre className="feedback__code">{tapFillAnswer(step)}</pre>
@@ -136,7 +139,7 @@ function Feedback({ step, correct }: { step: Step; correct: boolean }) {
     )
   return (
     <div className={`result ${correct ? 'is-pass' : 'is-fail'}`} role="status">
-      <p className="result__head">{correct ? 'Correct!' : "Not quite. You'll see this one again before the end."}</p>
+      <p className="result__head">{correct ? 'Correct!' : quiz ? 'Not quite.' : "Not quite. You'll see this one again before the end."}</p>
       {(!correct || step.type === 'spot_bug' || step.type === 'another_way') && answer && (
         <div className="feedback">
           {!correct && step.type !== 'spot_bug' && step.type !== 'another_way' && <p>The answer:</p>}
@@ -180,11 +183,19 @@ type CodeProps = {
   record: Props['record']
   onNext: () => unknown
   last: boolean
+  finishLabel: string
   firstTry: boolean
 }
 
-function Code({ step, lessonId, runner, record, onNext, last, firstTry }: CodeProps) {
+function Code({ step, lessonId, runner, record, onNext, last, finishLabel, firstTry }: CodeProps) {
   const [code, setCode] = useState(step.starter)
+  // The editor can report its last edit in the same tap as Check (Android applies input late), before
+  // React re-renders, so Check reads the latest text from here rather than from this render's state.
+  const latestCode = useRef(step.starter)
+  const changed = (text: string) => {
+    latestCode.current = text
+    setCode(text)
+  }
   const [result, setResult] = useState<RunResult | null>(null)
   const [running, setRunning] = useState(false)
   const [tries, setTries] = useState(0)
@@ -197,7 +208,7 @@ function Code({ step, lessonId, runner, record, onNext, last, firstTry }: CodePr
   const check = async () => {
     setRunning(true)
     try {
-      const r = await runner.run({ code, checks: step.checks, setup: step.setup ?? '' })
+      const r = await runner.run({ code: latestCode.current, checks: step.checks, setup: step.setup ?? '' })
       setResult(r)
       await record({
         id: newId(), at: now(), type: 'step_answered', lessonId, stepId: step.id, kind: 'code', correct: r.ok, firstTry: firstTry && tries === 0,
@@ -217,7 +228,7 @@ function Code({ step, lessonId, runner, record, onNext, last, firstTry }: CodePr
   return (
     <>
       <div className="prose" dangerouslySetInnerHTML={{ __html: step.prompt }} />
-      <CodeEditor initial={step.starter} onChange={setCode} onRun={() => !running && !passed && void check()} label="Your code" />
+      <CodeEditor initial={step.starter} onChange={changed} onRun={() => !running && !passed && void check()} label="Your code" />
       {!passed && (hintsShown > 0 || answerShown) && (
         <div className="help">
           {hintsShown > 0 && (
@@ -301,7 +312,7 @@ function Code({ step, lessonId, runner, record, onNext, last, firstTry }: CodePr
         </section>
       )}
       {passed ? (
-        <Dock onClick={onNext}>{last ? 'Finish lesson' : 'Continue'}</Dock>
+        <Dock onClick={onNext}>{last ? finishLabel : 'Continue'}</Dock>
       ) : (
         <Dock onClick={check} disabled={running}>
           {running ? 'Running…' : 'Check'}

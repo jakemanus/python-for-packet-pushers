@@ -230,3 +230,44 @@ describe('App: daily review', () => {
     expect(screen.queryByRole('button', { name: /review:/i })).not.toBeInTheDocument()
   })
 })
+
+describe('App: test-out quiz', () => {
+  const q = (id: string) => ({ id, type: 'predict' as const, prompt: `Question ${id}`, code: 'print(1)', options: ['1', '2'], answer: 0 })
+  const withQuiz: Course = {
+    ...course,
+    units: [{ ...course.units[0], quiz: ['a', 'b', 'c', 'd', 'e'].map(q) }, course.units[1]],
+  }
+  const take = async (picks: string[]) => {
+    await userEvent.click(await screen.findByRole('button', { name: /test out of access/i }))
+    for (const [i, pick] of picks.entries()) {
+      await userEvent.click(screen.getByRole('button', { name: pick }))
+      await userEvent.click(screen.getByRole('button', { name: /^check$/i }))
+      await userEvent.click(screen.getByRole('button', { name: i === picks.length - 1 ? /finish quiz/i : /continue/i }))
+    }
+  }
+
+  it('passing skips the unit: its lessons are done and the next unit opens', async () => {
+    const store = new MemoryStore()
+    render(<App load={async () => withQuiz} openStore={async () => store} makeRunner={fakeRunner} />)
+    await take(['1', '1', '1', '1', '2'])
+    const dialog = screen.getByRole('dialog', { name: /tested out of access/i })
+    expect(dialog).toHaveTextContent(/4 of 5 right/i)
+    await userEvent.click(within(dialog).getByRole('button', { name: /continue/i }))
+    while (screen.queryByRole('dialog')) await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /continue/i }))
+    expect(screen.getByRole('button', { name: /access, done/i })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /test out of/i })).not.toBeInTheDocument()
+    expect((await store.all()).at(-1)).toMatchObject({ type: 'unit_tested_out', unitId: 'access' })
+  })
+
+  it('a fail says how close you were and changes nothing but XP', async () => {
+    const store = new MemoryStore()
+    render(<App load={async () => withQuiz} openStore={async () => store} makeRunner={fakeRunner} />)
+    await take(['1', '1', '1', '2', '2'])
+    const dialog = screen.getByRole('dialog', { name: /not this time/i })
+    expect(dialog).toHaveTextContent(/3 of 5 right/i)
+    await userEvent.click(within(dialog).getByRole('button', { name: /continue/i }))
+    expect(screen.getByRole('button', { name: /start: print and variables/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /test out of access/i })).toBeInTheDocument()
+    expect((await store.all()).map((e) => e.type)).not.toContain('unit_tested_out')
+  })
+})

@@ -115,30 +115,1109 @@
        "type": "code"
       }
      ]
+    },
+    {
+     "id": "acc-l02",
+     "title": "Clean up a line of text",
+     "minutes": 6,
+     "steps": [
+      {
+       "id": "acc-l02-explain",
+       "body": "<p>Almost every task starts with a line of CLI output, which is a string. Strings come with tools called <b>methods</b>, used with a dot: <code>line.strip()</code>.</p><ul><li><code>.strip()</code> removes spaces from both ends.</li><li><code>.lower()</code> and <code>.upper()</code> change case, handy when one box says <code>Down</code> and another <code>DOWN</code>.</li><li><code>.startswith(\"Et\")</code> answers True or False.</li><li><code>\"notconnect\" in line</code> asks: is this text anywhere in the line?</li><li><code>.split()</code> chops a line into words wherever there are spaces. <code>.split(\",\")</code> chops on commas.</li></ul><p>Methods give you a <b>new</b> string and leave the original alone, so save the result: <code>clean = line.strip()</code>. <code>repr(x)</code> prints a value with its quotes, so you can see hidden spaces.</p>",
+       "example": "line = \"   Et3   server-a   notconnect   10   \"\nprint(repr(line.strip()))\nprint(\"notconnect\" in line)\nprint(line.split())\nprint(\"10.0.0.1,leaf1,dc1\".split(\",\"))\n",
+       "type": "explain",
+       "example_output": "'Et3   server-a   notconnect   10'\nTrue\n['Et3', 'server-a', 'notconnect', '10']\n['10.0.0.1', 'leaf1', 'dc1']\n"
+      },
+      {
+       "id": "acc-l02-predict",
+       "prompt": "What does this print?",
+       "code": "status = \"  Connected \"\nprint(status.strip().lower())",
+       "options": [
+        "connected",
+        "  connected ",
+        "Connected",
+        "CONNECTED"
+       ],
+       "answer": 0,
+       "setup": "",
+       "type": "predict"
+      },
+      {
+       "id": "acc-l02-tap",
+       "prompt": "Fill the blanks so words is ['Et1', 'connected']",
+       "code": "line = \"  Et1   connected  \"\nwords = line.{0}()\nok = \"connected\" {1} line",
+       "tokens": [
+        "split",
+        "strip",
+        "in",
+        "==",
+        "lower"
+       ],
+       "answer": [
+        "split",
+        "in"
+       ],
+       "setup": "",
+       "type": "tap_fill"
+      },
+      {
+       "id": "acc-l02-bug",
+       "prompt": "This should print et5 with no spaces, but it prints the raw text. Tap the broken line.",
+       "code": "raw = \"  ET5  \"\nraw.strip().lower()\nprint(raw)",
+       "bug_line": 1,
+       "fixed_line": "raw = raw.strip().lower()",
+       "explanation": "Methods return a new string. Without saving the result, raw never changes.",
+       "setup": "",
+       "type": "spot_bug"
+      },
+      {
+       "id": "acc-l02-another",
+       "prompt": "Chained or one step at a time? Which of these build the same fields?",
+       "setup": "line = \"  Et3   server-a   notconnect  \"",
+       "target": "fields",
+       "reference": "fields = line.strip().split()",
+       "variants": [
+        {
+         "code": "clean = line.strip()\nfields = clean.split()",
+         "same": true,
+         "why": "The same two steps with a name for the middle value. Easier to print and check while debugging."
+        },
+        {
+         "code": "fields = line.split()",
+         "same": true,
+         "why": "split() with no argument already ignores spaces at the ends, so strip() wasn't needed here."
+        },
+        {
+         "code": "fields = line.split(\" \")",
+         "same": false,
+         "why": "split(\" \") splits on every single space, so you get empty strings between the words."
+        }
+       ],
+       "when_to_use": "Chaining reads well for two short steps. Use separate variables when you want to print the middle value or the chain gets long.",
+       "type": "another_way"
+      },
+      {
+       "id": "acc-l02-code",
+       "prompt": "<code>raw</code> holds <code>\"  ET5   Connected  \"</code>. Make <code>clean</code> the same text with the outer spaces gone <b>and</b> all lowercase. Make <code>words</code> the list you get by splitting <code>raw</code>.",
+       "starter": "raw = \"  ET5   Connected  \"\n\nclean = None   # strip it and lowercase it\nwords = None   # split raw into words\n\nprint(repr(clean))\nprint(words)\n",
+       "solution": "raw = \"  ET5   Connected  \"\n\nclean = raw.strip().lower()\nwords = raw.split()\n\nprint(repr(clean))\nprint(words)\n",
+       "checks": "check(\"clean\", clean, \"et5   connected\")\ncheck(\"words\", words, [\"ET5\", \"Connected\"])\n",
+       "hints": [
+        "Two methods for clean: strip() for the ends, lower() for the case.",
+        "You can chain them: raw.strip().lower() does one, then the other.",
+        "words = raw.split()"
+       ],
+       "alternatives": [
+        "raw = \"  ET5   Connected  \"\n\nstripped = raw.strip()\nclean = stripped.lower()\nwords = raw.split()\n\nprint(repr(clean))\nprint(words)\n"
+       ],
+       "setup": "",
+       "type": "code"
+      }
+     ]
+    },
+    {
+     "id": "acc-l03",
+     "title": "Pick fields out of a line",
+     "minutes": 6,
+     "steps": [
+      {
+       "id": "acc-l03-explain",
+       "body": "<p>A <b>list</b> is an ordered row of values in square brackets. <code>.split()</code> gives you one.</p><ul><li>Positions start at <b>0</b>: <code>parts[0]</code> is the first field, <code>parts[2]</code> the third.</li><li><code>parts[-1]</code> is the last field, handy when you don't know how long the line is.</li><li><code>len(parts)</code> counts the items. <code>vlans = []</code> is an empty list; <code>vlans.append(10)</code> adds to the end.</li><li><b>Slicing</b> takes a range: <code>word[0:8]</code> is characters 0 up to, not including, 8. <code>word[8:]</code> runs to the end.</li></ul><p>Everything split out of CLI text is a string, even <code>\"120\"</code>. To do math, convert it: <code>int(\"120\")</code>.</p>",
+       "example": "parts = \"Et3 server-a notconnect 10\".split()\nprint(parts[0], parts[2], parts[-1])\nprint(len(parts))\nprint(\"Ethernet12\"[8:])\nprint(int(\"120\") + 5)\n",
+       "type": "explain",
+       "example_output": "Et3 notconnect 10\n4\n12\n125\n"
+      },
+      {
+       "id": "acc-l03-predict",
+       "prompt": "What does this print?",
+       "code": "parts = \"10.1.1.2 4 65101 Estab 120\".split()\nprint(parts[3])",
+       "options": [
+        "Estab",
+        "65101",
+        "120",
+        "4"
+       ],
+       "answer": 0,
+       "setup": "",
+       "type": "predict"
+      },
+      {
+       "id": "acc-l03-tap",
+       "prompt": "Fill the blanks so last is the number 120",
+       "code": "parts = \"Et3 notconnect 120\".split()\nlast = {0}(parts[{1}])",
+       "tokens": [
+        "int",
+        "str",
+        "-1",
+        "3",
+        "len"
+       ],
+       "answer": [
+        "int",
+        "-1"
+       ],
+       "setup": "",
+       "type": "tap_fill"
+      },
+      {
+       "id": "acc-l03-reorder",
+       "prompt": "Put the lines in order so it prints ['Et1', 'Et2'].",
+       "lines": [
+        "ports = []",
+        "ports.append(\"Et1\")",
+        "ports.append(\"Et2\")",
+        "print(ports)"
+       ],
+       "setup": "",
+       "type": "reorder"
+      },
+      {
+       "id": "acc-l03-bug",
+       "prompt": "This should print the total prefixes, 220. Tap the broken line.",
+       "code": "a = \"120\"\nb = \"100\"\ntotal = a + b\nprint(total)",
+       "bug_line": 2,
+       "fixed_line": "total = int(a) + int(b)",
+       "explanation": "Adding two strings glues them together: you'd get 120100. Convert with int() first.",
+       "setup": "",
+       "type": "spot_bug"
+      },
+      {
+       "id": "acc-l03-code",
+       "prompt": "<code>line</code> is one row of <code>show ip bgp summary</code>. Set <code>neighbor</code> to the first field, <code>state</code> to the 4th field, and <code>prefixes</code> to the last field <b>as a number</b>.",
+       "starter": "line = \"10.1.1.2   4   65101   Estab   120\"\nparts = line.split()\n\nneighbor = None\nstate = None\nprefixes = None\n\nprint(neighbor, state, prefixes)\n",
+       "solution": "line = \"10.1.1.2   4   65101   Estab   120\"\nparts = line.split()\n\nneighbor = parts[0]\nstate = parts[3]\nprefixes = int(parts[-1])\n\nprint(neighbor, state, prefixes)\n",
+       "checks": "check(\"neighbor\", neighbor, \"10.1.1.2\")\ncheck(\"state\", state, \"Estab\")\ncheck(\"prefixes is the number 120\", prefixes, 120)\n",
+       "hints": [
+        "The first field is parts[0].",
+        "The 4th field is at position 3, because counting starts at 0.",
+        "For the number, wrap the last field in int(): prefixes = int(parts[-1])"
+       ],
+       "alternatives": [
+        "line = \"10.1.1.2   4   65101   Estab   120\"\nneighbor, version, asn, state, pfx = line.split()\nprefixes = int(pfx)\n\nprint(neighbor, state, prefixes)\n"
+       ],
+       "setup": "",
+       "type": "code"
+      }
+     ]
+    },
+    {
+     "id": "acc-l04",
+     "title": "Do it for every line",
+     "minutes": 7,
+     "steps": [
+      {
+       "id": "acc-l04-explain",
+       "body": "<p>A <code>for</code> loop runs the same lines once per item: \"for each port in ports, do this\".</p><p><b>Indentation matters.</b> The loop's lines are pushed in by 4 spaces, and the <code>for</code> line ends with a colon. The first line that isn't indented runs after the loop.</p><p>Multi-line text goes in triple quotes. <code>text.splitlines()</code> turns it into a list of lines, so you can loop over any CLI output.</p><p>The most-used pattern: start an empty list, loop, <code>append</code> what you want, use the list after the loop.</p>",
+       "example": "text = \"\"\"Et1 connected\nEt2 notconnect\nEt3 connected\"\"\"\nnames = []\nfor line in text.splitlines():\n    names.append(line.split()[0])\nprint(names)\n",
+       "type": "explain",
+       "example_output": "['Et1', 'Et2', 'Et3']\n"
+      },
+      {
+       "id": "acc-l04-predict",
+       "prompt": "What does this print?",
+       "code": "count = 0\nfor p in [\"Et1\", \"Et2\", \"Et3\"]:\n    count = count + 1\nprint(count)",
+       "options": [
+        "3",
+        "1",
+        "0"
+       ],
+       "answer": 0,
+       "setup": "",
+       "type": "predict"
+      },
+      {
+       "id": "acc-l04-reorder",
+       "prompt": "Put the lines in order so it prints [10, 20].",
+       "lines": [
+        "vlans = []",
+        "for line in \"Et1 10\\nEt2 20\".splitlines():",
+        "    vlans.append(int(line.split()[1]))",
+        "print(vlans)"
+       ],
+       "setup": "",
+       "type": "reorder"
+      },
+      {
+       "id": "acc-l04-bug",
+       "prompt": "This should print all three port names in one list. It prints only Et3. Tap the broken line.",
+       "code": "text = \"Et1 up\\nEt2 up\\nEt3 down\"\nnames = []\nfor line in text.splitlines():\n    names = line.split()[0]\nprint(names)",
+       "bug_line": 3,
+       "fixed_line": "    names.append(line.split()[0])",
+       "explanation": "names = ... replaces the list with one name on every turn, so only the last one survives. append adds to the list instead.",
+       "setup": "",
+       "type": "spot_bug"
+      },
+      {
+       "id": "acc-l04-another",
+       "prompt": "Three ways to build the same list. Which ones match?",
+       "setup": "text = \"Et1 10\\nEt2 20\\nEt3 10\"",
+       "target": "vlans",
+       "reference": "vlans = []\nfor line in text.splitlines():\n    vlans.append(int(line.split()[1]))",
+       "variants": [
+        {
+         "code": "vlans = [int(line.split()[1]) for line in text.splitlines()]",
+         "same": true,
+         "why": "A list comprehension: the loop and the append squeezed into one line."
+        },
+        {
+         "code": "lines = text.splitlines()\nvlans = []\nfor i in range(len(lines)):\n    vlans.append(int(lines[i].split()[1]))",
+         "same": true,
+         "why": "Looping over positions with range(len(...)) works, but you have to index the list yourself."
+        },
+        {
+         "code": "vlans = []\nfor i, line in enumerate(text.splitlines()):\n    vlans.append(i)",
+         "same": false,
+         "why": "enumerate gives you the position AND the item. This appends the position (0, 1, 2), not the VLAN."
+        }
+       ],
+       "when_to_use": "Start with the plain loop. Reach for a comprehension once the loop is a single append. Use enumerate, not range(len()), when you need the position too.",
+       "type": "another_way"
+      },
+      {
+       "id": "acc-l04-code",
+       "prompt": "Build the list <code>vlans</code> holding the VLAN (second word) of each line, <b>as numbers</b>, in order. Use a loop and <code>append</code>.",
+       "starter": "text = \"\"\"Et1 10\nEt2 20\nEt3 10\nEt4 30\"\"\"\n\nvlans = []\n# loop over the lines here\n\nprint(vlans)\n",
+       "solution": "text = \"\"\"Et1 10\nEt2 20\nEt3 10\nEt4 30\"\"\"\n\nvlans = []\nfor line in text.splitlines():\n    parts = line.split()\n    vlans.append(int(parts[1]))\n\nprint(vlans)\n",
+       "checks": "check(\"vlans\", vlans, [10, 20, 10, 30])\n",
+       "hints": [
+        "Loop with: for line in text.splitlines():",
+        "Inside the loop, split the line: parts = line.split()",
+        "Then append the number: vlans.append(int(parts[1])). Indent both lines."
+       ],
+       "alternatives": [
+        "text = \"\"\"Et1 10\nEt2 20\nEt3 10\nEt4 30\"\"\"\n\nvlans = [int(line.split()[1]) for line in text.splitlines()]\n\nprint(vlans)\n"
+       ],
+       "setup": "",
+       "type": "code"
+      }
+     ]
+    },
+    {
+     "id": "acc-l05",
+     "title": "Make decisions with if",
+     "minutes": 7,
+     "steps": [
+      {
+       "id": "acc-l05-explain",
+       "body": "<p><code>if</code> runs its indented lines only when the test is True. <code>elif</code> tries another test, <code>else</code> catches everything left. Each line ends with a colon.</p><ul><li><code>==</code> compares. A single <code>=</code> stores a value. Mixing them up is a classic bug.</li><li><code>!=</code> means not equal. <code>and</code>, <code>or</code>, <code>not</code> combine tests.</li><li><code>status in [\"notconnect\", \"errdisabled\"]</code> checks several values at once.</li></ul><p>Put an <code>if</code> inside a <code>for</code> and you can act differently on every line. Most tasks are exactly that.</p>",
+       "example": "status = \"notconnect\"\nif status == \"connected\":\n    print(\"all good\")\nelif status == \"notconnect\":\n    print(\"cable or far end down\")\nelse:\n    print(\"look closer:\", status)\n",
+       "type": "explain",
+       "example_output": "cable or far end down\n"
+      },
+      {
+       "id": "acc-l05-predict",
+       "prompt": "What does this print?",
+       "code": "status = \"errdisabled\"\nif status in [\"notconnect\", \"errdisabled\"]:\n    print(\"needs attention\")\nelse:\n    print(\"fine\")",
+       "options": [
+        "needs attention",
+        "fine",
+        "nothing"
+       ],
+       "answer": 0,
+       "setup": "",
+       "type": "predict"
+      },
+      {
+       "id": "acc-l05-tap",
+       "prompt": "Fill the blanks so it prints down for anything but connected",
+       "code": "status = \"notconnect\"\n{1} status {0} \"connected\":\n    print(\"down\")",
+       "tokens": [
+        "!=",
+        "==",
+        "=",
+        "if",
+        "for"
+       ],
+       "answer": [
+        "!=",
+        "if"
+       ],
+       "setup": "",
+       "type": "tap_fill"
+      },
+      {
+       "id": "acc-l05-bug",
+       "prompt": "This should print page. Tap the broken line.",
+       "code": "s = \"errdisabled\"\nif s = \"errdisabled\":\n    print(\"page\")",
+       "bug_line": 1,
+       "fixed_line": "if s == \"errdisabled\":",
+       "explanation": "A single = stores a value and is a SyntaxError inside an if. Comparing needs ==.",
+       "setup": "",
+       "type": "spot_bug"
+      },
+      {
+       "id": "acc-l05-another",
+       "prompt": "Same decision, written differently. Which ones set the same action?",
+       "setup": "status = \"connected\"",
+       "target": "action",
+       "reference": "if status == \"connected\":\n    action = \"ignore\"\nelse:\n    action = \"ticket\"",
+       "variants": [
+        {
+         "code": "action = \"ignore\" if status == \"connected\" else \"ticket\"",
+         "same": true,
+         "why": "A conditional expression: an if/else that fits on one line and gives back a value."
+        },
+        {
+         "code": "action = \"ticket\"\nif status == \"connected\":\n    action = \"ignore\"",
+         "same": true,
+         "why": "Set a default first, then change it when the test is True."
+        },
+        {
+         "code": "action = \"ticket\" if status == \"connected\" else \"ignore\"",
+         "same": false,
+         "why": "The two values are swapped: the first one is what you get when the test is True."
+        }
+       ],
+       "when_to_use": "Use the one-line form for a simple either/or value. Use a full if/elif/else as soon as there are three cases or more than one line per case.",
+       "type": "another_way"
+      },
+      {
+       "id": "acc-l05-code",
+       "prompt": "For each status, append an action to <code>actions</code>: <code>\"ignore\"</code> for connected, <code>\"page\"</code> for errdisabled, <code>\"ticket\"</code> for anything else.",
+       "starter": "statuses = [\"connected\", \"errdisabled\", \"notconnect\", \"disabled\"]\n\nactions = []\nfor s in statuses:\n    pass   # replace this line with your if / elif / else\n\nprint(actions)\n",
+       "solution": "statuses = [\"connected\", \"errdisabled\", \"notconnect\", \"disabled\"]\n\nactions = []\nfor s in statuses:\n    if s == \"connected\":\n        actions.append(\"ignore\")\n    elif s == \"errdisabled\":\n        actions.append(\"page\")\n    else:\n        actions.append(\"ticket\")\n\nprint(actions)\n",
+       "checks": "check(\"actions\", actions, [\"ignore\", \"page\", \"ticket\", \"ticket\"])\n",
+       "hints": [
+        "pass means do nothing; delete it and write an if inside the loop.",
+        "if s == \"connected\": then, indented, actions.append(\"ignore\")",
+        "Then elif s == \"errdisabled\": for page, and else: for ticket."
+       ],
+       "alternatives": [],
+       "setup": "",
+       "type": "code"
+      }
+     ]
     }
    ],
-   "labs": []
+   "labs": [],
+   "quiz": [
+    {
+     "id": "acc-quiz-fstring",
+     "prompt": "What does this print?",
+     "code": "host = \"leaf3\"\nvlan = 30\nprint(f\"{host} trunk allows {vlan}\")",
+     "options": [
+      "leaf3 trunk allows 30",
+      "{host} trunk allows {vlan}",
+      "host trunk allows vlan"
+     ],
+     "answer": 0,
+     "setup": "",
+     "type": "predict"
+    },
+    {
+     "id": "acc-quiz-split",
+     "prompt": "What does this print?",
+     "code": "parts = \"  Et7   server-g   errdisabled   40 \".split()\nprint(parts[-2])",
+     "options": [
+      "errdisabled",
+      "40",
+      "server-g",
+      "Et7"
+     ],
+     "answer": 0,
+     "setup": "",
+     "type": "predict"
+    },
+    {
+     "id": "acc-quiz-int",
+     "prompt": "Fill the blanks so total is the number 300",
+     "code": "a = \"120\"\nb = \"180\"\ntotal = {0}(a) {1} int(b)",
+     "tokens": [
+      "int",
+      "str",
+      "+",
+      "-",
+      "len"
+     ],
+     "answer": [
+      "int",
+      "+"
+     ],
+     "setup": "",
+     "type": "tap_fill"
+    },
+    {
+     "id": "acc-quiz-loop",
+     "prompt": "Put the lines in order so it prints ['Et2'].",
+     "lines": [
+      "down = []",
+      "for line in \"Et1 up\\nEt2 down\".splitlines():",
+      "    port, state = line.split()",
+      "    if state == \"down\":",
+      "        down.append(port)",
+      "print(down)"
+     ],
+     "setup": "",
+     "type": "reorder"
+    },
+    {
+     "id": "acc-quiz-bug",
+     "prompt": "This should print page for errdisabled. Tap the broken line.",
+     "code": "status = \"  ErrDisabled \"\nclean = status.strip()\nif clean == \"errdisabled\":\n    print(\"page\")",
+     "bug_line": 1,
+     "fixed_line": "clean = status.strip().lower()",
+     "explanation": "The text is mixed case, so it never equals errdisabled until you lowercase it.",
+     "setup": "",
+     "type": "spot_bug"
+    },
+    {
+     "id": "acc-quiz-code",
+     "prompt": "Build <code>bad</code>: the port (first word) of every line whose status (last word) is not <code>connected</code>, in order.",
+     "starter": "text = \"\"\"Et1 server-a connected\nEt2 server-b notconnect\nEt3 uplink connected\nEt4 server-c errdisabled\"\"\"\n\nbad = []\n# your loop here\n\nprint(bad)\n",
+     "solution": "text = \"\"\"Et1 server-a connected\nEt2 server-b notconnect\nEt3 uplink connected\nEt4 server-c errdisabled\"\"\"\n\nbad = []\nfor line in text.splitlines():\n    parts = line.split()\n    if parts[-1] != \"connected\":\n        bad.append(parts[0])\n\nprint(bad)\n",
+     "checks": "check(\"bad\", bad, [\"Et2\", \"Et4\"])\n",
+     "hints": [
+      "Loop over text.splitlines() and split each line.",
+      "The status is parts[-1]; the port is parts[0].",
+      "if parts[-1] != \"connected\": bad.append(parts[0])"
+     ],
+     "alternatives": [],
+     "setup": "",
+     "type": "code"
+    }
+   ]
   },
   {
    "id": "distribution",
    "title": "Distribution",
    "host": "dist-01",
-   "lessons": [],
-   "labs": []
+   "lessons": [
+    {
+     "id": "dist-l01",
+     "title": "The core pattern: filter real output",
+     "minutes": 8,
+     "steps": [
+      {
+       "id": "dist-l01-explain",
+       "body": "<p>This is the heart of the interview. Real CLI output has a header line and blank lines you must skip.</p><ul><li><code>continue</code> skips the rest of this loop turn and moves to the next line.</li><li><code>if not line.strip():</code> is True for a blank line.</li><li><b>Unpacking:</b> <code>port, status = line.split()</code> puts two words straight into two variables.</li></ul><p>The recipe you'll reuse over and over: 1. empty result list, 2. loop over <code>text.splitlines()</code>, 3. skip blanks and the header, 4. split into fields, 5. if it's interesting, append it.</p>",
+       "example": "text = \"\"\"Port   Status\nEt1    connected\n\nEt2    notconnect\"\"\"\nbad = []\nfor line in text.splitlines():\n    if not line.strip() or line.startswith(\"Port\"):\n        continue\n    port, status = line.split()\n    if status != \"connected\":\n        bad.append(port)\nprint(bad)\n",
+       "type": "explain",
+       "example_output": "['Et2']\n"
+      },
+      {
+       "id": "dist-l01-predict",
+       "prompt": "Without the skip, a blank line reaches the unpacking. What does this print?",
+       "code": "try:\n    port, status = \"\".split()\n    print(\"ok\")\nexcept ValueError:\n    print(\"ValueError\")",
+       "options": [
+        "ValueError",
+        "ok"
+       ],
+       "answer": 0,
+       "setup": "",
+       "type": "predict"
+      },
+      {
+       "id": "dist-l01-reorder",
+       "prompt": "Put the recipe in order.",
+       "lines": [
+        "bad = []",
+        "for line in text.splitlines():",
+        "    if not line.strip() or line.startswith(\"Port\"):",
+        "        continue",
+        "    port, status = line.split()",
+        "    if status != \"connected\":",
+        "        bad.append(port)"
+       ],
+       "setup": "text = \"Port Status\\nEt1 connected\\n\\nEt2 notconnect\"",
+       "type": "reorder"
+      },
+      {
+       "id": "dist-l01-bug",
+       "prompt": "This should list the ports that aren't connected. It crashes on the header. Tap the broken line.",
+       "code": "text = \"Port Status\\nEt1 connected\\nEt2 notconnect\"\nbad = []\nfor line in text.splitlines():\n    if not line.strip():\n        continue\n    port, status = line.split()\n    if status != \"connected\":\n        bad.append(port)",
+       "bug_line": 3,
+       "fixed_line": "    if not line.strip() or line.startswith(\"Port\"):",
+       "explanation": "Without skipping the header, \"Port Status\" counts as a port that isn't connected.",
+       "setup": "",
+       "type": "spot_bug"
+      },
+      {
+       "id": "dist-l01-another",
+       "prompt": "The filter as a loop or as a comprehension. Which ones give the same bad list?",
+       "setup": "rows = [(\"Et1\", \"connected\"), (\"Et2\", \"notconnect\"), (\"Et3\", \"errdisabled\")]",
+       "target": "bad",
+       "reference": "bad = []\nfor port, status in rows:\n    if status != \"connected\":\n        bad.append(port)",
+       "variants": [
+        {
+         "code": "bad = [port for port, status in rows if status != \"connected\"]",
+         "same": true,
+         "why": "A comprehension with an if at the end keeps only the items that pass the test."
+        },
+        {
+         "code": "bad = [port if status != \"connected\" else None for port, status in rows]",
+         "same": false,
+         "why": "An if/else in front transforms every item instead of filtering, so you get None for Et1."
+        }
+       ],
+       "when_to_use": "Use the comprehension when the filter is one simple test. Keep the loop when you need to skip headers, convert values or print while debugging.",
+       "type": "another_way"
+      },
+      {
+       "id": "dist-l01-code",
+       "prompt": "<code>log</code> holds link events. Build <code>went_down</code>: the interface of every line that says <code>down</code>, in order. Skip the comment line and the blank line.",
+       "starter": "log = \"\"\"# log start\n10:01 Et5 down\n10:02 Et5 up\n\n10:03 Et9 down\n10:04 Et2 up\"\"\"\n\nwent_down = []\n# your loop here\n\nprint(went_down)\n",
+       "solution": "log = \"\"\"# log start\n10:01 Et5 down\n10:02 Et5 up\n\n10:03 Et9 down\n10:04 Et2 up\"\"\"\n\nwent_down = []\nfor line in log.splitlines():\n    if not line.strip() or line.startswith(\"#\"):\n        continue\n    time, port, event = line.split()\n    if event == \"down\":\n        went_down.append(port)\n\nprint(went_down)\n",
+       "checks": "check(\"went_down\", went_down, [\"Et5\", \"Et9\"])\n",
+       "hints": [
+        "Loop over log.splitlines() and skip lines that are blank or start with #.",
+        "Unpack the three words: time, port, event = line.split()",
+        "Then: if event == \"down\": went_down.append(port)"
+       ],
+       "alternatives": [],
+       "setup": "",
+       "type": "code"
+      }
+     ]
+    },
+    {
+     "id": "dist-l02",
+     "title": "Look things up by name",
+     "minutes": 7,
+     "steps": [
+      {
+       "id": "dist-l02-explain",
+       "body": "<p>A <b>dictionary</b> (dict) maps a key to a value, exactly like a MAC table maps a MAC to a port. Curly braces, <code>key: value</code> pairs.</p><ul><li><code>table[\"aa:bb...\"]</code> looks a key up. If the key isn't there you get a <code>KeyError</code>.</li><li><code>table.get(key, \"unknown\")</code> looks it up safely, giving <code>\"unknown\"</code> when it's missing.</li><li><code>table[key] = value</code> adds or overwrites an entry.</li><li><code>for key, value in table.items():</code> loops over every pair.</li></ul><p>Tasks often ask for \"a list of dicts\", one per interface, like <code>{\"port\": \"Et3\", \"status\": \"notconnect\"}</code>. That's just a dict per row, appended to a list.</p>",
+       "example": "mac_table = {\"aa:bb:cc:00:00:01\": \"Et3\", \"aa:bb:cc:00:00:02\": \"Et5\"}\nprint(mac_table[\"aa:bb:cc:00:00:01\"])\nmac_table[\"aa:bb:cc:00:00:03\"] = \"Et7\"\nprint(len(mac_table))\nprint(mac_table.get(\"ff:ff:ff:ff:ff:ff\", \"unknown\"))\nfor mac, port in mac_table.items():\n    print(mac, \"is on\", port)\n",
+       "type": "explain",
+       "example_output": "Et3\n3\nunknown\naa:bb:cc:00:00:01 is on Et3\naa:bb:cc:00:00:02 is on Et5\naa:bb:cc:00:00:03 is on Et7\n"
+      },
+      {
+       "id": "dist-l02-predict",
+       "prompt": "What does this print?",
+       "code": "vlans = {\"Et1\": 10, \"Et2\": 20}\nvlans[\"Et1\"] = 30\nprint(vlans[\"Et1\"], len(vlans))",
+       "options": [
+        "30 2",
+        "10 2",
+        "30 3",
+        "10 3"
+       ],
+       "answer": 0,
+       "setup": "",
+       "type": "predict"
+      },
+      {
+       "id": "dist-l02-tap",
+       "prompt": "Fill the blanks to loop over every port and VLAN in the dict",
+       "code": "port_vlan = {\"Et1\": \"10\", \"Et2\": \"20\"}\nfor port, vlan in port_vlan.{0}():\n    print(port, {1})",
+       "tokens": [
+        "items",
+        "keys",
+        "vlan",
+        "port_vlan",
+        "get"
+       ],
+       "answer": [
+        "items",
+        "vlan"
+       ],
+       "setup": "",
+       "type": "tap_fill"
+      },
+      {
+       "id": "dist-l02-bug",
+       "prompt": "This crashes with KeyError for a MAC that isn't learned yet. It should print unknown. Tap the broken line.",
+       "code": "mac_table = {\"aa:bb:cc:00:00:01\": \"Et3\"}\nport = mac_table[\"ff:ff:ff:ff:ff:ff\"]\nprint(port)",
+       "bug_line": 1,
+       "fixed_line": "port = mac_table.get(\"ff:ff:ff:ff:ff:ff\", \"unknown\")",
+       "explanation": "Square brackets crash on a missing key. .get() takes a default to use instead.",
+       "setup": "",
+       "type": "spot_bug"
+      },
+      {
+       "id": "dist-l02-another",
+       "prompt": "Three ways to look up a port that might be missing. Which ones give the same port?",
+       "setup": "mac_table = {\"aa:bb:cc:00:00:01\": \"Et3\"}\nmac = \"ff:ff:ff:ff:ff:ff\"",
+       "target": "port",
+       "reference": "port = mac_table.get(mac, \"unknown\")",
+       "variants": [
+        {
+         "code": "if mac in mac_table:\n    port = mac_table[mac]\nelse:\n    port = \"unknown\"",
+         "same": true,
+         "why": "Check with in first, then use square brackets. Longer, but very clear."
+        },
+        {
+         "code": "try:\n    port = mac_table[mac]\nexcept KeyError:\n    port = \"unknown\"",
+         "same": true,
+         "why": "Try it and catch the KeyError. Handy when a missing key really is unusual."
+        },
+        {
+         "code": "port = mac_table.get(mac)",
+         "same": false,
+         "why": "With no default, .get() gives None, not \"unknown\"."
+        }
+       ],
+       "when_to_use": "Use .get() with a default for a simple lookup. Use an if/in check when a missing key needs more than one line of handling.",
+       "type": "another_way"
+      },
+      {
+       "id": "dist-l02-code",
+       "prompt": "Build the dict <code>port_vlan</code> mapping each port to its VLAN (keep the VLAN as text). Then set <code>vlan_of_et2</code> by looking Et2 up in your dict.",
+       "starter": "text = \"\"\"Et1 10\nEt2 20\nEt3 10\"\"\"\n\nport_vlan = {}\n# loop and fill the dict\n\nvlan_of_et2 = None\n\nprint(port_vlan)\nprint(vlan_of_et2)\n",
+       "solution": "text = \"\"\"Et1 10\nEt2 20\nEt3 10\"\"\"\n\nport_vlan = {}\nfor line in text.splitlines():\n    port, vlan = line.split()\n    port_vlan[port] = vlan\n\nvlan_of_et2 = port_vlan[\"Et2\"]\n\nprint(port_vlan)\nprint(vlan_of_et2)\n",
+       "checks": "check(\"port_vlan\", port_vlan, {\"Et1\": \"10\", \"Et2\": \"20\", \"Et3\": \"10\"})\ncheck(\"vlan_of_et2\", vlan_of_et2, \"20\")\n",
+       "hints": [
+        "Loop over text.splitlines() and unpack: port, vlan = line.split()",
+        "Store each pair with port_vlan[port] = vlan",
+        "After the loop: vlan_of_et2 = port_vlan[\"Et2\"]"
+       ],
+       "alternatives": [
+        "text = \"\"\"Et1 10\nEt2 20\nEt3 10\"\"\"\n\nport_vlan = dict(line.split() for line in text.splitlines())\nvlan_of_et2 = port_vlan.get(\"Et2\")\n\nprint(port_vlan)\nprint(vlan_of_et2)\n"
+       ],
+       "setup": "",
+       "type": "code"
+      }
+     ]
+    },
+    {
+     "id": "dist-l03",
+     "title": "Count things",
+     "minutes": 7,
+     "steps": [
+      {
+       "id": "dist-l03-explain",
+       "body": "<p>\"Which interfaces flapped more than twice?\" is a counting question. Two ways:</p><ul><li><b>By hand with a dict:</b> <code>counts[x] = counts.get(x, 0) + 1</code>. Read it as \"take the count so far (0 if new), add one\".</li><li><b>Counter</b> does the same in one line: <code>from collections import Counter</code>, then <code>Counter(my_list)</code>. <code>.most_common(1)</code> gives the top one.</li></ul><p><code>sorted(my_list)</code> gives a sorted copy. Tests often expect sorted output so the answer doesn't depend on input order.</p>",
+       "example": "statuses = [\"connected\", \"notconnect\", \"connected\", \"errdisabled\", \"connected\"]\ncounts = {}\nfor s in statuses:\n    counts[s] = counts.get(s, 0) + 1\nprint(counts)\nfrom collections import Counter\nc = Counter(statuses)\nprint(c[\"connected\"])\nprint(c.most_common(1))\nprint(sorted([\"Et9\", \"Et2\", \"Et5\"]))\n",
+       "type": "explain",
+       "example_output": "{'connected': 3, 'notconnect': 1, 'errdisabled': 1}\n3\n[('connected', 3)]\n['Et2', 'Et5', 'Et9']\n"
+      },
+      {
+       "id": "dist-l03-predict",
+       "prompt": "What does this print?",
+       "code": "counts = {}\nfor p in [\"Et5\", \"Et9\", \"Et5\"]:\n    counts[p] = counts.get(p, 0) + 1\nprint(counts[\"Et5\"])",
+       "options": [
+        "2",
+        "1",
+        "3",
+        "KeyError"
+       ],
+       "answer": 0,
+       "setup": "",
+       "type": "predict"
+      },
+      {
+       "id": "dist-l03-tap",
+       "prompt": "Fill the blanks to count each status, starting new ones at 0",
+       "code": "counts = {}\nfor s in [\"up\", \"down\", \"up\"]:\n    counts[s] = counts.{0}(s, {1}) + 1",
+       "tokens": [
+        "get",
+        "items",
+        "0",
+        "1",
+        "None"
+       ],
+       "answer": [
+        "get",
+        "0"
+       ],
+       "setup": "",
+       "type": "tap_fill"
+      },
+      {
+       "id": "dist-l03-reorder",
+       "prompt": "Put the lines in order so it prints the flappers, sorted.",
+       "lines": [
+        "flappers = []",
+        "for port, n in counts.items():",
+        "    if n >= 2:",
+        "        flappers.append(port)",
+        "print(sorted(flappers))"
+       ],
+       "setup": "counts = {\"Et9\": 2, \"Et2\": 1, \"Et5\": 3}",
+       "type": "reorder"
+      },
+      {
+       "id": "dist-l03-another",
+       "prompt": "Counting by hand or with Counter. Which ones build the same counts?",
+       "setup": "downs = [\"Et5\", \"Et9\", \"Et5\", \"Et2\"]",
+       "target": "counts",
+       "reference": "counts = {}\nfor port in downs:\n    counts[port] = counts.get(port, 0) + 1",
+       "variants": [
+        {
+         "code": "from collections import Counter\ncounts = Counter(downs)",
+         "same": true,
+         "why": "Counter is a dict that counts for you. It compares equal to the hand-built dict."
+        },
+        {
+         "code": "counts = {}\nfor port in downs:\n    if port in counts:\n        counts[port] += 1\n    else:\n        counts[port] = 1",
+         "same": true,
+         "why": "The long way: check whether the key exists before adding one."
+        },
+        {
+         "code": "counts = {}\nfor port in downs:\n    counts[port] = 1",
+         "same": false,
+         "why": "This only records that each port appeared, so Et5 ends up 1, not 2."
+        }
+       ],
+       "when_to_use": "Counter is the quickest in real scripts. Know the .get(x, 0) + 1 version too: interviewers like to see it written out.",
+       "type": "another_way"
+      },
+      {
+       "id": "dist-l03-code",
+       "prompt": "<code>downs</code> lists every interface that went down, one entry per event. Make <code>flappers</code> a <b>sorted</b> list of the interfaces that went down 2 or more times.",
+       "starter": "downs = [\"Et5\", \"Et9\", \"Et5\", \"Et2\", \"Et5\", \"Et9\"]\n\ncounts = {}\n# count here\n\nflappers = []\n# pick the ones with 2 or more here\n\nprint(counts)\nprint(flappers)\n",
+       "solution": "downs = [\"Et5\", \"Et9\", \"Et5\", \"Et2\", \"Et5\", \"Et9\"]\n\ncounts = {}\nfor port in downs:\n    counts[port] = counts.get(port, 0) + 1\n\nflappers = []\nfor port, n in counts.items():\n    if n >= 2:\n        flappers.append(port)\nflappers = sorted(flappers)\n\nprint(counts)\nprint(flappers)\n",
+       "checks": "check(\"flappers\", flappers, [\"Et5\", \"Et9\"])\n",
+       "hints": [
+        "Count with counts[port] = counts.get(port, 0) + 1 inside a loop over downs.",
+        "Then loop with for port, n in counts.items(): and append when n >= 2.",
+        "Finish with flappers = sorted(flappers)."
+       ],
+       "alternatives": [
+        "from collections import Counter\n\ndowns = [\"Et5\", \"Et9\", \"Et5\", \"Et2\", \"Et5\", \"Et9\"]\n\ncounts = Counter(downs)\nflappers = sorted(port for port, n in counts.items() if n >= 2)\n\nprint(counts)\nprint(flappers)\n"
+       ],
+       "setup": "",
+       "type": "code"
+      }
+     ]
+    },
+    {
+     "id": "dist-l04",
+     "title": "Package your logic in functions",
+     "minutes": 8,
+     "steps": [
+      {
+       "id": "dist-l04-explain",
+       "body": "<p>Every interview task says \"write a function\": <code>parse_status(text)</code>, <code>needs_attention(rows)</code>. A function is a named block of code that takes inputs and <b>returns</b> an answer.</p><ul><li><code>def name(inputs):</code> starts it, ending in a colon. The body is indented.</li><li><code>return value</code> hands the answer back and ends the function.</li><li>You call it by name: <code>is_bad(\"errdisabled\")</code>.</li></ul><p><b>Return vs print, the big one:</b> <code>print</code> only shows text to a human. Tests call your function and look at what it <i>returns</i>. A function that prints the right answer but returns nothing hands back <code>None</code> and fails.</p>",
+       "example": "def is_bad(status):\n    return status in [\"notconnect\", \"errdisabled\"]\nprint(is_bad(\"connected\"))\nprint(is_bad(\"errdisabled\"))\ndef show_only(x):\n    print(\"I printed\", x)\nresult = show_only(5)\nprint(result)\n",
+       "type": "explain",
+       "example_output": "False\nTrue\nI printed 5\nNone\n"
+      },
+      {
+       "id": "dist-l04-predict",
+       "prompt": "What does the last line print?",
+       "code": "def vlan_of(line):\n    print(line.split()[1])\n\nv = vlan_of(\"Et1 10\")\nprint(v)",
+       "options": [
+        "10\nNone",
+        "10\n10",
+        "None"
+       ],
+       "answer": 0,
+       "setup": "",
+       "type": "predict"
+      },
+      {
+       "id": "dist-l04-tap",
+       "prompt": "Fill the blanks so the function gives back True for errdisabled",
+       "code": "{0} is_bad(status):\n    {1} status == \"errdisabled\"\n\nok = is_bad(\"errdisabled\")",
+       "tokens": [
+        "def",
+        "return",
+        "print",
+        "func",
+        "if"
+       ],
+       "answer": [
+        "def",
+        "return"
+       ],
+       "setup": "",
+       "type": "tap_fill"
+      },
+      {
+       "id": "dist-l04-bug",
+       "prompt": "The test calls count_bad and gets None, even though the right number shows on screen. Tap the broken line.",
+       "code": "def count_bad(statuses):\n    total = 0\n    for s in statuses:\n        if s != \"connected\":\n            total = total + 1\n    print(total)\n\nn = count_bad([\"connected\", \"notconnect\"])",
+       "bug_line": 5,
+       "fixed_line": "    return total",
+       "explanation": "print only shows the number. return hands it back to whoever called the function.",
+       "setup": "",
+       "type": "spot_bug"
+      },
+      {
+       "id": "dist-l04-another",
+       "prompt": "Same function body, different shapes. Which ones give the same name?",
+       "setup": "port = \"Ethernet12\"",
+       "target": "name",
+       "reference": "def short_name(port):\n    if port.startswith(\"Ethernet\"):\n        return \"Et\" + port[8:]\n    return port\nname = short_name(port)",
+       "variants": [
+        {
+         "code": "def short_name(port):\n    if port.startswith(\"Ethernet\"):\n        return \"Et\" + port[8:]\n    else:\n        return port\nname = short_name(port)",
+         "same": true,
+         "why": "The else is optional: after a return nothing else in the function runs, so the last line already acts as the else."
+        },
+        {
+         "code": "def short_name(port):\n    return port.replace(\"Ethernet\", \"Et\")\nname = short_name(port)",
+         "same": true,
+         "why": ".replace() swaps the text wherever it appears. Short, but it would also change Ethernet in the middle of a string."
+        },
+        {
+         "code": "def short_name(port):\n    return \"Et\" + port[7:]\nname = short_name(port)",
+         "same": false,
+         "why": "\"Ethernet\" is 8 letters, so slicing from 7 keeps the t: Ett12."
+        }
+       ],
+       "when_to_use": "An early return keeps the main path unindented. Reach for .replace() when the text can only appear in one place.",
+       "type": "another_way"
+      },
+      {
+       "id": "dist-l04-code",
+       "prompt": "Finish <code>short_name(port)</code> so it turns <code>\"Ethernet12\"</code> into <code>\"Et12\"</code> and <code>\"Ethernet1/1\"</code> into <code>\"Et1/1\"</code>, and leaves anything else (like <code>\"Et3\"</code>) unchanged.",
+       "starter": "def short_name(port):\n    # your code here\n    return None\n\n\nprint(short_name(\"Ethernet12\"))\nprint(short_name(\"Et3\"))\n",
+       "solution": "def short_name(port):\n    if port.startswith(\"Ethernet\"):\n        return \"Et\" + port[8:]\n    return port\n\n\nprint(short_name(\"Ethernet12\"))\nprint(short_name(\"Et3\"))\n",
+       "checks": "check(\"Ethernet12\", short_name(\"Ethernet12\"), \"Et12\")\ncheck(\"Ethernet1/1\", short_name(\"Ethernet1/1\"), \"Et1/1\")\ncheck(\"Et3 unchanged\", short_name(\"Et3\"), \"Et3\")\n",
+       "hints": [
+        "Test the start with if port.startswith(\"Ethernet\"):",
+        "\"Ethernet\" is 8 letters, so port[8:] is everything after it.",
+        "return \"Et\" + port[8:] inside the if, and return port after it."
+       ],
+       "alternatives": [
+        "def short_name(port):\n    return port.replace(\"Ethernet\", \"Et\")\n\n\nprint(short_name(\"Ethernet12\"))\nprint(short_name(\"Et3\"))\n"
+       ],
+       "setup": "",
+       "type": "code"
+      }
+     ]
+    },
+    {
+     "id": "dist-l05",
+     "title": "Read a file, survive bad values",
+     "minutes": 8,
+     "steps": [
+      {
+       "id": "dist-l05-explain",
+       "body": "<p>In an interview pad the input is usually a file or a string already there. To read a file:</p><pre><code>with open(\"status.txt\") as f:\n    text = f.read()</code></pre><p>Now <code>text</code> is one big string and the core pattern applies. <code>with</code> closes the file for you when the block ends.</p><p><b>Bad values:</b> <code>int(\"routed\")</code> crashes with <code>ValueError</code>. A <code>try</code> / <code>except</code> catches the crash and lets you decide what to do instead. Interviewers love asking \"what if the input is bad?\", and this is the answer.</p>",
+       "example": "def to_int(value):\n    try:\n        return int(value)\n    except ValueError:\n        return None\nprint(to_int(\"10\"))\nprint(to_int(\"routed\"))\n",
+       "type": "explain",
+       "example_output": "10\nNone\n"
+      },
+      {
+       "id": "dist-l05-predict",
+       "prompt": "What does this print?",
+       "code": "vlans = []\nfor v in [\"10\", \"routed\", \"20\"]:\n    try:\n        vlans.append(int(v))\n    except ValueError:\n        pass\nprint(vlans)",
+       "options": [
+        "[10, 20]",
+        "[10, None, 20]",
+        "ValueError",
+        "['10', '20']"
+       ],
+       "answer": 0,
+       "setup": "",
+       "type": "predict"
+      },
+      {
+       "id": "dist-l05-bug",
+       "prompt": "This should skip the routed port and total the VLAN numbers. It crashes anyway. Tap the broken line.",
+       "code": "total = 0\nfor v in [\"10\", \"routed\", \"20\"]:\n    try:\n        total = total + int(v)\n    except KeyError:\n        pass\nprint(total)",
+       "bug_line": 4,
+       "fixed_line": "    except ValueError:",
+       "explanation": "int(\"routed\") raises ValueError. An except only catches the error type it names.",
+       "setup": "",
+       "type": "spot_bug"
+      },
+      {
+       "id": "dist-l05-another",
+       "prompt": "with open or open and close. Which ones read the same text?",
+       "setup": "import io\n_FILES = {'status.txt': 'Port   Name        Status       Vlan\\nEt1    server-a    connected    10\\nEt2    server-b    connected    10\\nEt3    server-c    notconnect   20\\n\\nEt4    uplink-1    connected    routed\\nEt5    server-d    errdisabled  20\\nEt6    server-e    connected    30\\nEt7    spare       notconnect   1\\n'}\ndef open(name, mode='r'):\n    return io.StringIO(_FILES[name])\n",
+       "target": "first",
+       "reference": "with open(\"status.txt\") as f:\n    first = f.read().splitlines()[0]",
+       "variants": [
+        {
+         "code": "f = open(\"status.txt\")\nfirst = f.read().splitlines()[0]\nf.close()",
+         "same": true,
+         "why": "Works, but if something crashes before close() the file stays open. with closes it for you."
+        },
+        {
+         "code": "with open(\"status.txt\") as f:\n    first = f.readline().strip()",
+         "same": true,
+         "why": "readline() reads just one line, newline included, so strip() tidies it."
+        },
+        {
+         "code": "with open(\"status.txt\") as f:\n    first = f.readline()",
+         "same": false,
+         "why": "readline() keeps the newline at the end, so it isn't quite the same string."
+        }
+       ],
+       "when_to_use": "Always reach for with open(...). You'll still see open/close in older scripts.",
+       "type": "another_way"
+      },
+      {
+       "id": "dist-l05-code",
+       "prompt": "Read <code>status.txt</code>. Set <code>port_count</code> to the number of interface lines (not the header, not blank lines). Set <code>ports</code> to the list of port names (first word of each interface line).",
+       "starter": "with open(\"status.txt\") as f:\n    text = f.read()\n\nport_count = 0\nports = []\n# your loop here\n\nprint(port_count)\nprint(ports)\n",
+       "solution": "with open(\"status.txt\") as f:\n    text = f.read()\n\nport_count = 0\nports = []\nfor line in text.splitlines():\n    if not line.strip() or line.startswith(\"Port\"):\n        continue\n    ports.append(line.split()[0])\nport_count = len(ports)\n\nprint(port_count)\nprint(ports)\n",
+       "checks": "check(\"port_count\", port_count, 7)\ncheck(\"ports\", ports, [\"Et1\", \"Et2\", \"Et3\", \"Et4\", \"Et5\", \"Et6\", \"Et7\"])\n",
+       "hints": [
+        "Use the skip pattern from the core lesson: skip blank lines and the line that starts with Port.",
+        "Append line.split()[0] for every line that's left.",
+        "At the end, port_count = len(ports)."
+       ],
+       "alternatives": [],
+       "setup": "import io\n_FILES = {'status.txt': 'Port   Name        Status       Vlan\\nEt1    server-a    connected    10\\nEt2    server-b    connected    10\\nEt3    server-c    notconnect   20\\n\\nEt4    uplink-1    connected    routed\\nEt5    server-d    errdisabled  20\\nEt6    server-e    connected    30\\nEt7    spare       notconnect   1\\n'}\ndef open(name, mode='r'):\n    return io.StringIO(_FILES[name])\n",
+       "type": "code"
+      }
+     ]
+    },
+    {
+     "id": "dist-l06",
+     "title": "Read error messages and fix bugs",
+     "minutes": 9,
+     "steps": [
+      {
+       "id": "dist-l06-explain",
+       "body": "<p>Part of the test is debugging a broken script. Read a traceback <b>from the bottom up</b>: the last line names the error, the line above it shows the line number and the code that crashed.</p><ul><li><code>IndexError</code>: the list is shorter than you thought, often a blank line split into <code>[]</code>.</li><li><code>KeyError</code>: that key isn't in the dict. Use <code>.get()</code>.</li><li><code>TypeError</code>: mixing text and numbers, like <code>\"3\" + 1</code>.</li><li><code>NameError</code>: a typo in a variable name, or used before it was set.</li><li><code>ValueError</code>: converting bad text like <code>int(\"routed\")</code>, or unpacking the wrong number of words.</li><li><code>SyntaxError</code>: a missing colon, bracket or quote. Look at the line named <i>and the one above it</i>.</li></ul><p>The habit that finds most bugs: <code>print(repr(x))</code> just before the crash, then run again.</p>",
+       "example": "broken = [\n    'parts = \"Et1 connected\".split()\\nprint(parts[5])',\n    'row = {\"port\": \"Et1\"}\\nprint(row[\"status\"])',\n    'total = \"3\" + 1',\n    'print(hostnme)',\n    'int(\"routed\")',\n]\nfor code in broken:\n    try:\n        exec(code)\n    except Exception as e:\n        print(type(e).__name__ + \":\", e)\n",
+       "type": "explain",
+       "example_output": "IndexError: list index out of range\nKeyError: 'status'\nTypeError: can only concatenate str (not \"int\") to str\nNameError: name 'hostnme' is not defined\nValueError: invalid literal for int() with base 10: 'routed'\n"
+      },
+      {
+       "id": "dist-l06-predict",
+       "prompt": "Which error does this raise?",
+       "code": "try:\n    parts = \"\".split()\n    print(parts[1])\nexcept Exception as e:\n    print(type(e).__name__)",
+       "options": [
+        "IndexError",
+        "KeyError",
+        "ValueError",
+        "TypeError"
+       ],
+       "answer": 0,
+       "setup": "",
+       "type": "predict"
+      },
+      {
+       "id": "dist-l06-predict-2",
+       "prompt": "Which error does this raise?",
+       "code": "try:\n    total = \"3\" + 1\nexcept Exception as e:\n    print(type(e).__name__)",
+       "options": [
+        "TypeError",
+        "ValueError",
+        "NameError",
+        "SyntaxError"
+       ],
+       "answer": 0,
+       "setup": "",
+       "type": "predict"
+      },
+      {
+       "id": "dist-l06-bug",
+       "prompt": "NameError: name 'hostnme' is not defined. Tap the broken line.",
+       "code": "hostname = \"leaf1\"\nmgmt = \"10.0.0.1\"\nprint(hostnme, mgmt)",
+       "bug_line": 2,
+       "fixed_line": "print(hostname, mgmt)",
+       "explanation": "A NameError almost always means a typo. Compare the spelling with where the name was set.",
+       "setup": "",
+       "type": "spot_bug"
+      },
+      {
+       "id": "dist-l06-code",
+       "prompt": "<code>count_down</code> should count lines whose second word is down, in any case. It has <b>three</b> bugs. Run it, read the error, fix one bug, run again. Repeat until the check passes.",
+       "starter": "def count_down(text):\n    total = \"0\"\n    for line in text.splitlines():\n        parts = line.split()\n        if parts[1] == \"down\":\n            total = total + 1\n    return total\n\n\nlog = \"\"\"Et5 down\n\nEt9 up\nEt2 DOWN\"\"\"\n\nprint(count_down(log))\n",
+       "solution": "def count_down(text):\n    total = 0\n    for line in text.splitlines():\n        parts = line.split()\n        if not parts:\n            continue\n        if parts[1].lower() == \"down\":\n            total = total + 1\n    return total\n\n\nlog = \"\"\"Et5 down\n\nEt9 up\nEt2 DOWN\"\"\"\n\nprint(count_down(log))\n",
+       "checks": "check(\"count_down\", count_down(log), 2)\n",
+       "hints": [
+        "Bug 1: total starts as text, so adding 1 is a TypeError.",
+        "Bug 2: the blank line splits into an empty list, so parts[1] is an IndexError. Skip empty lines.",
+        "Bug 3: DOWN isn't down. Compare parts[1].lower()."
+       ],
+       "alternatives": [],
+       "setup": "",
+       "type": "code"
+      }
+     ]
+    }
+   ],
+   "labs": [],
+   "quiz": [
+    {
+     "id": "dist-quiz-skip",
+     "prompt": "What does this print?",
+     "code": "text = \"Port Status\\n\\nEt1 connected\\nEt2 notconnect\"\nn = 0\nfor line in text.splitlines():\n    if not line.strip() or line.startswith(\"Port\"):\n        continue\n    n = n + 1\nprint(n)",
+     "options": [
+      "2",
+      "3",
+      "4"
+     ],
+     "answer": 0,
+     "setup": "",
+     "type": "predict"
+    },
+    {
+     "id": "dist-quiz-get",
+     "prompt": "What does this print?",
+     "code": "mac_table = {\"aa:01\": \"Et3\"}\nprint(mac_table.get(\"aa:02\", \"flood\"))",
+     "options": [
+      "flood",
+      "None",
+      "KeyError",
+      "Et3"
+     ],
+     "answer": 0,
+     "setup": "",
+     "type": "predict"
+    },
+    {
+     "id": "dist-quiz-count",
+     "prompt": "Fill the blanks to count each port",
+     "code": "counts = {}\nfor p in [\"Et5\", \"Et9\", \"Et5\"]:\n    counts[p] = counts.{0}(p, {1}) + 1",
+     "tokens": [
+      "get",
+      "items",
+      "0",
+      "1",
+      "None"
+     ],
+     "answer": [
+      "get",
+      "0"
+     ],
+     "setup": "",
+     "type": "tap_fill"
+    },
+    {
+     "id": "dist-quiz-return",
+     "prompt": "The test gets None back from is_bad. Tap the broken line.",
+     "code": "def is_bad(status):\n    print(status in [\"notconnect\", \"errdisabled\"])\n\nresult = is_bad(\"notconnect\")",
+     "bug_line": 1,
+     "fixed_line": "    return status in [\"notconnect\", \"errdisabled\"]",
+     "explanation": "print shows the answer but doesn't hand it back. return does.",
+     "setup": "",
+     "type": "spot_bug"
+    },
+    {
+     "id": "dist-quiz-error",
+     "prompt": "Which error does this raise?",
+     "code": "try:\n    int(\"routed\")\nexcept Exception as e:\n    print(type(e).__name__)",
+     "options": [
+      "ValueError",
+      "TypeError",
+      "KeyError",
+      "IndexError"
+     ],
+     "answer": 0,
+     "setup": "",
+     "type": "predict"
+    },
+    {
+     "id": "dist-quiz-code",
+     "prompt": "Finish <code>vlan_counts(text)</code> so it <b>returns</b> a dict of how many ports are in each VLAN (VLAN as a number). Skip blank lines and lines whose VLAN isn't a number, like <code>routed</code>.",
+     "starter": "def vlan_counts(text):\n    counts = {}\n    # your loop here\n    return counts\n\n\ntext = \"\"\"Et1 10\nEt2 20\n\nEt3 routed\nEt4 10\"\"\"\nprint(vlan_counts(text))\n",
+     "solution": "def vlan_counts(text):\n    counts = {}\n    for line in text.splitlines():\n        if not line.strip():\n            continue\n        port, vlan = line.split()\n        try:\n            v = int(vlan)\n        except ValueError:\n            continue\n        counts[v] = counts.get(v, 0) + 1\n    return counts\n\n\ntext = \"\"\"Et1 10\nEt2 20\n\nEt3 routed\nEt4 10\"\"\"\nprint(vlan_counts(text))\n",
+     "checks": "check(\"vlan_counts\", vlan_counts(text), {10: 2, 20: 1})\ncheck(\"empty text\", vlan_counts(\"\"), {})\n",
+     "hints": [
+      "Skip blank lines with continue, then unpack port, vlan = line.split().",
+      "Wrap int(vlan) in try / except ValueError: continue.",
+      "Count with counts[v] = counts.get(v, 0) + 1."
+     ],
+     "alternatives": [],
+     "setup": "",
+     "type": "code"
+    }
+   ]
   },
   {
    "id": "core",
    "title": "Core",
    "host": "core-01",
    "lessons": [],
-   "labs": []
+   "labs": [],
+   "quiz": []
   },
   {
    "id": "automation",
    "title": "Automation",
    "host": "auto-01",
    "lessons": [],
-   "labs": []
+   "labs": [],
+   "quiz": []
   }
  ],
  "drills": [

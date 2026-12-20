@@ -20,3 +20,8 @@
 @media (prefers-reduced-motion: reduce) {
   .celebrate__cable, .celebrate__port:last-child { animation: none; }
 }
+/* a failed test-out: the link stays down, in amber, with no animation */
+.celebrate--down .celebrate__status { color: var(--amber); }
+.celebrate--down .celebrate__cable { animation: none; background: var(--cable-down); }
+.celebrate--down .celebrate__port:last-child { animation: none; background: var(--port-off); }
+.celebrate--down .celebrate__detail strong { color: var(--muted); }

@@ -53,6 +53,11 @@ describe('review cards', () => {
 })
 
 describe('recall drills', () => {
+  it('testing out of the unit unlocks them too', () => {
+    const events: ProgressEvent[] = [{ id: `e${n++}`, type: 'unit_tested_out', at: day(1), unitId: 'access' }]
+    expect(due(events, 1)).toEqual(['recall-01'])
+  })
+
   it('join review once their unit is finished, one new drill a day, starting at level 1', () => {
     expect(due([], 1)).toEqual([])
     const events = [finished(1, 'a1')]

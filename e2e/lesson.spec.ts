@@ -1,5 +1,28 @@
 import { type Page, devices, expect, test } from '@playwright/test'
 
+/** Wait for the code step's verdict; on a fail, say what Python said and what the editor held. */
+async function expectPass(page: Page) {
+  const head = page.locator('.result__head')
+  await expect(head).toBeVisible({ timeout: 60_000 })
+  if (!/all checks passed/i.test(await head.innerText())) {
+    const result = await page.locator('.result').first().innerText()
+    const code = await page.locator('.cm-content').innerText()
+    throw new Error(`code step failed:\n${result}\n--- editor ---\n${code}`)
+  }
+}
+
+/** Replace everything in the editor. fill() alone can leave the starter behind on CI's Chromium. */
+async function replaceCode(page: Page, text: string) {
+  const editor = page.getByRole('textbox', { name: /your code/i })
+  await editor.click()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.press('Delete')
+  await expect(editor.locator('.cm-line')).toHaveCount(1)
+  await expect(editor).toHaveText('')
+  await editor.fill(text)
+  await expect(editor.locator('.cm-line')).toHaveCount(text.split('\n').length)
+}
+
 const check = (page: Page) => page.getByRole('button', { name: /^check$/i }).click()
 const next = async (page: Page) => {
   await expect(page.getByRole('status')).toContainText(/correct/i)
@@ -39,7 +62,7 @@ async function solveTapSteps(page: Page) {
 }
 
 test('a guest finishes lesson 1 by tapping and writing real Python', async ({ page }) => {
-  test.setTimeout(90_000) // first Pyodide load downloads ~10 MB
+  test.setTimeout(150_000) // first Pyodide load downloads ~10 MB
   await page.goto('./')
   await page.getByRole('button', { name: /start: print and variables/i }).click()
   await page.getByRole('button', { name: /continue/i }).click() // explain
@@ -68,14 +91,45 @@ test('a guest finishes lesson 1 by tapping and writing real Python', async ({ pa
   while (await page.getByRole('dialog').count()) await page.getByRole('dialog').getByRole('button', { name: /continue/i }).click()
   await expect(page.getByRole('listitem', { name: 'Print and variables, done' })).toBeVisible()
 
+  // Test out of the rest of Access with the real quiz, graded by real Python where it needs to be
+  await page.getByRole('button', { name: /test out of access/i }).click()
+  await page.getByRole('button', { name: 'leaf3 trunk allows 30' }).click()
+  await check(page)
+  await next(page)
+  await page.getByRole('button', { name: 'errdisabled', exact: true }).click()
+  await check(page)
+  await next(page)
+  await page.getByRole('button', { name: 'int', exact: true }).click()
+  await page.getByRole('button', { name: '+', exact: true }).click()
+  await check(page)
+  await next(page)
+  for (const line of [/^down = \[\]/, /^for line/, /^port, state/, /^if state/, /^down\.append/, /^print\(down\)/])
+    await page.getByRole('button', { name: line }).click()
+  await check(page)
+  await next(page)
+  await page.getByRole('button', { name: /^line 2:/i }).click()
+  await check(page)
+  await next(page)
+  await replaceCode(
+    page,
+    'text = """Et1 server-a connected\nEt2 server-b notconnect\nEt3 uplink connected\nEt4 server-c errdisabled"""\nbad = [l.split()[0] for l in text.splitlines() if l.split()[-1] != "connected"]\n',
+  )
+  await check(page)
+  await expectPass(page)
+  await page.getByRole('button', { name: /finish quiz/i }).click()
+  await expect(page.getByRole('dialog', { name: /tested out of access/i })).toContainText('6 of 6 right')
+  while (await page.getByRole('dialog').count()) await page.getByRole('dialog').getByRole('button', { name: /continue/i }).click()
+  await expect(page.getByRole('button', { name: /access, done/i })).toBeVisible()
+
   // Finishing Access brings in the first recall drill; solve its level 1 with real Python
   await page.getByRole('button', { name: /review: 1 card/i }).click()
   await expect(page.getByText(/ports not connected/i)).toBeVisible()
-  await page.getByRole('textbox', { name: /your code/i }).fill(
+  await replaceCode(
+    page,
     'def solve(text):\n    results = []\n    for line in text.splitlines():\n        if not line.strip() or line.startswith("Port"):\n            continue\n        parts = line.split()\n        if parts[1] != "connected":\n            results.append(parts[0])\n    return results\n',
   )
   await page.getByRole('button', { name: /^check$/i }).click()
-  await expect(page.getByText(/all checks passed/i)).toBeVisible()
+  await expectPass(page)
   await page.getByRole('button', { name: /finish lesson/i }).click()
   await expect(page.getByRole('dialog', { name: /review done/i })).toContainText('+15 XP')
   while (await page.getByRole('dialog').count()) await page.getByRole('dialog').getByRole('button', { name: /continue/i }).click()
@@ -83,7 +137,8 @@ test('a guest finishes lesson 1 by tapping and writing real Python', async ({ pa
 
   // Progress survives a reload (stored on the device).
   await page.reload()
-  await expect(page.getByRole('listitem', { name: 'Print and variables, done' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /access, done/i })).toBeVisible()
+  await expect(page.getByRole('button', { name: /continue: the core pattern/i })).toBeVisible()
 })
 
 test('the phone editor: typing, auto-indent, auto-close and the key bar', async ({ page }) => {

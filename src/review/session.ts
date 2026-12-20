@@ -7,7 +7,10 @@ export const REVIEW_LESSON_ID = 'review'
 
 export function reviewLesson(course: Course, cards: Card[]): { lesson: Lesson; cardOf: Map<string, string> } {
   const steps = new Map<string, Step>()
-  for (const u of course.units) for (const l of u.lessons) for (const s of l.steps) steps.set(s.id, s)
+  for (const u of course.units) {
+    for (const l of u.lessons) for (const s of l.steps) steps.set(s.id, s)
+    for (const s of u.quiz ?? []) steps.set(s.id, s)
+  }
   const drills = new Map((course.drills ?? []).map((d) => [d.id, d]))
   const cardOf = new Map<string, string>()
   const out: Step[] = []
