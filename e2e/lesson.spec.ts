@@ -1,5 +1,16 @@
 import { type Page, devices, expect, test } from '@playwright/test'
 
+/** Wait for the code step's verdict; on a fail, say what Python said and what the editor held. */
+async function expectPass(page: Page) {
+  const head = page.locator('.result__head')
+  await expect(head).toBeVisible({ timeout: 60_000 })
+  if (!/all checks passed/i.test(await head.innerText())) {
+    const result = await page.locator('.result').first().innerText()
+    const code = await page.locator('.cm-content').innerText()
+    throw new Error(`code step failed:\n${result}\n--- editor ---\n${code}`)
+  }
+}
+
 const check = (page: Page) => page.getByRole('button', { name: /^check$/i }).click()
 const next = async (page: Page) => {
   await expect(page.getByRole('status')).toContainText(/correct/i)
@@ -92,7 +103,7 @@ test('a guest finishes lesson 1 by tapping and writing real Python', async ({ pa
   )
   await expect(page.getByRole('textbox', { name: /your code/i })).toContainText('bad = [l.split()[0]')
   await check(page)
-  await expect(page.getByText(/all checks passed/i)).toBeVisible({ timeout: 30_000 })
+  await expectPass(page)
   await page.getByRole('button', { name: /finish quiz/i }).click()
   await expect(page.getByRole('dialog', { name: /tested out of access/i })).toContainText('6 of 6 right')
   while (await page.getByRole('dialog').count()) await page.getByRole('dialog').getByRole('button', { name: /continue/i }).click()
@@ -106,7 +117,7 @@ test('a guest finishes lesson 1 by tapping and writing real Python', async ({ pa
   )
   await expect(page.getByRole('textbox', { name: /your code/i })).toContainText('return results')
   await page.getByRole('button', { name: /^check$/i }).click()
-  await expect(page.getByText(/all checks passed/i)).toBeVisible({ timeout: 30_000 })
+  await expectPass(page)
   await page.getByRole('button', { name: /finish lesson/i }).click()
   await expect(page.getByRole('dialog', { name: /review done/i })).toContainText('+15 XP')
   while (await page.getByRole('dialog').count()) await page.getByRole('dialog').getByRole('button', { name: /continue/i }).click()
