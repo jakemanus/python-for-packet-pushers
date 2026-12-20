@@ -1,4 +1,4 @@
-import { type Page, expect, test } from '@playwright/test'
+import { type Page, devices, expect, test } from '@playwright/test'
 
 const check = (page: Page) => page.getByRole('button', { name: /^check$/i }).click()
 const next = async (page: Page) => {
@@ -46,7 +46,7 @@ test('a guest finishes lesson 1 by tapping and writing real Python', async ({ pa
   await solveTapSteps(page)
 
   const editor = page.getByRole('textbox', { name: /your code/i })
-  await expect(editor).toHaveValue(/msg = None/)
+  await expect(editor).toContainText('msg = None')
 
   // First try as given: a real failing check from Python.
   await page.getByRole('button', { name: /^check$/i }).click()
@@ -69,4 +69,54 @@ test('a guest finishes lesson 1 by tapping and writing real Python', async ({ pa
   // Progress survives a reload (stored on the device).
   await page.reload()
   await expect(page.getByRole('listitem', { name: 'Print and variables, done' })).toBeVisible()
+})
+
+test('the phone editor: typing, auto-indent, auto-close and the key bar', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.goto('./')
+  await page.getByRole('button', { name: /start: print and variables/i }).click()
+  await page.getByRole('button', { name: /continue/i }).click()
+  await solveTapSteps(page)
+
+  const editor = page.getByRole('textbox', { name: /your code/i })
+  await editor.click()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.press('Delete')
+  // type like a person: Android's keyboard path handles Enter a beat after the key
+  await page.keyboard.type('device = "spine2"\nasn = 65001\nif asn:\nmsg = f"{device} uses AS{asn}"', { delay: 40 })
+  // the body of the if was indented for us, and quotes/braces were closed as we typed over them
+  await expect(editor).toContainText('if asn:    msg = f"{device} uses AS{asn}"')
+  await page.keyboard.press('Enter')
+  await expect(editor.locator('.cm-line')).toHaveCount(5) // Android applies Enter a beat later
+  await page.keyboard.press('Shift+Tab')
+  // print(msg) from the key bar: brackets close and step over
+  await page.keyboard.type('print', { delay: 40 })
+  await page.getByRole('button', { name: 'Insert (' }).click()
+  await page.keyboard.type('msg', { delay: 40 })
+  await page.getByRole('button', { name: 'Insert )' }).click()
+  await expect(editor.locator('.cm-line').nth(4)).toHaveText('print(msg)')
+
+  await check(page)
+  await expect(page.getByText(/all checks passed/i)).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByText('spine2 uses AS65001', { exact: true })).toBeVisible()
+})
+
+const { defaultBrowserType: _chromium, ...desktop } = devices['Desktop Chrome']
+
+test.describe('on a PC', () => {
+  test.use(desktop)
+
+  test('Ctrl+Enter checks your code', async ({ page }) => {
+    test.setTimeout(90_000)
+    await page.goto('./')
+    await page.getByRole('button', { name: /start: print and variables/i }).click()
+    await page.getByRole('button', { name: /continue/i }).click()
+    await solveTapSteps(page)
+    const editor = page.getByRole('textbox', { name: /your code/i })
+    await editor.click()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('device = "spine2"\nasn = 65001\nmsg = f"{device} uses AS{asn}')
+    await page.keyboard.press('ControlOrMeta+Enter')
+    await expect(page.getByText(/all checks passed/i)).toBeVisible({ timeout: 60_000 })
+  })
 })
