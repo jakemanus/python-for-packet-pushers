@@ -68,6 +68,19 @@ test('a guest finishes lesson 1 by tapping and writing real Python', async ({ pa
   while (await page.getByRole('dialog').count()) await page.getByRole('dialog').getByRole('button', { name: /continue/i }).click()
   await expect(page.getByRole('listitem', { name: 'Print and variables, done' })).toBeVisible()
 
+  // Finishing Access brings in the first recall drill; solve its level 1 with real Python
+  await page.getByRole('button', { name: /review: 1 card/i }).click()
+  await expect(page.getByText(/ports not connected/i)).toBeVisible()
+  await page.getByRole('textbox', { name: /your code/i }).fill(
+    'def solve(text):\n    results = []\n    for line in text.splitlines():\n        if not line.strip() or line.startswith("Port"):\n            continue\n        parts = line.split()\n        if parts[1] != "connected":\n            results.append(parts[0])\n    return results\n',
+  )
+  await page.getByRole('button', { name: /^check$/i }).click()
+  await expect(page.getByText(/all checks passed/i)).toBeVisible()
+  await page.getByRole('button', { name: /finish lesson/i }).click()
+  await expect(page.getByRole('dialog', { name: /review done/i })).toContainText('+15 XP')
+  while (await page.getByRole('dialog').count()) await page.getByRole('dialog').getByRole('button', { name: /continue/i }).click()
+  await expect(page.getByRole('button', { name: /review:/i })).toHaveCount(0)
+
   // Progress survives a reload (stored on the device).
   await page.reload()
   await expect(page.getByRole('listitem', { name: 'Print and variables, done' })).toBeVisible()

@@ -21,3 +21,5 @@ button:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 .xp { background: transparent; cursor: pointer; font-family: var(--mono); font-size: 14px; color: var(--signal); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
 .lessons li.is-done .lessons__meta { color: var(--signal); }
 .xp:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+.dock--stack { display: flex; flex-direction: column; gap: 10px; }
+.secondary--wide { width: 100%; min-height: 48px; font-size: 16px; }

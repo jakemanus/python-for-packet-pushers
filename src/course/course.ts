@@ -24,7 +24,8 @@ export type Lab = {
   starter: string; solution: string; checks: string; hints: string[]
 }
 export type Unit = { id: string; title: string; host: string; lessons: Lesson[]; labs: Lab[] }
-export type Course = { version: number; harness: string; units: Unit[] }
+export type Drill = { id: string; title: string; levels: CodeStep[] }
+export type Course = { version: number; harness: string; units: Unit[]; drills?: Drill[]; drills_unlock_after?: string }
 
 function fail(why: string): never {
   throw new Error(`course.json: ${why}`)

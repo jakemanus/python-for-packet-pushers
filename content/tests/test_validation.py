@@ -2,7 +2,7 @@
 import pytest
 
 from pfpp.schema import (
-    AnotherWay, Code, ContentError, Course, Explain, Lab, Lesson, Predict, Reorder, SpotBug, TapFill, Unit,
+    AnotherWay, Code, ContentError, Course, Drill, Explain, Lab, Lesson, Predict, Reorder, SpotBug, TapFill, Unit,
     Variant, validate,
 )
 
@@ -108,3 +108,34 @@ def test_lab_solution_must_pass_its_tests():
               solution="def f():\n    return 1\n", checks='check("f", f(), 2)\n')
     with pytest.raises(ContentError, match="lab-x"):
         validate(course_with(code_step(), labs=[lab]))
+
+
+def drill(n_levels=5, **kw):
+    levels = [code_step(id=f"d1-l{i + 1}") for i in range(n_levels)]
+    return Drill(id="d1", title="Drill", levels=levels, **kw)
+
+
+def test_a_recall_drill_has_exactly_five_levels():
+    good = course_with(code_step())
+    good.drills, good.drills_unlock_after = [drill()], "access"
+    validate(good)
+    bad = course_with(code_step())
+    bad.drills, bad.drills_unlock_after = [drill(4)], "access"
+    with pytest.raises(ContentError, match="5 levels"):
+        validate(bad)
+
+
+def test_drill_levels_are_checked_like_code_steps():
+    c = course_with(code_step())
+    d = drill()
+    d.levels[2] = code_step(id="d1-l3", solution="msg = 1\n")
+    c.drills, c.drills_unlock_after = [d], "access"
+    with pytest.raises(ContentError, match="d1-l3"):
+        validate(c)
+
+
+def test_drills_unlock_after_a_real_unit():
+    c = course_with(code_step())
+    c.drills, c.drills_unlock_after = [drill()], "nowhere"
+    with pytest.raises(ContentError, match="unlock"):
+        validate(c)

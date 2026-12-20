@@ -27,3 +27,10 @@ export const RANKS = [
   { name: 'Senior Network Engineer', xp: 1500, unit: 'distribution', labs: 0 },
   { name: 'Automation Engineer', xp: 3500, unit: 'core', labs: 4 },
 ] as const
+
+/** Spaced review (spec S5): Leitner boxes 1-5; right moves up, wrong resets to box 1, past box 5 is mastered. */
+export const REVIEW = {
+  intervals: [1, 3, 7, 14, 30], // days until a card in box 1..5 is due again
+  sessionSize: 10,
+  newDrillsPerDay: 1,
+} as const

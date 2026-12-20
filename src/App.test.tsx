@@ -196,3 +196,37 @@ describe('App: celebrations and profile', () => {
     expect(screen.getByRole('list', { name: /skill map/i })).toBeInTheDocument()
   })
 })
+
+describe('App: daily review', () => {
+  const noon = () => new Date('2026-12-20T18:00:00Z')
+  const tz = 'America/Chicago'
+  const tap = {
+    id: 'p1', type: 'predict' as const, prompt: 'What prints?', code: 'print(1)', options: ['1', '2'], answer: 0, setup: '',
+  }
+  const withSteps: Course = {
+    version: 1, harness: '',
+    units: [
+      {
+        id: 'access', title: 'Access', host: 'acc-01', labs: [],
+        lessons: [{ id: 'acc-l01', title: 'Print and variables', minutes: 5, steps: [tap, { id: 'c1', type: 'code', prompt: 'Go', starter: '', solution: '', checks: '', hints: [], alternatives: [] }] }],
+      },
+    ],
+  }
+
+  it('offers yesterday\'s missed step as review, records the answer and the 15 XP session', async () => {
+    const store = new MemoryStore()
+    await store.append({ id: 'g', type: 'goal_set', at: '2026-12-18T18:00:00Z', goal: 20 })
+    await store.append({ id: 'w', type: 'step_answered', at: '2026-12-19T18:00:00Z', lessonId: 'acc-l01', stepId: 'p1', kind: 'tap', correct: false, firstTry: true })
+    render(<App load={async () => withSteps} openStore={async () => store} makeRunner={fakeRunner} clock={noon} timeZone={tz} />)
+    await userEvent.click(await screen.findByRole('button', { name: /review: 1 card/i }))
+    await userEvent.click(screen.getByRole('button', { name: '1' }))
+    await userEvent.click(screen.getByRole('button', { name: /^check$/i }))
+    await userEvent.click(screen.getByRole('button', { name: /finish lesson/i }))
+    const done = await screen.findByRole('dialog', { name: /review done/i })
+    expect(done).toHaveTextContent('+15 XP')
+    const types = (await store.all()).map((e) => e.type)
+    expect(types.slice(-2)).toEqual(['review_answered', 'review_session_completed'])
+    await userEvent.click(within(done).getByRole('button', { name: /continue/i }))
+    expect(screen.queryByRole('button', { name: /review:/i })).not.toBeInTheDocument()
+  })
+})

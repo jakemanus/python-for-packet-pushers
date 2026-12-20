@@ -13,7 +13,9 @@ export type StepAnswered = Base & {
 export type LessonCompleted = Base & { type: 'lesson_completed'; lessonId: string }
 export type GoalSet = Base & { type: 'goal_set'; goal: number }
 export type LabCompleted = Base & { type: 'lab_completed'; labId: string }
-export type ProgressEvent = StepAnswered | LessonCompleted | GoalSet | LabCompleted
+export type ReviewAnswered = Base & { type: 'review_answered'; cardId: string; correct: boolean }
+export type ReviewSessionCompleted = Base & { type: 'review_session_completed' }
+export type ProgressEvent = StepAnswered | LessonCompleted | GoalSet | LabCompleted | ReviewAnswered | ReviewSessionCompleted
 
 export type UnitStatus = 'locked' | 'current' | 'done'
 
@@ -51,6 +53,8 @@ export function ledger(events: ProgressEvent[]): { event: ProgressEvent; xp: num
     else if (e.type === 'lesson_completed' && !finished.has(e.lessonId)) {
       finished.add(e.lessonId)
       xp = XP.lessonBonus
+    } else if (e.type === 'review_session_completed') {
+      xp = XP.reviewSession
     } else if (e.type === 'lab_completed' && !labs.has(e.labId)) {
       labs.add(e.labId)
       xp = XP.lab

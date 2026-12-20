@@ -36,3 +36,10 @@ def test_explain_examples_ship_with_their_real_output():
 
 def test_export_is_deterministic():
     assert export(COURSE) == export(COURSE)
+
+
+def test_recall_drills_ship_with_five_levels_each():
+    data = json.loads(export(COURSE))
+    assert len(data["drills"]) >= 10
+    assert all(len(d["levels"]) == 5 for d in data["drills"])
+    assert data["drills_unlock_after"] == "access"
