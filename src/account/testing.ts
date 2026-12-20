@@ -8,6 +8,8 @@ export class FakeAccount implements Account {
   current: AccountState = { status: 'guest' }
   linksSent: string[] = []
   offline = false
+  google = false
+  googleStarted = 0
   cloud = new MemoryStore()
   private listeners = new Set<(s: AccountState) => void>()
   private cloudStore: AccountStore = {
@@ -31,6 +33,12 @@ export class FakeAccount implements Account {
   }
   async sendSignInLink(email: string) {
     this.linksSent.push(email)
+  }
+  async googleAvailable() {
+    return this.google
+  }
+  async signInWithGoogle() {
+    this.googleStarted++
   }
   async signOut() {
     this.set({ status: 'guest' })

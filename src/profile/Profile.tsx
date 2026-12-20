@@ -3,7 +3,6 @@ import { RANKS } from '../engine/config'
 import { type Daily, addDays, weekOf, weeklyTotals } from '../engine/daily'
 import type { Rank } from '../engine/engine'
 import { GoalPicker } from '../home/Today'
-import type { AccountState } from '../account/account'
 import { AccountPanel } from '../account/AccountPanel'
 import './Profile.css'
 
@@ -18,7 +17,7 @@ type Props = {
   onPickGoal: (goal: number) => void
   onBack: () => void
   /** null when accounts aren't available (tests, or no backend configured) */
-  account?: { state: AccountState; onSendLink: (email: string) => Promise<void>; onSignOut: () => void } | null
+  account?: React.ComponentProps<typeof AccountPanel> | null
 }
 
 const WEEKS = 5

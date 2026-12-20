@@ -338,3 +338,22 @@ describe('App: accounts and sync', () => {
     expect(await store.all()).toHaveLength(1)
   })
 })
+
+describe('App: Google sign-in', () => {
+  const openProfile = async () => userEvent.click(await screen.findByRole('button', { name: /profile:/i }))
+
+  it('offers Continue with Google when it is switched on', async () => {
+    const account = Object.assign(new FakeAccount(), { google: true })
+    render(<App load={async () => course} openStore={async () => new MemoryStore()} makeRunner={fakeRunner} account={account} />)
+    await openProfile()
+    await userEvent.click(await screen.findByRole('button', { name: /continue with google/i }))
+    expect(account.googleStarted).toBe(1)
+  })
+
+  it('hides the Google button when Google is not set up, leaving the emailed link', async () => {
+    render(<App load={async () => course} openStore={async () => new MemoryStore()} makeRunner={fakeRunner} account={new FakeAccount()} />)
+    await openProfile()
+    expect(await screen.findByRole('button', { name: /email me a sign-in link/i })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /continue with google/i })).not.toBeInTheDocument()
+  })
+})
