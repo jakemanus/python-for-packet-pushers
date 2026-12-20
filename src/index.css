@@ -1,14 +1,16 @@
-/* Placeholder tokens; the real design system lands with ticket #3. */
+/* Design tokens, approved in #3. Wrong answers use amber, never red. */
 :root {
-  --bg: #0a1628;
-  --panel: #10213a;
-  --ink: #e8f0fa;
-  --muted: #8fa6c2;
-  --line: #24406a;
-  --signal: #39e58c;
-  --amber: #ffb020;
-  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, 'JetBrains Mono', 'Cascadia Code', Menlo, monospace;
+  --bg: #0e1b2c;
+  --panel: #15273d;
+  --ink: #e8eef6;
+  --muted: #9db0c8;
+  --line: #2b4566;
+  --cable-down: #3a5578;
+  --port-off: #24384f;
+  --signal: #5be49b;
+  --amber: #ffb84d;
+  --sans: 'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: 'Atkinson Hyperlegible Mono', ui-monospace, 'Cascadia Code', Menlo, monospace;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }

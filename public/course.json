@@ -1,0 +1,144 @@
+{
+ "version": 1,
+ "harness": "\"\"\"Run learner code, then its checks, and report what happened.\n\nThis file has no imports outside the standard library so the app can load\nthe very same source into Pyodide. Keep it that way.\n\"\"\"\nimport contextlib\nimport io\nimport sys\nimport traceback\n\nLEARNER_FILE = \"<your code>\"\n\n\ndef _describe_error(exc):\n    line = None\n    for frame in traceback.extract_tb(exc.__traceback__):\n        if frame.filename == LEARNER_FILE:\n            line = frame.lineno\n    if isinstance(exc, SyntaxError) and exc.filename == LEARNER_FILE:\n        line = exc.lineno\n    return {\n        \"type\": type(exc).__name__,\n        \"message\": str(exc),\n        \"line\": line,\n        \"traceback\": \"\".join(traceback.format_exception_only(type(exc), exc)).strip(),\n    }\n\n\ndef run(code, checks, setup=\"\"):\n    \"\"\"Execute setup, then code, then checks. Never raises.\n\n    Returns {\"ok\", \"stdout\", \"error\", \"checks\": [{\"name\", \"passed\", \"got\", \"expected\"}]}.\n    \"\"\"\n    results = []\n\n    def check(name, got, expected):\n        results.append({\"name\": name, \"passed\": got == expected, \"got\": repr(got), \"expected\": repr(expected)})\n\n    namespace = {\"__name__\": \"__learner__\", \"check\": check}\n    out = io.StringIO()\n    error = None\n    with contextlib.redirect_stdout(out):\n        try:\n            if setup:\n                exec(compile(setup, \"<setup>\", \"exec\"), namespace)\n            exec(compile(code, LEARNER_FILE, \"exec\"), namespace)\n            if checks:\n                exec(compile(checks, \"<checks>\", \"exec\"), namespace)\n        except BaseException as exc:  # learner code can raise anything, including SystemExit\n            if isinstance(exc, KeyboardInterrupt):\n                raise\n            error = _describe_error(exc)\n            if _came_from_learner(exc):\n                results = []  # checks never ran against working code\n    ok = error is None and all(r[\"passed\"] for r in results)\n    return {\"ok\": ok, \"stdout\": out.getvalue(), \"error\": error, \"checks\": results}\n\n\ndef _came_from_learner(exc):\n    if isinstance(exc, SyntaxError):\n        return exc.filename == LEARNER_FILE\n    return any(f.filename == LEARNER_FILE for f in traceback.extract_tb(exc.__traceback__))\n\n\nif __name__ == \"__main__\":  # tiny manual smoke test\n    print(run(sys.argv[1] if len(sys.argv) > 1 else \"x = 1\", \"\"))\n",
+ "units": [
+  {
+   "id": "access",
+   "title": "Access",
+   "host": "acc-01",
+   "lessons": [
+    {
+     "id": "acc-l01",
+     "title": "Print and variables",
+     "minutes": 5,
+     "steps": [
+      {
+       "id": "acc-l01-explain",
+       "body": "<p>A Python program is a list of lines that run top to bottom, like pasting a config into a switch.</p><p><code>name = value</code> stores a value under a name, like <code>hostname leaf1</code>. <code>print(...)</code> shows it. Text goes in quotes (a <b>string</b>); numbers don't.</p><p>Put <code>f</code> before the quotes and you can drop variables into text with <code>{curly braces}</code>. That's an <b>f-string</b>.</p>",
+       "example": "hostname = \"leaf1\"\nport_count = 48\nprint(hostname)\nprint(f\"{hostname} has {port_count} ports\")\n",
+       "type": "explain",
+       "example_output": "leaf1\nleaf1 has 48 ports\n"
+      },
+      {
+       "id": "acc-l01-predict",
+       "prompt": "What does this print?",
+       "code": "device = \"spine1\"\nprint(f\"{device} is up\")",
+       "options": [
+        "spine1 is up",
+        "{device} is up",
+        "device is up"
+       ],
+       "answer": 0,
+       "setup": "",
+       "type": "predict"
+      },
+      {
+       "id": "acc-l01-tap",
+       "prompt": "Fill the blanks so it prints: leaf2 uses VLAN 20",
+       "code": "name = \"leaf2\"\nvlan = 20\nprint({0}\"{name} uses VLAN {1}\")",
+       "tokens": [
+        "f",
+        "{vlan}",
+        "vlan",
+        "r",
+        "{20}"
+       ],
+       "answer": [
+        "f",
+        "{vlan}"
+       ],
+       "setup": "",
+       "type": "tap_fill"
+      },
+      {
+       "id": "acc-l01-reorder",
+       "prompt": "Put the lines in order so the program runs.",
+       "lines": [
+        "asn = 65001",
+        "peer = \"10.1.1.2\"",
+        "print(f\"neighbor {peer} remote-as {asn}\")"
+       ],
+       "setup": "",
+       "type": "reorder"
+      },
+      {
+       "id": "acc-l01-another",
+       "prompt": "Same result, different style. Which ones build the same msg?",
+       "setup": "device = \"spine2\"\nasn = 65001",
+       "target": "msg",
+       "reference": "msg = f\"{device} uses AS{asn}\"",
+       "variants": [
+        {
+         "code": "msg = device + \" uses AS\" + str(asn)",
+         "same": true,
+         "why": "Joining with + works, but numbers need str() first."
+        },
+        {
+         "code": "msg = \"{} uses AS{}\".format(device, asn)",
+         "same": true,
+         "why": ".format() is the older style you'll see in a lot of scripts."
+        },
+        {
+         "code": "msg = device + \" uses AS\" + asn",
+         "same": false,
+         "why": "TypeError: you can't add a string and a number."
+        }
+       ],
+       "when_to_use": "Prefer f-strings: they're the easiest to read. Recognise the other two when you meet them in older code.",
+       "type": "another_way"
+      },
+      {
+       "id": "acc-l01-bug",
+       "prompt": "This should print: Et1 is in VLAN 10. Tap the broken line.",
+       "code": "port = \"Et1\"\nvlan = 10\nprint(\"{port} is in VLAN {vlan}\")",
+       "bug_line": 2,
+       "fixed_line": "print(f\"{port} is in VLAN {vlan}\")",
+       "explanation": "Without the f, Python prints the braces as plain text.",
+       "setup": "",
+       "type": "spot_bug"
+      },
+      {
+       "id": "acc-l01-code",
+       "prompt": "Make <code>msg</code> equal <code>\"spine2 uses AS65001\"</code>, built with an f-string from <code>device</code> and <code>asn</code>. Don't type spine2 or 65001 yourself.",
+       "starter": "device = \"spine2\"\nasn = 65001\n\nmsg = None   # replace None with an f-string\n\nprint(msg)\n",
+       "solution": "device = \"spine2\"\nasn = 65001\n\nmsg = f\"{device} uses AS{asn}\"\n\nprint(msg)\n",
+       "checks": "check(\"msg is right\", msg, \"spine2 uses AS65001\")\n",
+       "hints": [
+        "Start with f and quotes: msg = f\"...\"",
+        "Inside the quotes, put each variable in curly braces: {device}",
+        "Look closely at the space: it's AS{asn}, not AS {asn}. msg = f\"{device} uses AS{asn}\""
+       ],
+       "alternatives": [
+        "device = \"spine2\"\nasn = 65001\n\nmsg = \"{} uses AS{}\".format(device, asn)\n\nprint(msg)\n"
+       ],
+       "setup": "",
+       "type": "code"
+      }
+     ]
+    }
+   ],
+   "labs": []
+  },
+  {
+   "id": "distribution",
+   "title": "Distribution",
+   "host": "dist-01",
+   "lessons": [],
+   "labs": []
+  },
+  {
+   "id": "core",
+   "title": "Core",
+   "host": "core-01",
+   "lessons": [],
+   "labs": []
+  },
+  {
+   "id": "automation",
+   "title": "Automation",
+   "host": "auto-01",
+   "lessons": [],
+   "labs": []
+  }
+ ]
+}

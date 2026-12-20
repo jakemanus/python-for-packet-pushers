@@ -1,0 +1,52 @@
+// Shape of public/course.json, produced by the Python content pipeline (content/pfpp/build.py).
+// Ids are permanent: progress is stored against them.
+
+export type ExplainStep = { id: string; type: 'explain'; body: string; example?: string; example_output?: string }
+export type TapFillStep = { id: string; type: 'tap_fill'; prompt: string; code: string; tokens: string[]; answer: string[]; setup?: string }
+export type ReorderStep = { id: string; type: 'reorder'; prompt: string; lines: string[]; setup?: string }
+export type PredictStep = { id: string; type: 'predict'; prompt: string; code: string; options: string[]; answer: number; setup?: string }
+export type SpotBugStep = {
+  id: string; type: 'spot_bug'; prompt: string; code: string; bug_line: number; fixed_line: string; explanation: string; setup?: string
+}
+export type AnotherWayStep = {
+  id: string; type: 'another_way'; prompt: string; setup: string; target: string; reference: string
+  variants: { code: string; same: boolean; why: string }[]; when_to_use: string
+}
+export type CodeStep = {
+  id: string; type: 'code'; prompt: string; starter: string; solution: string; checks: string
+  hints: string[]; alternatives: string[]; setup?: string
+}
+export type Step = ExplainStep | TapFillStep | ReorderStep | PredictStep | SpotBugStep | AnotherWayStep | CodeStep
+
+export type Lesson = { id: string; title: string; minutes: number; steps: Step[] }
+export type Lab = {
+  id: string; title: string; prompt: string; files: Record<string, string>
+  starter: string; solution: string; checks: string; hints: string[]
+}
+export type Unit = { id: string; title: string; host: string; lessons: Lesson[]; labs: Lab[] }
+export type Course = { version: number; harness: string; units: Unit[] }
+
+function fail(why: string): never {
+  throw new Error(`course.json: ${why}`)
+}
+
+/** Light structural check so a bad deploy fails loudly instead of rendering nonsense. */
+export function parseCourse(data: unknown): Course {
+  const c = data as Partial<Course>
+  if (!c || typeof c.version !== 'number') fail('missing version')
+  if (!Array.isArray(c.units)) fail('missing units')
+  for (const u of c.units) {
+    if (typeof u?.id !== 'string') fail('unit without id')
+    if (!Array.isArray(u.lessons)) fail(`unit ${u.id} has no lessons list`)
+    for (const l of u.lessons) {
+      if (typeof l?.id !== 'string' || !Array.isArray(l.steps)) fail(`bad lesson in unit ${u.id}`)
+    }
+  }
+  return c as Course
+}
+
+export async function fetchCourse(base: string = import.meta.env.BASE_URL, fetcher: typeof fetch = fetch): Promise<Course> {
+  const res = await fetcher(`${base}course.json`)
+  if (!res.ok) fail(`download failed (${res.status})`)
+  return parseCourse(await res.json())
+}

@@ -23,6 +23,21 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
+  content:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install pytest
+      - name: Every lesson's reference answers pass their checks
+        run: python -m pytest -q
+        working-directory: content
+      - name: public/course.json matches the Python source
+        run: python -m pfpp.build --check
+        working-directory: content
+
   e2e:
     runs-on: ubuntu-latest
     steps:

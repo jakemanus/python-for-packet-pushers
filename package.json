@@ -11,9 +11,13 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "typecheck": "tsc -b --noEmit"
+    "typecheck": "tsc -b --noEmit",
+    "content": "cd content && python -m pfpp.build",
+    "test:content": "cd content && python -m pytest -q && python -m pfpp.build --check"
   },
   "dependencies": {
+    "@fontsource/atkinson-hyperlegible-mono": "^5.3.1",
+    "@fontsource/atkinson-hyperlegible-next": "^5.3.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
