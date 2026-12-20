@@ -1,5 +1,5 @@
 // Plays one lesson, one step at a time.
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { CodeStep, ExplainStep, Lesson, Step } from '../course/course'
 import type { ProgressEvent } from '../engine/engine'
 import type { RunInput, RunResult } from '../runner/protocol'
@@ -189,6 +189,13 @@ type CodeProps = {
 
 function Code({ step, lessonId, runner, record, onNext, last, finishLabel, firstTry }: CodeProps) {
   const [code, setCode] = useState(step.starter)
+  // The editor can report its last edit in the same tap as Check (Android applies input late), before
+  // React re-renders, so Check reads the latest text from here rather than from this render's state.
+  const latestCode = useRef(step.starter)
+  const changed = (text: string) => {
+    latestCode.current = text
+    setCode(text)
+  }
   const [result, setResult] = useState<RunResult | null>(null)
   const [running, setRunning] = useState(false)
   const [tries, setTries] = useState(0)
@@ -201,7 +208,7 @@ function Code({ step, lessonId, runner, record, onNext, last, finishLabel, first
   const check = async () => {
     setRunning(true)
     try {
-      const r = await runner.run({ code, checks: step.checks, setup: step.setup ?? '' })
+      const r = await runner.run({ code: latestCode.current, checks: step.checks, setup: step.setup ?? '' })
       setResult(r)
       await record({
         id: newId(), at: now(), type: 'step_answered', lessonId, stepId: step.id, kind: 'code', correct: r.ok, firstTry: firstTry && tries === 0,
@@ -221,7 +228,7 @@ function Code({ step, lessonId, runner, record, onNext, last, finishLabel, first
   return (
     <>
       <div className="prose" dangerouslySetInnerHTML={{ __html: step.prompt }} />
-      <CodeEditor initial={step.starter} onChange={setCode} onRun={() => !running && !passed && void check()} label="Your code" />
+      <CodeEditor initial={step.starter} onChange={changed} onRun={() => !running && !passed && void check()} label="Your code" />
       {!passed && (hintsShown > 0 || answerShown) && (
         <div className="help">
           {hintsShown > 0 && (
