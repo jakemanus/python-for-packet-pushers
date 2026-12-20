@@ -25,7 +25,13 @@ async function solveTapSteps(page: Page) {
   await expect(page.getByRole('status')).toContainText(/correct/i, { timeout: 60_000 })
   await page.getByRole('button', { name: /continue/i }).click()
 
-  await page.getByRole('button', { name: /skip for now/i }).click() // "another way" arrives with #13
+  // another way: two styles build the same msg, one is a TypeError
+  const call = (code: string, name: RegExp) => page.getByRole('group', { name: code }).getByRole('button', { name }).click()
+  await call('msg = device + " uses AS" + str(asn)', /same/i)
+  await call('msg = "{} uses AS{}".format(device, asn)', /same/i)
+  await call('msg = device + " uses AS" + asn', /different/i)
+  await check(page)
+  await next(page)
 
   await page.getByRole('button', { name: /^line 3:/i }).click()
   await check(page)
@@ -55,6 +61,7 @@ test('a guest finishes lesson 1 by tapping and writing real Python', async ({ pa
   await page.getByRole('button', { name: /^check$/i }).click()
   await expect(page.getByText(/all checks passed/i)).toBeVisible()
   await expect(page.getByText('spine2 uses AS65001', { exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: /other ways to write it/i })).toBeVisible()
 
   await page.getByRole('button', { name: /finish lesson/i }).click()
   await expect(page.getByRole('listitem', { name: 'Print and variables, done' })).toBeVisible()

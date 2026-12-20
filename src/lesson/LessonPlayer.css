@@ -76,3 +76,20 @@
 .secondary:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 .result__msg { margin: 0; }
 .result__trace { color: var(--muted); font-size: 13px; overflow-x: auto; white-space: pre; }
+
+/* Another way */
+.variants { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.variant { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); overflow: hidden; }
+.variant__code { margin: 0; padding: 12px 14px; font: 15px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; background: #0a1522; }
+.variant__calls { display: flex; gap: 8px; padding: 10px; }
+.chip { flex: 1; min-height: 44px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink); font: 600 15px/1 var(--sans); cursor: pointer; }
+.chip.is-picked { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.chip.is-right { border-color: var(--signal); color: var(--signal); }
+.chip:disabled { cursor: default; }
+.chip:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+.feedback__whys { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+.feedback__whys code { font-family: var(--mono); font-size: 0.9em; }
+.feedback__when { color: var(--signal); }
+.alts { display: flex; flex-direction: column; gap: 8px; }
+.alts h2 { font-size: 16px; margin: 4px 0 0; }
+.alts .terminal__code { font-size: 14px; }
