@@ -13,12 +13,15 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,json,woff2}'],
+      },
       manifest: {
         name: 'Python for Packet Pushers',
         short_name: 'Packet Pushers',
         description: 'Learn Python through real network engineering tasks.',
-        theme_color: '#0a1628',
-        background_color: '#0a1628',
+        theme_color: '#0e1b2c',
+        background_color: '#0e1b2c',
         display: 'standalone',
         orientation: 'portrait',
         start_url: '.',

@@ -1,0 +1,9 @@
+[project]
+name = "pfpp-content"
+version = "0.1.0"
+description = "Course content for Python for Packet Pushers: authoring, validation and export."
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

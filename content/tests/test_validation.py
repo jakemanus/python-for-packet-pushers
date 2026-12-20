@@ -1,0 +1,110 @@
+"""Broken content must be caught before it ships."""
+import pytest
+
+from pfpp.schema import (
+    AnotherWay, Code, ContentError, Course, Explain, Lab, Lesson, Predict, Reorder, SpotBug, TapFill, Unit,
+    Variant, validate,
+)
+
+
+def code_step(**kw):
+    base = dict(id="c1", prompt="Make msg.", starter="msg = None\n", solution='msg = "hi"\n', checks='check("msg", msg, "hi")\n')
+    base.update(kw)
+    return Code(**base)
+
+
+def course_with(*steps, labs=()):
+    lesson = Lesson(id="acc-l01", title="T", minutes=5, steps=list(steps))
+    return Course(version=1, units=[Unit(id="access", title="Access", host="acc-01", lessons=[lesson], labs=list(labs))])
+
+
+def test_a_good_course_validates():
+    validate(course_with(Explain(id="e1", body="Hi"), code_step()))
+
+
+def test_solution_that_fails_its_checks_is_rejected():
+    with pytest.raises(ContentError, match="c1.*solution"):
+        validate(course_with(code_step(solution='msg = "nope"\n')))
+
+
+def test_starter_that_already_passes_is_rejected():
+    with pytest.raises(ContentError, match="starter"):
+        validate(course_with(code_step(starter='msg = "hi"\n')))
+
+
+def test_alternative_solutions_must_pass_too():
+    with pytest.raises(ContentError, match="alternative"):
+        validate(course_with(code_step(alternatives=['msg = "no"\n'])))
+
+
+def test_more_than_three_hints_is_rejected():
+    with pytest.raises(ContentError, match="hints"):
+        validate(course_with(code_step(hints=["a", "b", "c", "d"])))
+
+
+def test_every_lesson_ends_with_a_code_step():
+    with pytest.raises(ContentError, match="end with a code step"):
+        validate(course_with(code_step(), Explain(id="e1", body="Bye")))
+
+
+def test_ids_are_unique_across_the_course():
+    with pytest.raises(ContentError, match="duplicate id"):
+        validate(course_with(Explain(id="c1", body="x"), code_step()))
+
+
+def test_ids_are_slug_shaped():
+    with pytest.raises(ContentError, match="id"):
+        validate(course_with(Explain(id="Bad ID", body="x"), code_step()))
+
+
+def test_tap_fill_answers_must_be_tokens_and_match_blanks():
+    bad = TapFill(id="t1", prompt="p", code="x = line.{0}()", tokens=["split"], answer=["strip"])
+    with pytest.raises(ContentError, match="t1"):
+        validate(course_with(bad, code_step()))
+    wrong_count = TapFill(id="t2", prompt="p", code="x = line.{0}().{1}()", tokens=["split"], answer=["split"])
+    with pytest.raises(ContentError, match="t2"):
+        validate(course_with(wrong_count, code_step()))
+
+
+def test_tap_fill_with_answers_filled_in_must_run():
+    bad = TapFill(id="t1", prompt="p", code="x = (1, {0}", tokens=["2"], answer=["2"])
+    with pytest.raises(ContentError, match="t1"):
+        validate(course_with(bad, code_step()))
+
+
+def test_predict_answer_must_match_real_output():
+    bad = Predict(id="p1", prompt="?", code="print(2 + 2)", options=["4", "22"], answer=1)
+    with pytest.raises(ContentError, match="p1"):
+        validate(course_with(bad, code_step()))
+
+
+def test_reorder_needs_at_least_two_lines_and_must_run_in_order():
+    with pytest.raises(ContentError, match="r1"):
+        validate(course_with(Reorder(id="r1", prompt="p", lines=["x = 1"]), code_step()))
+    with pytest.raises(ContentError, match="r2"):
+        validate(course_with(Reorder(id="r2", prompt="p", lines=["print(y)", "y = 1"]), code_step()))
+
+
+def test_spot_bug_line_must_exist_and_the_fix_must_run():
+    with pytest.raises(ContentError, match="s1"):
+        validate(course_with(SpotBug(id="s1", prompt="p", code="x = 1", bug_line=5, fixed_line="x = 2", explanation="e"), code_step()))
+    with pytest.raises(ContentError, match="s2"):
+        validate(course_with(SpotBug(id="s2", prompt="p", code="print(y)", bug_line=0, fixed_line="print(z)", explanation="e"), code_step()))
+
+
+def test_another_way_variants_must_really_match_or_differ():
+    lying = AnotherWay(
+        id="a1", prompt="p", setup='line = " Et1 up "', target="parts",
+        reference="parts = line.strip().split()",
+        variants=[Variant(code="parts = line.split('t')", same=True, why="w")],
+        when_to_use="w",
+    )
+    with pytest.raises(ContentError, match="a1"):
+        validate(course_with(lying, code_step()))
+
+
+def test_lab_solution_must_pass_its_tests():
+    lab = Lab(id="lab-x", title="X", prompt="p", files={}, starter="def f():\n    pass\n",
+              solution="def f():\n    return 1\n", checks='check("f", f(), 2)\n')
+    with pytest.raises(ContentError, match="lab-x"):
+        validate(course_with(code_step(), labs=[lab]))

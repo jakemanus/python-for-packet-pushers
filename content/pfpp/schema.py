@@ -1,0 +1,268 @@
+"""Course content model and validation.
+
+Units > Lessons > Steps, plus Labs. Every id is permanent: learner progress
+is stored against it, so never rename or reuse one.
+"""
+from __future__ import annotations
+
+import contextlib
+import os
+import re
+import tempfile
+from dataclasses import dataclass, field
+from typing import Union
+
+from pfpp.harness import run
+
+ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+BLANK_RE = re.compile(r"\{(\d+)\}")
+MAX_HINTS = 3
+
+
+class ContentError(Exception):
+    """Raised when a piece of content is broken."""
+
+
+# ------------------------------------------------------------------ steps
+@dataclass
+class Explain:
+    id: str
+    body: str  # small subset of HTML: <p>, <code>, <b>, <ul>/<li>
+    example: str = ""  # runnable code; its real output is captured at export
+    type: str = field(default="explain", init=False)
+
+
+@dataclass
+class TapFill:
+    id: str
+    prompt: str
+    code: str  # blanks are {0}, {1}, ...
+    tokens: list[str]
+    answer: list[str]
+    setup: str = ""
+    type: str = field(default="tap_fill", init=False)
+
+
+@dataclass
+class Reorder:
+    id: str
+    prompt: str
+    lines: list[str]  # in the correct order; the app shuffles them
+    setup: str = ""
+    type: str = field(default="reorder", init=False)
+
+
+@dataclass
+class Predict:
+    id: str
+    prompt: str
+    code: str
+    options: list[str]
+    answer: int
+    setup: str = ""
+    type: str = field(default="predict", init=False)
+
+
+@dataclass
+class SpotBug:
+    id: str
+    prompt: str
+    code: str
+    bug_line: int  # 0-based
+    fixed_line: str
+    explanation: str
+    setup: str = ""
+    type: str = field(default="spot_bug", init=False)
+
+
+@dataclass
+class Variant:
+    code: str
+    same: bool
+    why: str
+
+
+@dataclass
+class AnotherWay:
+    id: str
+    prompt: str
+    setup: str
+    target: str  # the variable every version should produce
+    reference: str
+    variants: list[Variant]
+    when_to_use: str
+    type: str = field(default="another_way", init=False)
+
+
+@dataclass
+class Code:
+    id: str
+    prompt: str
+    starter: str
+    solution: str
+    checks: str
+    hints: list[str] = field(default_factory=list)
+    alternatives: list[str] = field(default_factory=list)  # other correct answers, shown after passing
+    setup: str = ""
+    type: str = field(default="code", init=False)
+
+
+Step = Union[Explain, TapFill, Reorder, Predict, SpotBug, AnotherWay, Code]
+
+
+# ------------------------------------------------------------------ structure
+@dataclass
+class Lesson:
+    id: str
+    title: str
+    minutes: int
+    steps: list[Step]
+
+
+@dataclass
+class Lab:
+    id: str
+    title: str
+    prompt: str
+    files: dict[str, str]
+    starter: str
+    solution: str
+    checks: str
+    hints: list[str] = field(default_factory=list)
+
+
+@dataclass
+class Unit:
+    id: str
+    title: str
+    host: str  # the device name on the skill map, e.g. acc-01
+    lessons: list[Lesson]
+    labs: list[Lab] = field(default_factory=list)
+
+
+@dataclass
+class Course:
+    version: int
+    units: list[Unit]
+
+
+# ------------------------------------------------------------------ validation
+def _fail(item_id, why):
+    raise ContentError(f"{item_id}: {why}")
+
+
+@contextlib.contextmanager
+def _in_dir_with(files):
+    old = os.getcwd()
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, text in files.items():
+            with open(os.path.join(tmp, name), "w", encoding="utf-8", newline="") as fh:
+                fh.write(text)
+        os.chdir(tmp)
+        try:
+            yield
+        finally:
+            os.chdir(old)
+
+
+def _value_of(setup, code, target):
+    ns: dict = {}
+    try:
+        exec(setup, ns)
+        exec(code, ns)
+    except Exception as exc:  # a variant that raises is "not the same"
+        return False, type(exc).__name__
+    return True, ns.get(target)
+
+
+def _check_runnable(item_id, what, code, checks, setup="", files=None):
+    with _in_dir_with(files or {}):
+        result = run(code, checks, setup=setup)
+    if not result["ok"]:
+        detail = result["error"]["traceback"] if result["error"] else [c for c in result["checks"] if not c["passed"]]
+        _fail(item_id, f"{what} does not pass: {detail}")
+    return result
+
+
+def _validate_step(step):
+    sid = step.id
+    if isinstance(step, Explain):
+        if not step.body.strip():
+            _fail(sid, "explain step needs a body")
+        if step.example:
+            _check_runnable(sid, "example", step.example, "")
+    elif isinstance(step, TapFill):
+        blanks = sorted({int(n) for n in BLANK_RE.findall(step.code)})
+        if blanks != list(range(len(step.answer))):
+            _fail(sid, f"blanks {blanks} do not match {len(step.answer)} answers")
+        for a in step.answer:
+            if a not in step.tokens:
+                _fail(sid, f"answer {a!r} is not one of the tokens")
+        filled = BLANK_RE.sub(lambda m: step.answer[int(m.group(1))], step.code)
+        _check_runnable(sid, "code with answers filled in", filled, "", setup=step.setup)
+    elif isinstance(step, Reorder):
+        if len(step.lines) < 2:
+            _fail(sid, "reorder needs at least two lines")
+        _check_runnable(sid, "lines in order", "\n".join(step.lines), "", setup=step.setup)
+    elif isinstance(step, Predict):
+        if not 0 <= step.answer < len(step.options):
+            _fail(sid, "answer index out of range")
+        result = _check_runnable(sid, "code", step.code, "", setup=step.setup)
+        if result["stdout"].strip() != step.options[step.answer].strip():
+            _fail(sid, f"real output {result['stdout'].strip()!r} is not option {step.answer}")
+    elif isinstance(step, SpotBug):
+        lines = step.code.splitlines()
+        if not 0 <= step.bug_line < len(lines):
+            _fail(sid, "bug_line is outside the code")
+        fixed = lines[:]
+        fixed[step.bug_line] = step.fixed_line
+        _check_runnable(sid, "fixed code", "\n".join(fixed), "", setup=step.setup)
+    elif isinstance(step, AnotherWay):
+        ok, ref = _value_of(step.setup, step.reference, step.target)
+        if not ok:
+            _fail(sid, f"reference raises {ref}")
+        for v in step.variants:
+            ran, val = _value_of(step.setup, v.code, step.target)
+            matches = ran and val == ref
+            if matches != v.same:
+                _fail(sid, f"variant {v.code!r} is marked same={v.same} but it {'matches' if matches else 'differs'}")
+    elif isinstance(step, Code):
+        if len(step.hints) > MAX_HINTS:
+            _fail(sid, f"at most {MAX_HINTS} hints")
+        _check_runnable(sid, "solution", step.solution, step.checks, setup=step.setup)
+        for alt in step.alternatives:
+            _check_runnable(sid, "alternative", alt, step.checks, setup=step.setup)
+        if run(step.starter, step.checks, setup=step.setup)["ok"]:
+            _fail(sid, "starter already passes its checks")
+    else:
+        _fail(getattr(step, "id", "?"), f"unknown step type {type(step).__name__}")
+
+
+def validate(course: Course) -> None:
+    """Raise ContentError on the first broken piece of content."""
+    seen: set[str] = set()
+
+    def claim(item_id):
+        if not ID_RE.match(item_id):
+            _fail(item_id, "id must be lowercase letters, digits and dashes")
+        if item_id in seen:
+            _fail(item_id, "duplicate id")
+        seen.add(item_id)
+
+    for unit in course.units:
+        claim(unit.id)
+        for lesson in unit.lessons:
+            claim(lesson.id)
+            if not lesson.steps or not isinstance(lesson.steps[-1], Code):
+                _fail(lesson.id, "every lesson must end with a code step")
+            for step in lesson.steps:
+                claim(step.id)
+                _validate_step(step)
+        for lab in unit.labs:
+            claim(lab.id)
+            if len(lab.hints) > MAX_HINTS:
+                _fail(lab.id, f"at most {MAX_HINTS} hints")
+            _check_runnable(lab.id, "solution", lab.solution, lab.checks, files=lab.files)
+            with _in_dir_with(lab.files):
+                if run(lab.starter, lab.checks)["ok"]:
+                    _fail(lab.id, "starter already passes its checks")
