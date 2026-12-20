@@ -1,0 +1,22 @@
+.celebrate {
+  position: fixed; inset: 0; z-index: 10; display: grid; grid-template-rows: 1fr auto; background: var(--bg);
+  max-width: 560px; margin: 0 auto; padding: max(env(safe-area-inset-top), 24px) 20px 0;
+}
+.celebrate__body { display: flex; flex-direction: column; justify-content: center; gap: 12px; }
+.celebrate h1 { font-size: 34px; line-height: 1.1; margin: 0; }
+.celebrate--rank h1 { font-size: 40px; }
+.celebrate__status { margin: 0; font: 15px/1 var(--mono); color: var(--signal); }
+.celebrate__detail { margin: 0; font-size: 18px; color: var(--muted); display: flex; flex-direction: column; gap: 8px; }
+.celebrate__detail strong { font: 800 28px/1 var(--mono); color: var(--signal); }
+.celebrate__link { display: flex; align-items: center; gap: 0; margin-bottom: 8px; }
+.celebrate__port { width: 28px; height: 28px; border-radius: 6px; background: var(--signal); }
+.celebrate__cable { flex: 0 1 160px; height: 6px; background: var(--signal); transform-origin: left; animation: cable-up 600ms ease-out both; }
+.celebrate__port:last-child { animation: port-up 200ms 550ms ease-out both; }
+.celebrate--rank .celebrate__port { width: 40px; height: 40px; }
+.celebrate--rank .celebrate__cable { height: 8px; animation-duration: 900ms; }
+.celebrate--rank .celebrate__port:last-child { animation-delay: 850ms; }
+@keyframes cable-up { from { transform: scaleX(0); background: var(--cable-down); } to { transform: scaleX(1); } }
+@keyframes port-up { from { background: var(--port-off); } to { background: var(--signal); } }
+@media (prefers-reduced-motion: reduce) {
+  .celebrate__cable, .celebrate__port:last-child { animation: none; }
+}

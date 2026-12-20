@@ -1,0 +1,25 @@
+.profile { grid-template-rows: none; align-content: start; gap: 18px; padding-bottom: 32px; }
+.profile__top { display: flex; }
+.profile__label { margin: 0; color: var(--muted); font-size: 14px; }
+.profile__rank h1 { font-size: 30px; margin: 2px 0 6px; }
+.profile__next { margin: 0; color: var(--muted); font-size: 15px; }
+.profile__stats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.profile__stats li { padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); font-weight: 800; font-size: 15px; }
+.badges { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0; border-left: 2px dashed var(--cable-down); margin-left: 10px; }
+.badges li { display: flex; align-items: center; gap: 12px; padding: 8px 0 8px 0; margin-left: -8px; color: var(--muted); }
+.badges li.is-earned { color: var(--ink); font-weight: 600; }
+.badge__port { width: 14px; height: 14px; border-radius: 3px; background: var(--port-off); border: 1px solid var(--line); }
+.badges li.is-earned .badge__port { background: var(--signal); border-color: var(--signal); }
+.profile__h2 { font-size: 16px; margin: 0 0 8px; }
+.calendar { border-collapse: separate; border-spacing: 6px; margin: -6px; }
+.calendar th { font: 12px/1 var(--mono); color: var(--muted); font-weight: 400; }
+.calendar td { width: 32px; height: 32px; border-radius: 6px; background: var(--port-off); }
+.calendar td.is-hit { background: var(--signal); }
+.calendar td.is-today { outline: 2px solid var(--amber); outline-offset: -2px; }
+.calendar td.is-future { background: transparent; border: 1px dashed var(--line); }
+.weeks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.weeks li { display: grid; grid-template-columns: 56px 1fr 48px; align-items: center; gap: 10px; }
+.weeks__label, .weeks__xp { font: 13px/1 var(--mono); color: var(--muted); }
+.weeks__xp { text-align: right; color: var(--ink); }
+.weeks__bar { height: 10px; border-radius: 999px; background: var(--port-off); overflow: hidden; }
+.weeks__bar span { display: block; height: 100%; background: var(--signal); }

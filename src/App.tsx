@@ -5,6 +5,9 @@ import { type ProgressEvent, progress } from './engine/engine'
 import { daily as dailyStatus } from './engine/daily'
 import { SkillMap } from './home/SkillMap'
 import { GoalPicker, TodayStatus } from './home/Today'
+import { Celebration, type Moment } from './celebrate/Celebration'
+import { Profile } from './profile/Profile'
+import { localDay } from './engine/daily'
 import { LessonPlayer, type PythonRunner } from './lesson/LessonPlayer'
 import { createBrowserRunner } from './runner/browser'
 import { type ProgressStore, openDeviceStore } from './store/store'
@@ -29,6 +32,11 @@ export default function App({
   const [runner, setRunner] = useState<PythonRunner | null>(null)
   const [playing, setPlaying] = useState<Lesson | null>(null)
   const [pickingGoal, setPickingGoal] = useState(false)
+  const [view, setView] = useState<'home' | 'profile'>('home')
+  // set when a lesson starts, so its end can be compared with how things stood before
+  const [before, setBefore] = useState<{ lesson: Lesson; xp: number; rank: string; goalMet: boolean } | null>(null)
+  const [finished, setFinished] = useState<typeof before>(null)
+  const [momentIndex, setMomentIndex] = useState(0)
   const [events, setEvents] = useState<ProgressEvent[]>([])
   const [error, setError] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -71,14 +79,55 @@ export default function App({
     await record({ id: newEventId(), at: clock().toISOString(), type: 'goal_set', goal })
   }
 
+  const startLesson = (lesson: Lesson) => {
+    if (state && day) setBefore({ lesson, xp: state.xp, rank: state.rank.name, goalMet: day.today.met })
+    setPlaying(lesson)
+  }
+
   if (playing && runner) {
     return (
       <LessonPlayer
         lesson={playing}
         runner={runner}
         record={record}
-        onDone={() => setPlaying(null)}
+        onDone={() => {
+          setFinished(before)
+          setMomentIndex(0)
+          setPlaying(null)
+        }}
         onExit={() => setPlaying(null)}
+      />
+    )
+  }
+
+  const moments: Moment[] = []
+  if (finished && state && day) {
+    moments.push({ kind: 'lesson', title: finished.lesson.title, xp: state.xp - finished.xp })
+    if (!finished.goalMet && day.today.met) moments.push({ kind: 'goal', goal: day.goal, streak: day.streak })
+    if (state.rank.name !== finished.rank) moments.push({ kind: 'rank', name: state.rank.name })
+  }
+  const moment = moments[momentIndex]
+  if (moment) {
+    return (
+      <Celebration
+        moment={moment}
+        onContinue={() => (momentIndex + 1 < moments.length ? setMomentIndex(momentIndex + 1) : setFinished(null))}
+      />
+    )
+  }
+
+  if (view === 'profile' && course && state && day) {
+    return (
+      <Profile
+        xp={state.xp}
+        rank={state.rank}
+        lessonsDone={state.completedLessons.size}
+        labsDone={state.labsDone.size}
+        units={course.units}
+        daily={day}
+        today={localDay(clock(), timeZone)}
+        onPickGoal={pickGoal}
+        onBack={() => setView('home')}
       />
     )
   }
@@ -88,7 +137,11 @@ export default function App({
       <header className="masthead">
         <div className="masthead__row">
           <h1>Python for Packet Pushers</h1>
-          {state && <span className="xp">{state.xp} XP</span>}
+          {state && (
+            <button type="button" className="xp" onClick={() => setView('profile')} aria-label={`Profile: ${state.rank.name}, ${state.xp} XP`}>
+              {state.xp} XP
+            </button>
+          )}
         </div>
         {day && goalChosen && <TodayStatus daily={day} onOpenGoal={() => setPickingGoal(!pickingGoal)} />}
         {day && (!goalChosen || pickingGoal) && <GoalPicker current={goalChosen ? day.goal : undefined} onPick={pickGoal} />}
@@ -127,7 +180,7 @@ export default function App({
 
       <footer className="dock">
         {next && (
-          <button type="button" className="primary" onClick={() => setPlaying(next)} disabled={!runner}>
+          <button type="button" className="primary" onClick={() => startLesson(next)} disabled={!runner}>
             {started ? 'Continue' : 'Start'}: {next.title}
           </button>
         )}

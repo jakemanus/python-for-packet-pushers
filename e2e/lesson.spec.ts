@@ -64,6 +64,8 @@ test('a guest finishes lesson 1 by tapping and writing real Python', async ({ pa
   await expect(page.getByRole('region', { name: /other ways to write it/i })).toBeVisible()
 
   await page.getByRole('button', { name: /finish lesson/i }).click()
+  await expect(page.getByRole('dialog', { name: /lesson complete/i })).toContainText(/\+\d+ XP/)
+  while (await page.getByRole('dialog').count()) await page.getByRole('dialog').getByRole('button', { name: /continue/i }).click()
   await expect(page.getByRole('listitem', { name: 'Print and variables, done' })).toBeVisible()
 
   // Progress survives a reload (stored on the device).

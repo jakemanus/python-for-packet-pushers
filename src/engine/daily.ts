@@ -10,6 +10,7 @@ export type Daily = {
   goalDays: string[] // YYYY-MM-DD, local
   frozenDays: string[]
   repairedOn: string[]
+  xpByDay: Record<string, number>
 }
 
 /** The local calendar day (YYYY-MM-DD) of an instant in a time zone. */
@@ -18,10 +19,28 @@ export function localDay(at: Date, timeZone: string): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at)
 }
 
-function nextDay(day: string): string {
+export function addDays(day: string, n: number): string {
   const d = new Date(`${day}T00:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + 1)
+  d.setUTCDate(d.getUTCDate() + n)
   return d.toISOString().slice(0, 10)
+}
+const nextDay = (day: string) => addDays(day, 1)
+
+/** The Monday on or before a day. */
+export function weekOf(day: string): string {
+  const dow = (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7 // Monday = 0
+  return addDays(day, -dow)
+}
+
+/** XP per Monday-to-Sunday week for the last `weeks` weeks up to `today`, oldest first. */
+export function weeklyTotals(xpByDay: Record<string, number>, today: string, weeks: number) {
+  const thisWeek = weekOf(today)
+  return Array.from({ length: weeks }, (_, i) => {
+    const start = addDays(thisWeek, -7 * (weeks - 1 - i))
+    let xp = 0
+    for (let d = 0; d < 7; d++) xp += xpByDay[addDays(start, d)] ?? 0
+    return { weekOf: start, xp }
+  })
 }
 
 export function daily(events: ProgressEvent[], now: Date, timeZone: string): Daily {
@@ -84,5 +103,5 @@ export function daily(events: ProgressEvent[], now: Date, timeZone: string): Dai
 
   const goal = goalOn(today)
   const xp = xpByDay.get(today) ?? 0
-  return { goal, today: { xp, goal, met: xp >= goal }, streak, freezes, goalDays, frozenDays, repairedOn }
+  return { goal, today: { xp, goal, met: xp >= goal }, streak, freezes, goalDays, frozenDays, repairedOn, xpByDay: Object.fromEntries(xpByDay) }
 }
