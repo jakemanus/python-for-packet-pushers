@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import App from './App'
 import type { Course } from './course/course'
@@ -19,35 +20,37 @@ const course: Course = {
   ],
 }
 
+const fakeRunner = () => ({ run: async () => ({ ok: true, stdout: '', error: null, checks: [] }) })
+
 describe('App', () => {
   it('shows the app name', async () => {
-    render(<App load={async () => course} openStore={async () => new MemoryStore()} />)
+    render(<App load={async () => course} openStore={async () => new MemoryStore()} makeRunner={fakeRunner} />)
     expect(screen.getByRole('heading', { name: /python for packet pushers/i })).toBeInTheDocument()
   })
 
   it('draws every unit from the course as a device on the skill map', async () => {
-    render(<App load={async () => course} openStore={async () => new MemoryStore()} />)
+    render(<App load={async () => course} openStore={async () => new MemoryStore()} makeRunner={fakeRunner} />)
     const map = await screen.findByRole('list', { name: /skill map/i })
     expect(within(map).getByRole('button', { name: /access/i })).toBeInTheDocument()
     expect(within(map).getByRole('button', { name: /distribution/i })).toBeInTheDocument()
   })
 
   it('lists the lessons of the first unit and offers to start the first one', async () => {
-    render(<App load={async () => course} openStore={async () => new MemoryStore()} />)
+    render(<App load={async () => course} openStore={async () => new MemoryStore()} makeRunner={fakeRunner} />)
     expect(await screen.findByText('Print and variables')).toBeInTheDocument()
     expect(screen.getByText('Clean up a line of text')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /start: print and variables/i })).toBeInTheDocument()
   })
 
   it('says what went wrong when the course cannot load', async () => {
-    render(<App load={async () => { throw new Error('course.json: 404') }} openStore={async () => new MemoryStore()} />)
+    render(<App load={async () => { throw new Error('course.json: 404') }} openStore={async () => new MemoryStore()} makeRunner={fakeRunner} />)
     expect(await screen.findByRole('alert')).toHaveTextContent(/couldn't load the lessons/i)
   })
 
   it('picks up where you left off: done lessons, XP and the next lesson', async () => {
     const store = new MemoryStore()
     await store.append({ id: 'e1', type: 'lesson_completed', at: '2026-12-20T15:00:00Z', lessonId: 'acc-l01' })
-    render(<App load={async () => course} openStore={async () => store} />)
+    render(<App load={async () => course} openStore={async () => store} makeRunner={fakeRunner} />)
     expect(await screen.findByRole('button', { name: /continue: clean up a line of text/i })).toBeInTheDocument()
     expect(screen.getByText(/10 XP/)).toBeInTheDocument()
     expect(screen.getByRole('listitem', { name: /print and variables, done/i })).toBeInTheDocument()
@@ -57,8 +60,45 @@ describe('App', () => {
     const store = new MemoryStore()
     await store.append({ id: 'e1', type: 'lesson_completed', at: '2026-12-20T15:00:00Z', lessonId: 'acc-l01' })
     await store.append({ id: 'e2', type: 'lesson_completed', at: '2026-12-20T15:10:00Z', lessonId: 'acc-l02' })
-    render(<App load={async () => course} openStore={async () => store} />)
+    render(<App load={async () => course} openStore={async () => store} makeRunner={fakeRunner} />)
     expect(await screen.findByText(/Gi0\/1 up/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /access, done/i })).toBeInTheDocument()
+  })
+})
+
+describe('App: playing a lesson', () => {
+  const playable: Course = {
+    ...course,
+    units: [
+      {
+        ...course.units[0],
+        lessons: [
+          {
+            id: 'acc-l01', title: 'Print and variables', minutes: 5,
+            steps: [{ id: 'c1', type: 'code', prompt: 'Go', starter: 'x = 0', solution: 'x = 1', checks: '', hints: [], alternatives: [] }],
+          },
+          course.units[0].lessons[1],
+        ],
+      },
+      course.units[1],
+    ],
+  }
+  const pass = { ok: true, stdout: '', error: null, checks: [] }
+
+  it('opens the next lesson, saves what you did, and comes back with it marked done', async () => {
+    const store = new MemoryStore()
+    const harnesses: string[] = []
+    const makeRunner = (h: string) => {
+      harnesses.push(h)
+      return { run: async () => pass }
+    }
+    render(<App load={async () => ({ ...playable, harness: 'H' })} openStore={async () => store} makeRunner={makeRunner} />)
+    await userEvent.click(await screen.findByRole('button', { name: /start: print and variables/i }))
+    await userEvent.click(screen.getByRole('button', { name: /check/i }))
+    await userEvent.click(await screen.findByRole('button', { name: /finish lesson/i }))
+    expect(await screen.findByRole('button', { name: /continue: clean up a line of text/i })).toBeInTheDocument()
+    expect(screen.getByRole('listitem', { name: 'Print and variables, done' })).toBeInTheDocument()
+    expect((await store.all()).map((e) => e.type)).toEqual(['step_answered', 'lesson_completed'])
+    expect(harnesses).toEqual(['H'])
   })
 })
