@@ -42,6 +42,8 @@ def export(course: Course) -> str:
             }
             for u in course.units
         ],
+        "drills": [{"id": d.id, "title": d.title, "levels": [_step_dict(s) for s in d.levels]} for d in course.drills],
+        "drills_unlock_after": course.drills_unlock_after,
     }
     return json.dumps(data, indent=1, ensure_ascii=False) + "\n"
 

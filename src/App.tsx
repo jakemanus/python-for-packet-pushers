@@ -7,6 +7,8 @@ import { SkillMap } from './home/SkillMap'
 import { GoalPicker, TodayStatus } from './home/Today'
 import { Celebration, type Moment } from './celebrate/Celebration'
 import { Profile } from './profile/Profile'
+import { review } from './engine/review'
+import { REVIEW_LESSON_ID, reviewLesson, reviewRecorder } from './review/session'
 import { localDay } from './engine/daily'
 import { LessonPlayer, type PythonRunner } from './lesson/LessonPlayer'
 import { createBrowserRunner } from './runner/browser'
@@ -31,6 +33,7 @@ export default function App({
   const [store, setStore] = useState<ProgressStore | null>(null)
   const [runner, setRunner] = useState<PythonRunner | null>(null)
   const [playing, setPlaying] = useState<Lesson | null>(null)
+  const [playRecord, setPlayRecord] = useState<{ fn: (e: ProgressEvent) => Promise<void> | void } | null>(null)
   const [pickingGoal, setPickingGoal] = useState(false)
   const [view, setView] = useState<'home' | 'profile'>('home')
   // set when a lesson starts, so its end can be compared with how things stood before
@@ -79,8 +82,18 @@ export default function App({
     await record({ id: newEventId(), at: clock().toISOString(), type: 'goal_set', goal })
   }
 
-  const startLesson = (lesson: Lesson) => {
+  const reviewToday = course
+    ? review(
+        { units: course.units, drills: course.drills ?? [], drillsUnlockAfter: course.drills_unlock_after ?? '' },
+        events, clock(), timeZone,
+      )
+    : null
+  const session = course && reviewToday ? reviewLesson(course, reviewToday.due) : null
+  const cardsDue = session?.lesson.steps.length ?? 0
+
+  const startLesson = (lesson: Lesson, rec: (e: ProgressEvent) => Promise<void> | void = record) => {
     if (state && day) setBefore({ lesson, xp: state.xp, rank: state.rank.name, goalMet: day.today.met })
+    setPlayRecord({ fn: rec })
     setPlaying(lesson)
   }
 
@@ -89,7 +102,7 @@ export default function App({
       <LessonPlayer
         lesson={playing}
         runner={runner}
-        record={record}
+        record={playRecord?.fn ?? record}
         onDone={() => {
           setFinished(before)
           setMomentIndex(0)
@@ -102,7 +115,11 @@ export default function App({
 
   const moments: Moment[] = []
   if (finished && state && day) {
-    moments.push({ kind: 'lesson', title: finished.lesson.title, xp: state.xp - finished.xp })
+    moments.push(
+      finished.lesson.id === REVIEW_LESSON_ID
+        ? { kind: 'review', xp: state.xp - finished.xp }
+        : { kind: 'lesson', title: finished.lesson.title, xp: state.xp - finished.xp },
+    )
     if (!finished.goalMet && day.today.met) moments.push({ kind: 'goal', goal: day.goal, streak: day.streak })
     if (state.rank.name !== finished.rank) moments.push({ kind: 'rank', name: state.rank.name })
   }
@@ -178,7 +195,17 @@ export default function App({
         )}
       </section>
 
-      <footer className="dock">
+      <footer className="dock dock--stack">
+        {session && cardsDue > 0 && (
+          <button
+            type="button"
+            className="secondary secondary--wide"
+            onClick={() => startLesson(session.lesson, reviewRecorder(session.cardOf, record))}
+            disabled={!runner}
+          >
+            Review: {cardsDue} card{cardsDue === 1 ? '' : 's'}
+          </button>
+        )}
         {next && (
           <button type="button" className="primary" onClick={() => startLesson(next)} disabled={!runner}>
             {started ? 'Continue' : 'Start'}: {next.title}

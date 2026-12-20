@@ -4,11 +4,12 @@ import './Celebration.css'
 
 export type Moment =
   | { kind: 'lesson'; title: string; xp: number }
+  | { kind: 'review'; xp: number }
   | { kind: 'goal'; goal: number; streak: number }
   | { kind: 'rank'; name: string }
 
 const heading = (m: Moment) =>
-  m.kind === 'lesson' ? 'Lesson complete' : m.kind === 'goal' ? 'Daily goal hit' : `Promoted to ${m.name}`
+  m.kind === 'lesson' ? 'Lesson complete' : m.kind === 'review' ? 'Review done' : m.kind === 'goal' ? 'Daily goal hit' : `Promoted to ${m.name}`
 
 export function Celebration({ moment, onContinue }: { moment: Moment; onContinue: () => void }) {
   const button = useRef<HTMLButtonElement>(null)
@@ -28,6 +29,12 @@ export function Celebration({ moment, onContinue }: { moment: Moment; onContinue
         {moment.kind === 'lesson' && (
           <p className="celebrate__detail">
             {moment.title}
+            <strong>+{moment.xp} XP</strong>
+          </p>
+        )}
+        {moment.kind === 'review' && (
+          <p className="celebrate__detail">
+            Cards you got right come back later; the rest come back tomorrow.
             <strong>+{moment.xp} XP</strong>
           </p>
         )}

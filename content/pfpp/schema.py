@@ -141,9 +141,22 @@ class Unit:
 
 
 @dataclass
+class Drill:
+    """A recall drill: one card in review that levels up through 5 levels, each a code step with less help."""
+    id: str
+    title: str
+    levels: list[Code]
+
+
+DRILL_LEVELS = 5
+
+
+@dataclass
 class Course:
     version: int
     units: list[Unit]
+    drills: list[Drill] = field(default_factory=list)
+    drills_unlock_after: str = ""  # unit id: drills join review once this unit is finished
 
 
 # ------------------------------------------------------------------ validation
@@ -266,3 +279,13 @@ def validate(course: Course) -> None:
             with _in_dir_with(lab.files):
                 if run(lab.starter, lab.checks)["ok"]:
                     _fail(lab.id, "starter already passes its checks")
+
+    if course.drills and course.drills_unlock_after not in {u.id for u in course.units}:
+        _fail("drills", f"drills_unlock_after must name a unit, not {course.drills_unlock_after!r}")
+    for d in course.drills:
+        claim(d.id)
+        if len(d.levels) != DRILL_LEVELS:
+            _fail(d.id, f"a drill needs exactly {DRILL_LEVELS} levels")
+        for level in d.levels:
+            claim(level.id)
+            _validate_step(level)

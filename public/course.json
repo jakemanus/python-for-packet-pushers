@@ -140,5 +140,818 @@
    "lessons": [],
    "labs": []
   }
- ]
+ ],
+ "drills": [
+  {
+   "id": "recall-01",
+   "title": "ports not connected",
+   "levels": [
+    {
+     "id": "recall-01-l1",
+     "prompt": "<p><b>ports not connected</b>. Write <code>solve(text)</code>. Return a list of the ports whose Status is not connected.</p><p>Level 1: fill in the blanks (____) in the recipe. The sample is in <code>TEXT</code>.</p>",
+     "starter": "# After split, the fields are:  parts[0] = Port  parts[1] = Status  parts[2] = Vlan\n# The header line starts with 'Port'\n\ndef solve(text):\n    results = ____                      # 1. start an empty list\n    for line in text.____():            # 2. loop over every line\n        if not line.____() or line.startswith(____):\n            ____                        # 3. skip blank lines and the header\n        parts = line.____()             # 4. chop the line into fields\n        if ____:                        # 5. is this line one we want?\n            results.____(____)          #    keep the field we want\n    return ____                         # 6. hand the answer back\n",
+     "solution": "def solve(text):\n    results = []\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Port\"):\n            continue\n        parts = line.split()\n        if parts[1] != \"connected\":\n            results.append(parts[0])\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), ['Et2', 'Et4', 'Et5'])\n",
+     "hints": [
+      "The shape: results = [], loop over text.splitlines(), skip blank lines and the header (it starts with 'Port'), then parts = line.split().",
+      "After split, the fields are: parts[0] = Port  parts[1] = Status  parts[2] = Vlan",
+      "Step 5, inside the loop after parts = line.split():\n        if parts[1] != \"connected\":\n            results.append(parts[0])"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Port    Status       Vlan\\nEt1     connected    10\\nEt2     notconnect   10\\n\\nEt3     connected    20\\nEt4     errdisabled  20\\nEt5     notconnect   30\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-01-l2",
+     "prompt": "<p><b>ports not connected</b>. Write <code>solve(text)</code>. Return a list of the ports whose Status is not connected.</p><p>Level 2: only the step comments are left. You write the code. The sample is in <code>TEXT</code>.</p>",
+     "starter": "# After split, the fields are:  parts[0] = Port  parts[1] = Status  parts[2] = Vlan\n# The header line starts with 'Port'\n\ndef solve(text):\n    # 1. start an empty list\n    # 2. loop over every line\n    # 3. skip blank lines and the header\n    # 4. chop the line into fields\n    # 5. if this line is one we want, keep the field we want\n    # 6. hand the answer back\n    pass   # delete this line once you've written your code\n",
+     "solution": "def solve(text):\n    results = []\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Port\"):\n            continue\n        parts = line.split()\n        if parts[1] != \"connected\":\n            results.append(parts[0])\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), ['Et2', 'Et4', 'Et5'])\n",
+     "hints": [
+      "The shape: results = [], loop over text.splitlines(), skip blank lines and the header (it starts with 'Port'), then parts = line.split().",
+      "After split, the fields are: parts[0] = Port  parts[1] = Status  parts[2] = Vlan",
+      "Step 5, inside the loop after parts = line.split():\n        if parts[1] != \"connected\":\n            results.append(parts[0])"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Port    Status       Vlan\\nEt1     connected    10\\nEt2     notconnect   10\\n\\nEt3     connected    20\\nEt4     errdisabled  20\\nEt5     notconnect   30\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-01-l3",
+     "prompt": "<p><b>ports not connected</b>. Write <code>solve(text)</code>. Return a list of the ports whose Status is not connected.</p><p>Level 3: a blank function, just like the interview. The sample is in <code>TEXT</code>.</p>",
+     "starter": "def solve(text):\n    pass   # your code here\n",
+     "solution": "def solve(text):\n    results = []\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Port\"):\n            continue\n        parts = line.split()\n        if parts[1] != \"connected\":\n            results.append(parts[0])\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), ['Et2', 'Et4', 'Et5'])\n",
+     "hints": [
+      "The shape: results = [], loop over text.splitlines(), skip blank lines and the header (it starts with 'Port'), then parts = line.split().",
+      "After split, the fields are: parts[0] = Port  parts[1] = Status  parts[2] = Vlan",
+      "Step 5, inside the loop after parts = line.split():\n        if parts[1] != \"connected\":\n            results.append(parts[0])"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Port    Status       Vlan\\nEt1     connected    10\\nEt2     notconnect   10\\n\\nEt3     connected    20\\nEt4     errdisabled  20\\nEt5     notconnect   30\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-01-l4",
+     "prompt": "<p><b>blank descriptions: count from the end</b>. Write <code>solve(text)</code>. Return a list of the ports whose Status is notconnect or errdisabled. Careful: some Name cells are blank and some have spaces.</p><p>Level 4: the recipe plus one twist. The hints explain the new piece. The sample is in <code>TEXT</code>.</p>",
+     "starter": "def solve(text):\n    pass   # your code here\n",
+     "solution": "def solve(text):\n    results = []\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Port\"):\n            continue\n        parts = line.split()\n        if parts[-5] == \"notconnect\" or parts[-5] == \"errdisabled\":\n            results.append(parts[0])\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), ['Et2', 'Et3', 'Et6'])\n",
+     "hints": [
+      "The twist: line.split() gives a different number of fields when Name is blank (Et2) or has a space (Et3 'web 01'). So parts[2] isn't always the Status. Run print(parts) in your loop and look.",
+      "The fix: the LAST five columns (Status Vlan Duplex Speed Type) are always single words. So count from the end: parts[-1] is Type, parts[-2] is Speed ... parts[-5] is Status. Every row, no matter what Name looks like. Everything else is the normal recipe: results = [], loop, skip blank lines and the 'Port' header, parts = line.split().",
+      "Step 5 code:\n        if parts[-5] == \"notconnect\" or parts[-5] == \"errdisabled\":\n            results.append(parts[0])"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Port   Name            Status       Vlan   Duplex  Speed  Type\\nEt1    spine1-uplink   connected    routed full    100G   100GBASE-SR4\\nEt2                    notconnect   10     auto    auto   10GBASE-T\\nEt3    web 01          errdisabled  10     auto    auto   10GBASE-T\\nEt4    db-01           connected    20     full    10G    10GBASE-T\\n\\nEt5                    connected    20     full    10G    10GBASE-T\\nEt6    backup link     notconnect   30     auto    auto   10GBASE-T\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-01-l5",
+     "prompt": "<p><b>JSON: interfaces that aren&#x27;t connected (eAPI style)</b>. Write <code>solve(text)</code>. text is JSON like Arista eAPI&#x27;s &#x27;show interfaces status | json&#x27;. Return a sorted list of interface names whose linkStatus is not connected.</p><p>Level 5: a CoreWeave-style task. The sample is in <code>TEXT</code>.</p>",
+     "starter": "def solve(text):\n    pass   # your code here\n",
+     "solution": "import json\n\n\ndef solve(text):\n    data = json.loads(text)\n    results = []\n    for name, info in data[\"interfaceStatuses\"].items():\n        if info[\"linkStatus\"] != \"connected\":\n            results.append(name)\n    return sorted(results)\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), ['Ethernet2', 'Ethernet3'])\n",
+     "hints": [
+      "JSON is just text that looks like Python dicts and lists. json.loads(text) turns it into real dicts and lists. Put  import json  at the top of the file.  data = json.loads(text)",
+      "No splitting, no skipping headers: the structure is already there. data[\"interfaceStatuses\"] is a dict: interface name -> details. Loop over a dict's pairs with .items():\n    for name, info in data[\"interfaceStatuses\"].items():\nThen info[\"linkStatus\"] is that interface's status.",
+      "Step 5 code:\n        if info[\"linkStatus\"] != \"connected\":\n            results.append(name)\n    then  return sorted(results)"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = '{\"interfaceStatuses\": {\\n  \"Ethernet1\": {\"description\": \"spine1\", \"linkStatus\": \"connected\", \"vlanInformation\": {\"vlanId\": 10}},\\n  \"Ethernet2\": {\"description\": \"\", \"linkStatus\": \"notconnect\", \"vlanInformation\": {\"vlanId\": 10}},\\n  \"Ethernet3\": {\"description\": \"server-a\", \"linkStatus\": \"errdisabled\", \"vlanInformation\": {\"vlanId\": 20}},\\n  \"Ethernet4\": {\"description\": \"server-b\", \"linkStatus\": \"connected\", \"vlanInformation\": {\"vlanId\": 20}}\\n}}\\n'",
+     "type": "code"
+    }
+   ]
+  },
+  {
+   "id": "recall-02",
+   "title": "BGP peers not established",
+   "levels": [
+    {
+     "id": "recall-02-l1",
+     "prompt": "<p><b>BGP peers not established</b>. Write <code>solve(text)</code>. Return a list of the neighbors whose State is not Estab.</p><p>Level 1: fill in the blanks (____) in the recipe. The sample is in <code>TEXT</code>.</p>",
+     "starter": "# After split, the fields are:  parts[0] = Neighbor  parts[1] = AS  parts[2] = State  parts[3] = PfxRcd\n# The header line starts with 'Neighbor'\n\ndef solve(text):\n    results = ____                      # 1. start an empty list\n    for line in text.____():            # 2. loop over every line\n        if not line.____() or line.startswith(____):\n            ____                        # 3. skip blank lines and the header\n        parts = line.____()             # 4. chop the line into fields\n        if ____:                        # 5. is this line one we want?\n            results.____(____)          #    keep the field we want\n    return ____                         # 6. hand the answer back\n",
+     "solution": "def solve(text):\n    results = []\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Neighbor\"):\n            continue\n        parts = line.split()\n        if parts[2] != \"Estab\":\n            results.append(parts[0])\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), ['10.0.0.2', '10.0.0.4'])\n",
+     "hints": [
+      "The shape: results = [], loop over text.splitlines(), skip blank lines and the header (it starts with 'Neighbor'), then parts = line.split().",
+      "After split, the fields are: parts[0] = Neighbor  parts[1] = AS  parts[2] = State  parts[3] = PfxRcd",
+      "Step 5, inside the loop after parts = line.split():\n        if parts[2] != \"Estab\":\n            results.append(parts[0])"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Neighbor     AS      State    PfxRcd\\n10.0.0.1     65001   Estab    120\\n10.0.0.2     65001   Active   0\\n10.0.0.3     65002   Estab    98\\n\\n10.0.0.4     65003   Idle     0\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-02-l2",
+     "prompt": "<p><b>BGP peers not established</b>. Write <code>solve(text)</code>. Return a list of the neighbors whose State is not Estab.</p><p>Level 2: only the step comments are left. You write the code. The sample is in <code>TEXT</code>.</p>",
+     "starter": "# After split, the fields are:  parts[0] = Neighbor  parts[1] = AS  parts[2] = State  parts[3] = PfxRcd\n# The header line starts with 'Neighbor'\n\ndef solve(text):\n    # 1. start an empty list\n    # 2. loop over every line\n    # 3. skip blank lines and the header\n    # 4. chop the line into fields\n    # 5. if this line is one we want, keep the field we want\n    # 6. hand the answer back\n    pass   # delete this line once you've written your code\n",
+     "solution": "def solve(text):\n    results = []\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Neighbor\"):\n            continue\n        parts = line.split()\n        if parts[2] != \"Estab\":\n            results.append(parts[0])\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), ['10.0.0.2', '10.0.0.4'])\n",
+     "hints": [
+      "The shape: results = [], loop over text.splitlines(), skip blank lines and the header (it starts with 'Neighbor'), then parts = line.split().",
+      "After split, the fields are: parts[0] = Neighbor  parts[1] = AS  parts[2] = State  parts[3] = PfxRcd",
+      "Step 5, inside the loop after parts = line.split():\n        if parts[2] != \"Estab\":\n            results.append(parts[0])"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Neighbor     AS      State    PfxRcd\\n10.0.0.1     65001   Estab    120\\n10.0.0.2     65001   Active   0\\n10.0.0.3     65002   Estab    98\\n\\n10.0.0.4     65003   Idle     0\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-02-l3",
+     "prompt": "<p><b>BGP peers not established</b>. Write <code>solve(text)</code>. Return a list of the neighbors whose State is not Estab.</p><p>Level 3: a blank function, just like the interview. The sample is in <code>TEXT</code>.</p>",
+     "starter": "def solve(text):\n    pass   # your code here\n",
+     "solution": "def solve(text):\n    results = []\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Neighbor\"):\n            continue\n        parts = line.split()\n        if parts[2] != \"Estab\":\n            results.append(parts[0])\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), ['10.0.0.2', '10.0.0.4'])\n",
+     "hints": [
+      "The shape: results = [], loop over text.splitlines(), skip blank lines and the header (it starts with 'Neighbor'), then parts = line.split().",
+      "After split, the fields are: parts[0] = Neighbor  parts[1] = AS  parts[2] = State  parts[3] = PfxRcd",
+      "Step 5, inside the loop after parts = line.split():\n        if parts[2] != \"Estab\":\n            results.append(parts[0])"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Neighbor     AS      State    PfxRcd\\n10.0.0.1     65001   Estab    120\\n10.0.0.2     65001   Active   0\\n10.0.0.3     65002   Estab    98\\n\\n10.0.0.4     65003   Idle     0\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-02-l4",
+     "prompt": "<p><b>descriptions with spaces: rebuild the Name</b>. Write <code>solve(text)</code>. Return a dict mapping each port to its description. A blank description should be an empty string &quot;&quot;. &#x27;web 01&#x27; must stay &#x27;web 01&#x27;.</p><p>Level 4: the recipe plus one twist. The hints explain the new piece. The sample is in <code>TEXT</code>.</p>",
+     "starter": "def solve(text):\n    pass   # your code here\n",
+     "solution": "def solve(text):\n    results = {}\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Port\"):\n            continue\n        parts = line.split()\n        results[parts[0]] = \" \".join(parts[1:-5])\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), {'Et1': 'spine1-uplink', 'Et2': '', 'Et3': 'web 01', 'Et4': 'db-01', 'Et5': '', 'Et6': 'backup link'})\n",
+     "hints": [
+      "Same twist as the count-from-the-end drill: the port is parts[0], and the last five fields are the fixed columns. Whatever is in between is the Name, which may be zero, one or two words.",
+      "parts[1:-5] is a slice: everything from position 1 up to (not including) the fifth from the end. For Et3 that's ['web', '01']. For Et2 it's [] (empty). To glue a list of words back into one string with a space between them: \" \".join(words). \" \".join(['web', '01']) gives 'web 01', and \" \".join([]) gives ''.",
+      "Step 5 code (it's a map drill, so results starts as {}):\n        results[parts[0]] = \" \".join(parts[1:-5])"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Port   Name            Status       Vlan   Duplex  Speed  Type\\nEt1    spine1-uplink   connected    routed full    100G   100GBASE-SR4\\nEt2                    notconnect   10     auto    auto   10GBASE-T\\nEt3    web 01          errdisabled  10     auto    auto   10GBASE-T\\nEt4    db-01           connected    20     full    10G    10GBASE-T\\n\\nEt5                    connected    20     full    10G    10GBASE-T\\nEt6    backup link     notconnect   30     auto    auto   10GBASE-T\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-02-l5",
+     "prompt": "<p><b>JSON: BGP peers that aren&#x27;t Established (nested)</b>. Write <code>solve(text)</code>. text is JSON like &#x27;show ip bgp summary | json&#x27;. Return a dict of peer IP -&gt; peerState for every peer that is not Established.</p><p>Level 5: a CoreWeave-style task. The sample is in <code>TEXT</code>.</p>",
+     "starter": "def solve(text):\n    pass   # your code here\n",
+     "solution": "import json\n\n\ndef solve(text):\n    data = json.loads(text)\n    peers = data[\"vrfs\"][\"default\"][\"peers\"]\n    results = {}\n    for ip, info in peers.items():\n        if info[\"peerState\"] != \"Established\":\n            results[ip] = info[\"peerState\"]\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), {'10.0.0.2': 'Active', '10.0.0.3': 'Idle'})\n",
+     "hints": [
+      "import json, then data = json.loads(text). The peers are nested three deep: data[\"vrfs\"][\"default\"][\"peers\"]. Read the brackets one at a time like a path: vrfs -> default -> peers.",
+      "Tip: save the deep part in a short name first:  peers = data[\"vrfs\"][\"default\"][\"peers\"] for ip, info in peers.items():  then info[\"peerState\"] is the state.",
+      "Step 5 code (results starts as {}):\n        if info[\"peerState\"] != \"Established\":\n            results[ip] = info[\"peerState\"]"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = '{\"vrfs\": {\"default\": {\"routerId\": \"10.0.0.11\", \"peers\": {\\n  \"10.0.0.1\": {\"peerState\": \"Established\", \"asn\": \"65001\", \"prefixReceived\": 120},\\n  \"10.0.0.2\": {\"peerState\": \"Active\", \"asn\": \"65001\", \"prefixReceived\": 0},\\n  \"10.0.0.3\": {\"peerState\": \"Idle\", \"asn\": \"65002\", \"prefixReceived\": 0}\\n}}}}\\n'",
+     "type": "code"
+    }
+   ]
+  },
+  {
+   "id": "recall-03",
+   "title": "ports with input errors",
+   "levels": [
+    {
+     "id": "recall-03-l1",
+     "prompt": "<p><b>ports with input errors</b>. Write <code>solve(text)</code>. Return a list of the ports with more than 100 InErrors. (The numbers are text until you int() them.)</p><p>Level 1: fill in the blanks (____) in the recipe. The sample is in <code>TEXT</code>.</p>",
+     "starter": "# After split, the fields are:  parts[0] = Port  parts[1] = InErrors  parts[2] = OutErrors\n# The header line starts with 'Port'\n\ndef solve(text):\n    results = ____                      # 1. start an empty list\n    for line in text.____():            # 2. loop over every line\n        if not line.____() or line.startswith(____):\n            ____                        # 3. skip blank lines and the header\n        parts = line.____()             # 4. chop the line into fields\n        if ____:                        # 5. is this line one we want?\n            results.____(____)          #    keep the field we want\n    return ____                         # 6. hand the answer back\n",
+     "solution": "def solve(text):\n    results = []\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Port\"):\n            continue\n        parts = line.split()\n        if int(parts[1]) > 100:\n            results.append(parts[0])\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), ['Et2', 'Et4'])\n",
+     "hints": [
+      "The shape: results = [], loop over text.splitlines(), skip blank lines and the header (it starts with 'Port'), then parts = line.split().",
+      "After split, the fields are: parts[0] = Port  parts[1] = InErrors  parts[2] = OutErrors",
+      "Step 5, inside the loop after parts = line.split():\n        if int(parts[1]) > 100:\n            results.append(parts[0])"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Port    InErrors   OutErrors\\nEt1     0          0\\nEt2     2451       3\\nEt3     99         0\\n\\nEt4     101        12\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-03-l2",
+     "prompt": "<p><b>ports with input errors</b>. Write <code>solve(text)</code>. Return a list of the ports with more than 100 InErrors. (The numbers are text until you int() them.)</p><p>Level 2: only the step comments are left. You write the code. The sample is in <code>TEXT</code>.</p>",
+     "starter": "# After split, the fields are:  parts[0] = Port  parts[1] = InErrors  parts[2] = OutErrors\n# The header line starts with 'Port'\n\ndef solve(text):\n    # 1. start an empty list\n    # 2. loop over every line\n    # 3. skip blank lines and the header\n    # 4. chop the line into fields\n    # 5. if this line is one we want, keep the field we want\n    # 6. hand the answer back\n    pass   # delete this line once you've written your code\n",
+     "solution": "def solve(text):\n    results = []\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Port\"):\n            continue\n        parts = line.split()\n        if int(parts[1]) > 100:\n            results.append(parts[0])\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), ['Et2', 'Et4'])\n",
+     "hints": [
+      "The shape: results = [], loop over text.splitlines(), skip blank lines and the header (it starts with 'Port'), then parts = line.split().",
+      "After split, the fields are: parts[0] = Port  parts[1] = InErrors  parts[2] = OutErrors",
+      "Step 5, inside the loop after parts = line.split():\n        if int(parts[1]) > 100:\n            results.append(parts[0])"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Port    InErrors   OutErrors\\nEt1     0          0\\nEt2     2451       3\\nEt3     99         0\\n\\nEt4     101        12\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-03-l3",
+     "prompt": "<p><b>ports with input errors</b>. Write <code>solve(text)</code>. Return a list of the ports with more than 100 InErrors. (The numbers are text until you int() them.)</p><p>Level 3: a blank function, just like the interview. The sample is in <code>TEXT</code>.</p>",
+     "starter": "def solve(text):\n    pass   # your code here\n",
+     "solution": "def solve(text):\n    results = []\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Port\"):\n            continue\n        parts = line.split()\n        if int(parts[1]) > 100:\n            results.append(parts[0])\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), ['Et2', 'Et4'])\n",
+     "hints": [
+      "The shape: results = [], loop over text.splitlines(), skip blank lines and the header (it starts with 'Port'), then parts = line.split().",
+      "After split, the fields are: parts[0] = Port  parts[1] = InErrors  parts[2] = OutErrors",
+      "Step 5, inside the loop after parts = line.split():\n        if int(parts[1]) > 100:\n            results.append(parts[0])"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Port    InErrors   OutErrors\\nEt1     0          0\\nEt2     2451       3\\nEt3     99         0\\n\\nEt4     101        12\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-03-l4",
+     "prompt": "<p><b>total prefixes from established peers</b>. Write <code>solve(text)</code>. Return one number: the total PfxRcd across peers whose State is Estab.</p><p>Level 4: the recipe plus one twist. The hints explain the new piece. The sample is in <code>TEXT</code>.</p>",
+     "starter": "def solve(text):\n    pass   # your code here\n",
+     "solution": "def solve(text):\n    total = 0\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Neighbor\"):\n            continue\n        parts = line.split()\n        if parts[2] == \"Estab\":\n            total = total + int(parts[3])\n    return total\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), 225)\n",
+     "hints": [
+      "The twist: the answer is a single number, not a list. So step 1 starts a counter instead of a list:  total = 0",
+      "Inside the loop, for the lines you want, add to it:  total = total + int(parts[3])  (the number is text until you int() it). Normal recipe otherwise: loop, skip blanks and the 'Neighbor' header, split. At the end:  return total",
+      "Step 5 code:\n        if parts[2] == \"Estab\":\n            total = total + int(parts[3])"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Neighbor     AS      State    PfxRcd\\n10.0.0.1     65001   Estab    120\\n10.0.0.2     65001   Active   0\\n\\n10.0.0.3     65002   Estab    98\\n10.0.0.4     65003   Estab    7\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-03-l5",
+     "prompt": "<p><b>JSON: leafs on the wrong software version</b>. Write <code>solve(text)</code>. text is a JSON list of devices. Return a list of hostnames of leaf switches NOT on version 4.32.2F. A device with no version listed counts as not compliant.</p><p>Level 5: a CoreWeave-style task. The sample is in <code>TEXT</code>.</p>",
+     "starter": "def solve(text):\n    pass   # your code here\n",
+     "solution": "import json\n\n\ndef solve(text):\n    data = json.loads(text)\n    results = []\n    for dev in data:\n        if dev[\"role\"] == \"leaf\" and dev.get(\"version\") != \"4.32.2F\":\n            results.append(dev[\"hostname\"])\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), ['leaf2', 'leaf3'])\n",
+     "hints": [
+      "This JSON starts with [ so json.loads gives you a LIST of dicts, one per device. Loop over it directly:\n    for dev in data:",
+      "leaf3 has no \"version\" key, so dev[\"version\"] would crash with KeyError. dev.get(\"version\") gives None instead of crashing. Two conditions: it's a leaf AND its version isn't the target. None != \"4.32.2F\" is True, so the missing one is caught automatically.",
+      "Step 5 code:\n        if dev[\"role\"] == \"leaf\" and dev.get(\"version\") != \"4.32.2F\":\n            results.append(dev[\"hostname\"])"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = '[\\n  {\"hostname\": \"leaf1\", \"role\": \"leaf\", \"version\": \"4.32.2F\"},\\n  {\"hostname\": \"leaf2\", \"role\": \"leaf\", \"version\": \"4.30.1F\"},\\n  {\"hostname\": \"spine1\", \"role\": \"spine\", \"version\": \"4.30.1F\"},\\n  {\"hostname\": \"leaf3\", \"role\": \"leaf\"}\\n]\\n'",
+     "type": "code"
+    }
+   ]
+  },
+  {
+   "id": "recall-04",
+   "title": "MTU mismatches",
+   "levels": [
+    {
+     "id": "recall-04-l1",
+     "prompt": "<p><b>MTU mismatches</b>. Write <code>solve(text)</code>. Every fabric port should have MTU 9214. Return a list of the ports that don&#x27;t.</p><p>Level 1: fill in the blanks (____) in the recipe. The sample is in <code>TEXT</code>.</p>",
+     "starter": "# After split, the fields are:  parts[0] = Port  parts[1] = MTU  parts[2] = Status\n# The header line starts with 'Port'\n\ndef solve(text):\n    results = ____                      # 1. start an empty list\n    for line in text.____():            # 2. loop over every line\n        if not line.____() or line.startswith(____):\n            ____                        # 3. skip blank lines and the header\n        parts = line.____()             # 4. chop the line into fields\n        if ____:                        # 5. is this line one we want?\n            results.____(____)          #    keep the field we want\n    return ____                         # 6. hand the answer back\n",
+     "solution": "def solve(text):\n    results = []\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Port\"):\n            continue\n        parts = line.split()\n        if int(parts[1]) != 9214:\n            results.append(parts[0])\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), ['Et2', 'Et4'])\n",
+     "hints": [
+      "The shape: results = [], loop over text.splitlines(), skip blank lines and the header (it starts with 'Port'), then parts = line.split().",
+      "After split, the fields are: parts[0] = Port  parts[1] = MTU  parts[2] = Status",
+      "Step 5, inside the loop after parts = line.split():\n        if int(parts[1]) != 9214:\n            results.append(parts[0])"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Port    MTU     Status\\nEt1     9214    up\\nEt2     1500    up\\nEt3     9214    up\\n\\nEt4     9000    down\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-04-l2",
+     "prompt": "<p><b>MTU mismatches</b>. Write <code>solve(text)</code>. Every fabric port should have MTU 9214. Return a list of the ports that don&#x27;t.</p><p>Level 2: only the step comments are left. You write the code. The sample is in <code>TEXT</code>.</p>",
+     "starter": "# After split, the fields are:  parts[0] = Port  parts[1] = MTU  parts[2] = Status\n# The header line starts with 'Port'\n\ndef solve(text):\n    # 1. start an empty list\n    # 2. loop over every line\n    # 3. skip blank lines and the header\n    # 4. chop the line into fields\n    # 5. if this line is one we want, keep the field we want\n    # 6. hand the answer back\n    pass   # delete this line once you've written your code\n",
+     "solution": "def solve(text):\n    results = []\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Port\"):\n            continue\n        parts = line.split()\n        if int(parts[1]) != 9214:\n            results.append(parts[0])\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), ['Et2', 'Et4'])\n",
+     "hints": [
+      "The shape: results = [], loop over text.splitlines(), skip blank lines and the header (it starts with 'Port'), then parts = line.split().",
+      "After split, the fields are: parts[0] = Port  parts[1] = MTU  parts[2] = Status",
+      "Step 5, inside the loop after parts = line.split():\n        if int(parts[1]) != 9214:\n            results.append(parts[0])"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Port    MTU     Status\\nEt1     9214    up\\nEt2     1500    up\\nEt3     9214    up\\n\\nEt4     9000    down\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-04-l3",
+     "prompt": "<p><b>MTU mismatches</b>. Write <code>solve(text)</code>. Every fabric port should have MTU 9214. Return a list of the ports that don&#x27;t.</p><p>Level 3: a blank function, just like the interview. The sample is in <code>TEXT</code>.</p>",
+     "starter": "def solve(text):\n    pass   # your code here\n",
+     "solution": "def solve(text):\n    results = []\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Port\"):\n            continue\n        parts = line.split()\n        if int(parts[1]) != 9214:\n            results.append(parts[0])\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), ['Et2', 'Et4'])\n",
+     "hints": [
+      "The shape: results = [], loop over text.splitlines(), skip blank lines and the header (it starts with 'Port'), then parts = line.split().",
+      "After split, the fields are: parts[0] = Port  parts[1] = MTU  parts[2] = Status",
+      "Step 5, inside the loop after parts = line.split():\n        if int(parts[1]) != 9214:\n            results.append(parts[0])"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Port    MTU     Status\\nEt1     9214    up\\nEt2     1500    up\\nEt3     9214    up\\n\\nEt4     9000    down\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-04-l4",
+     "prompt": "<p><b>the worst port</b>. Write <code>solve(text)</code>. Return the name of the one port with the most InErrors.</p><p>Level 4: the recipe plus one twist. The hints explain the new piece. The sample is in <code>TEXT</code>.</p>",
+     "starter": "def solve(text):\n    pass   # your code here\n",
+     "solution": "def solve(text):\n    most = -1\n    worst = None\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Port\"):\n            continue\n        parts = line.split()\n        n = int(parts[1])\n        if n > most:\n            most = n\n            worst = parts[0]\n    return worst\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), 'Et4')\n",
+     "hints": [
+      "The twist: you're hunting for the biggest, so keep two notes as you go: the most errors seen so far, and which port had them. Start them as  most = -1  and  worst = None  (-1 so the first real number always beats it).",
+      "For each line: n = int(parts[1]). If n is bigger than most, you found a new leader: update both notes. After the loop,  return worst  (the port name, not the number).",
+      "Step 5 code:\n        n = int(parts[1])\n        if n > most:\n            most = n\n            worst = parts[0]"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Port    InErrors   OutErrors\\nEt1     0          0\\nEt2     2451       3\\nEt3     99         0\\n\\nEt4     3020       12\\nEt5     12         0\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-04-l5",
+     "prompt": "<p><b>JSON: survive broken input</b>. Write <code>solve(text)</code>. Return a list of hostnames whose role is spine. If text isn&#x27;t valid JSON, print a clear message and return None. A device with no role is skipped. (The checker also feeds you broken input.)</p><p>Level 5: a CoreWeave-style task. The sample is in <code>TEXT</code>.</p>",
+     "starter": "def solve(text):\n    pass   # your code here\n",
+     "solution": "import json\n\n\ndef solve(text):\n    try:\n        data = json.loads(text)\n    except json.JSONDecodeError as e:\n        print(\"Could not read the inventory JSON:\", e)\n        return None\n    results = []\n    for dev in data[\"devices\"]:\n        if dev.get(\"role\") == \"spine\":\n            results.append(dev[\"hostname\"])\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), ['spine1', 'spine2'])\ncheck('edge case \\'{\"devices\": [\\'', solve('{\"devices\": ['), None)\ncheck('edge case \\'{\"devices\": [{\"hostname\": \"x\"}]}\\'', solve('{\"devices\": [{\"hostname\": \"x\"}]}'), [])\n",
+     "hints": [
+      "Bad JSON makes json.loads raise json.JSONDecodeError. Catch it with try/except, just like int() and ValueError in lesson 10.",
+      "    try:\n        data = json.loads(text)\n    except json.JSONDecodeError as e:\n        print(\"Could not read the inventory JSON:\", e)\n        return None Then loop over data[\"devices\"]. oob1 has no role, so use dev.get(\"role\") instead of dev[\"role\"]. Step 5 code:\n        if dev.get(\"role\") == \"spine\":\n            results.append(dev[\"hostname\"])",
+      "Interview line: \"I print what went wrong and return None so the caller can decide, instead of crashing with a traceback.\""
+     ],
+     "alternatives": [],
+     "setup": "TEXT = '{\"devices\": [\\n  {\"hostname\": \"leaf1\", \"role\": \"leaf\"},\\n  {\"hostname\": \"spine1\", \"role\": \"spine\"},\\n  {\"hostname\": \"spine2\", \"role\": \"spine\"},\\n  {\"hostname\": \"oob1\"}\\n]}\\n'",
+     "type": "code"
+    }
+   ]
+  },
+  {
+   "id": "recall-05",
+   "title": "ports facing spines",
+   "levels": [
+    {
+     "id": "recall-05-l1",
+     "prompt": "<p><b>ports facing spines</b>. Write <code>solve(text)</code>. From LLDP neighbors, return a list of the local ports whose neighbor name starts with spine.</p><p>Level 1: fill in the blanks (____) in the recipe. The sample is in <code>TEXT</code>.</p>",
+     "starter": "# After split, the fields are:  parts[0] = Local  parts[1] = Neighbor  parts[2] = RemotePort\n# The header line starts with 'Local'\n\ndef solve(text):\n    results = ____                      # 1. start an empty list\n    for line in text.____():            # 2. loop over every line\n        if not line.____() or line.startswith(____):\n            ____                        # 3. skip blank lines and the header\n        parts = line.____()             # 4. chop the line into fields\n        if ____:                        # 5. is this line one we want?\n            results.____(____)          #    keep the field we want\n    return ____                         # 6. hand the answer back\n",
+     "solution": "def solve(text):\n    results = []\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Local\"):\n            continue\n        parts = line.split()\n        if parts[1].startswith(\"spine\"):\n            results.append(parts[0])\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), ['Et1', 'Et2'])\n",
+     "hints": [
+      "The shape: results = [], loop over text.splitlines(), skip blank lines and the header (it starts with 'Local'), then parts = line.split().",
+      "After split, the fields are: parts[0] = Local  parts[1] = Neighbor  parts[2] = RemotePort",
+      "Step 5, inside the loop after parts = line.split():\n        if parts[1].startswith(\"spine\"):\n            results.append(parts[0])"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Local   Neighbor       RemotePort\\nEt1     spine1         Et3\\nEt2     spine2         Et3\\nEt9     server-a       eth0\\n\\nEt10    border-leaf1   Et49\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-05-l2",
+     "prompt": "<p><b>ports facing spines</b>. Write <code>solve(text)</code>. From LLDP neighbors, return a list of the local ports whose neighbor name starts with spine.</p><p>Level 2: only the step comments are left. You write the code. The sample is in <code>TEXT</code>.</p>",
+     "starter": "# After split, the fields are:  parts[0] = Local  parts[1] = Neighbor  parts[2] = RemotePort\n# The header line starts with 'Local'\n\ndef solve(text):\n    # 1. start an empty list\n    # 2. loop over every line\n    # 3. skip blank lines and the header\n    # 4. chop the line into fields\n    # 5. if this line is one we want, keep the field we want\n    # 6. hand the answer back\n    pass   # delete this line once you've written your code\n",
+     "solution": "def solve(text):\n    results = []\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Local\"):\n            continue\n        parts = line.split()\n        if parts[1].startswith(\"spine\"):\n            results.append(parts[0])\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), ['Et1', 'Et2'])\n",
+     "hints": [
+      "The shape: results = [], loop over text.splitlines(), skip blank lines and the header (it starts with 'Local'), then parts = line.split().",
+      "After split, the fields are: parts[0] = Local  parts[1] = Neighbor  parts[2] = RemotePort",
+      "Step 5, inside the loop after parts = line.split():\n        if parts[1].startswith(\"spine\"):\n            results.append(parts[0])"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Local   Neighbor       RemotePort\\nEt1     spine1         Et3\\nEt2     spine2         Et3\\nEt9     server-a       eth0\\n\\nEt10    border-leaf1   Et49\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-05-l3",
+     "prompt": "<p><b>ports facing spines</b>. Write <code>solve(text)</code>. From LLDP neighbors, return a list of the local ports whose neighbor name starts with spine.</p><p>Level 3: a blank function, just like the interview. The sample is in <code>TEXT</code>.</p>",
+     "starter": "def solve(text):\n    pass   # your code here\n",
+     "solution": "def solve(text):\n    results = []\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Local\"):\n            continue\n        parts = line.split()\n        if parts[1].startswith(\"spine\"):\n            results.append(parts[0])\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), ['Et1', 'Et2'])\n",
+     "hints": [
+      "The shape: results = [], loop over text.splitlines(), skip blank lines and the header (it starts with 'Local'), then parts = line.split().",
+      "After split, the fields are: parts[0] = Local  parts[1] = Neighbor  parts[2] = RemotePort",
+      "Step 5, inside the loop after parts = line.split():\n        if parts[1].startswith(\"spine\"):\n            results.append(parts[0])"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Local   Neighbor       RemotePort\\nEt1     spine1         Et3\\nEt2     spine2         Et3\\nEt9     server-a       eth0\\n\\nEt10    border-leaf1   Et49\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-05-l4",
+     "prompt": "<p><b>duplicate IPs in a CSV</b>. Write <code>solve(text)</code>. Return a sorted list of the IP addresses used by more than one host.</p><p>Level 4: the recipe plus one twist. The hints explain the new piece. The sample is in <code>TEXT</code>.</p>",
+     "starter": "def solve(text):\n    pass   # your code here\n",
+     "solution": "def solve(text):\n    counts = {}\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"hostname\"):\n            continue\n        parts = line.split(\",\")\n        counts[parts[1]] = counts.get(parts[1], 0) + 1\n    results = []\n    for ip, n in counts.items():\n        if n > 1:\n            results.append(ip)\n    return sorted(results)\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), ['10.0.0.1', '10.0.0.2'])\n",
+     "hints": [
+      "Twist 1: it's CSV, so split on commas:  parts = line.split(\",\")  . Then parts[1] is the IP. The header starts with 'hostname'.",
+      "Twist 2: it's two passes. First count how many times each IP shows up (the count recipe: counts[ip] = counts.get(ip, 0) + 1). Then, after the counting loop, loop over the counts and keep the IPs with a count above 1:\n    for ip, n in counts.items():\n        if n > 1:\n            results.append(ip)",
+      "Finally  return sorted(results)  so the order is predictable."
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'hostname,ip,site\\nleaf1,10.0.0.1,dc1\\nleaf2,10.0.0.2,dc1\\n\\nleaf3,10.0.0.1,dc2\\nspine1,10.0.0.9,dc1\\nspine2,10.0.0.2,dc2\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-05-l5",
+     "prompt": "<p><b>config: required settings that are missing</b>. Write <code>solve(text)</code>. Every switch must have these settings: ntp server, logging host, aaa authentication, snmp-server, spanning-tree mode. Return a list of the ones missing from this config, in that order.</p><p>Level 5: a CoreWeave-style task. The sample is in <code>TEXT</code>.</p>",
+     "starter": "def solve(text):\n    pass   # your code here\n",
+     "solution": "def solve(text):\n    required = [\"ntp server\", \"logging host\", \"aaa authentication\", \"snmp-server\", \"spanning-tree mode\"]\n    results = []\n    for req in required:\n        if req not in text:\n            results.append(req)\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), ['snmp-server', 'spanning-tree mode'])\n",
+     "hints": [
+      "Start with the requirements as a list inside your function:\n    required = [\"ntp server\", \"logging host\", \"aaa authentication\", \"snmp-server\", \"spanning-tree mode\"]",
+      "Simple first version: loop over the requirements (not the lines) and check each one against the whole config with  in. Step 5 code:\n    for req in required:\n        if req not in text:\n            results.append(req)",
+      "Say the limit out loud: \"req in text would also match a comment like '! ntp server' or 'no ntp server'. Next I'd check that some line actually starts with it.\" That's the 'simple solution, then improve' move they ask for."
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'hostname leaf1\\nntp server 10.0.0.50\\nlogging host 10.0.0.60\\n!\\ninterface Ethernet1\\n   description uplink\\n!\\naaa authentication login default group tacacs+ local\\n'",
+     "type": "code"
+    }
+   ]
+  },
+  {
+   "id": "recall-06",
+   "title": "count link-down events",
+   "levels": [
+    {
+     "id": "recall-06-l1",
+     "prompt": "<p><b>count link-down events</b>. Write <code>solve(text)</code>. Return a dict counting how many times each port went down, like {&#x27;Et5&#x27;: 2}. Ignore up events.</p><p>Level 1: fill in the blanks (____) in the recipe. The sample is in <code>TEXT</code>.</p>",
+     "starter": "# After split, the fields are:  parts[0] = time  parts[1] = device  parts[2] = port  parts[3] = event\n# The header line starts with '#'\n\ndef solve(text):\n    results = ____                      # 1. start an empty dict\n    for line in text.____():            # 2. loop over every line\n        if not line.____() or line.startswith(____):\n            ____                        # 3. skip blank lines and the header\n        parts = line.____()             # 4. chop the line into fields\n        if ____:                        # 5. is this line one we want?\n            results[____] = results.get(____, 0) + 1   # add one to this key's count\n    return ____                         # 6. hand the answer back\n",
+     "solution": "def solve(text):\n    results = {}\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"#\"):\n            continue\n        parts = line.split()\n        if parts[3] == \"down\":\n            results[parts[2]] = results.get(parts[2], 0) + 1\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), {'Et5': 2, 'Et9': 1})\n",
+     "hints": [
+      "The shape: results = {}, loop over text.splitlines(), skip blank lines and the header (it starts with '#'), then parts = line.split().",
+      "After split, the fields are: parts[0] = time  parts[1] = device  parts[2] = port  parts[3] = event",
+      "Step 5, inside the loop after parts = line.split():\n        if parts[3] == \"down\":\n            results[parts[2]] = results.get(parts[2], 0) + 1"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = '# time   device  port  event\\n10:01    leaf1   Et5   down\\n10:02    leaf1   Et5   up\\n10:03    leaf1   Et9   down\\n\\n10:04    leaf1   Et5   down\\n10:05    leaf1   Et9   up\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-06-l2",
+     "prompt": "<p><b>count link-down events</b>. Write <code>solve(text)</code>. Return a dict counting how many times each port went down, like {&#x27;Et5&#x27;: 2}. Ignore up events.</p><p>Level 2: only the step comments are left. You write the code. The sample is in <code>TEXT</code>.</p>",
+     "starter": "# After split, the fields are:  parts[0] = time  parts[1] = device  parts[2] = port  parts[3] = event\n# The header line starts with '#'\n\ndef solve(text):\n    # 1. start an empty dict\n    # 2. loop over every line\n    # 3. skip blank lines and the header\n    # 4. chop the line into fields\n    # 5. if this line is one we want, add one to the count for its key\n    # 6. hand the answer back\n    pass   # delete this line once you've written your code\n",
+     "solution": "def solve(text):\n    results = {}\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"#\"):\n            continue\n        parts = line.split()\n        if parts[3] == \"down\":\n            results[parts[2]] = results.get(parts[2], 0) + 1\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), {'Et5': 2, 'Et9': 1})\n",
+     "hints": [
+      "The shape: results = {}, loop over text.splitlines(), skip blank lines and the header (it starts with '#'), then parts = line.split().",
+      "After split, the fields are: parts[0] = time  parts[1] = device  parts[2] = port  parts[3] = event",
+      "Step 5, inside the loop after parts = line.split():\n        if parts[3] == \"down\":\n            results[parts[2]] = results.get(parts[2], 0) + 1"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = '# time   device  port  event\\n10:01    leaf1   Et5   down\\n10:02    leaf1   Et5   up\\n10:03    leaf1   Et9   down\\n\\n10:04    leaf1   Et5   down\\n10:05    leaf1   Et9   up\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-06-l3",
+     "prompt": "<p><b>count link-down events</b>. Write <code>solve(text)</code>. Return a dict counting how many times each port went down, like {&#x27;Et5&#x27;: 2}. Ignore up events.</p><p>Level 3: a blank function, just like the interview. The sample is in <code>TEXT</code>.</p>",
+     "starter": "def solve(text):\n    pass   # your code here\n",
+     "solution": "def solve(text):\n    results = {}\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"#\"):\n            continue\n        parts = line.split()\n        if parts[3] == \"down\":\n            results[parts[2]] = results.get(parts[2], 0) + 1\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), {'Et5': 2, 'Et9': 1})\n",
+     "hints": [
+      "The shape: results = {}, loop over text.splitlines(), skip blank lines and the header (it starts with '#'), then parts = line.split().",
+      "After split, the fields are: parts[0] = time  parts[1] = device  parts[2] = port  parts[3] = event",
+      "Step 5, inside the loop after parts = line.split():\n        if parts[3] == \"down\":\n            results[parts[2]] = results.get(parts[2], 0) + 1"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = '# time   device  port  event\\n10:01    leaf1   Et5   down\\n10:02    leaf1   Et5   up\\n10:03    leaf1   Et9   down\\n\\n10:04    leaf1   Et5   down\\n10:05    leaf1   Et9   up\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-06-l4",
+     "prompt": "<p><b>config audit: interfaces with no description</b>. Write <code>solve(text)</code>. This is a running config. Return a list of the interfaces that have no description line, in order.</p><p>Level 4: the recipe plus one twist. The hints explain the new piece. The sample is in <code>TEXT</code>.</p>",
+     "starter": "def solve(text):\n    pass   # your code here\n",
+     "solution": "def solve(text):\n    interfaces = []\n    described = []\n    current = None\n    for line in text.splitlines():\n        if line.startswith(\"interface \"):\n            current = line.split()[1]\n            interfaces.append(current)\n        elif line.strip().startswith(\"description\"):\n            described.append(current)\n    results = []\n    for name in interfaces:\n        if name not in described:\n            results.append(name)\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), ['Ethernet2', 'Ethernet4'])\n",
+     "hints": [
+      "The twist: a description line doesn't say which interface it belongs to. It belongs to the last 'interface' line above it. So keep a note of which interface you're under:  current = None  before the loop.",
+      "Keep two lists: every interface you see, and the ones that had a description. When a line starts with 'interface ', set current = line.split()[1] and append it to the first list. When line.strip() starts with 'description' (the config indents it, hence strip), append current to the second list.",
+      "After the loop, keep the interfaces that aren't in the described list:\n    for name in interfaces:\n        if name not in described:\n            results.append(name)"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'hostname leaf1\\n!\\ninterface Ethernet1\\n   description spine1-uplink\\n   mtu 9214\\n!\\ninterface Ethernet2\\n   mtu 9214\\n!\\ninterface Ethernet3\\n   description server-a\\n!\\ninterface Ethernet4\\n   shutdown\\n!\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-06-l5",
+     "prompt": "<p><b>config: Ethernet ports without MTU 9214</b>. Write <code>solve(text)</code>. Every Ethernet interface needs &#x27;mtu 9214&#x27;. Return a dict of interface -&gt; what it has instead: the MTU it found, or &quot;missing&quot;. Ignore non-Ethernet interfaces.</p><p>Level 5: a CoreWeave-style task. The sample is in <code>TEXT</code>.</p>",
+     "starter": "def solve(text):\n    pass   # your code here\n",
+     "solution": "def solve(text):\n    mtus = {}\n    current = None\n    for line in text.splitlines():\n        if line.startswith(\"interface \"):\n            current = line.split()[1]\n            if current.startswith(\"Ethernet\"):\n                mtus[current] = \"missing\"\n        elif line.strip().startswith(\"mtu \") and current in mtus:\n            mtus[current] = line.split()[1]\n    results = {}\n    for name, mtu in mtus.items():\n        if mtu != \"9214\":\n            results[name] = mtu\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), {'Ethernet2': '1500', 'Ethernet3': 'missing'})\n",
+     "hints": [
+      "Same 'which interface am I under?' trick as the config audit twist:  current = None  before the loop, and set it when a line starts with 'interface '.",
+      "Keep a dict of what each Ethernet interface has. When you hit its interface line, assume the worst:  mtus[current] = \"missing\" When line.strip() starts with 'mtu ' and you're under an Ethernet interface, overwrite it:  mtus[current] = line.split()[1]",
+      "After the loop, keep the ones that aren't \"9214\":\n    for name, mtu in mtus.items():\n        if mtu != \"9214\":\n            results[name] = mtu"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'interface Ethernet1\\n   mtu 9214\\n!\\ninterface Ethernet2\\n   mtu 1500\\n!\\ninterface Ethernet3\\n   description no mtu here\\n!\\ninterface Loopback0\\n   ip address 10.0.0.1/32\\n!\\n'",
+     "type": "code"
+    }
+   ]
+  },
+  {
+   "id": "recall-07",
+   "title": "count ports per VLAN",
+   "levels": [
+    {
+     "id": "recall-07-l1",
+     "prompt": "<p><b>count ports per VLAN</b>. Write <code>solve(text)</code>. Return a dict counting how many ports are in each VLAN, like {&#x27;10&#x27;: 2}. Keep the VLAN as text.</p><p>Level 1: fill in the blanks (____) in the recipe. The sample is in <code>TEXT</code>.</p>",
+     "starter": "# After split, the fields are:  parts[0] = Port  parts[1] = Status  parts[2] = Vlan\n# The header line starts with 'Port'\n\ndef solve(text):\n    results = ____                      # 1. start an empty dict\n    for line in text.____():            # 2. loop over every line\n        if not line.____() or line.startswith(____):\n            ____                        # 3. skip blank lines and the header\n        parts = line.____()             # 4. chop the line into fields\n        results[____] = results.get(____, 0) + 1   # 5. add one to this key's count\n    return ____                         # 6. hand the answer back\n",
+     "solution": "def solve(text):\n    results = {}\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Port\"):\n            continue\n        parts = line.split()\n        results[parts[2]] = results.get(parts[2], 0) + 1\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), {'10': 3, '20': 1, '30': 1})\n",
+     "hints": [
+      "The shape: results = {}, loop over text.splitlines(), skip blank lines and the header (it starts with 'Port'), then parts = line.split().",
+      "After split, the fields are: parts[0] = Port  parts[1] = Status  parts[2] = Vlan",
+      "Step 5, inside the loop after parts = line.split():\n        results[parts[2]] = results.get(parts[2], 0) + 1"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Port    Status       Vlan\\nEt1     connected    10\\nEt2     notconnect   10\\n\\nEt3     connected    20\\nEt4     connected    10\\nEt5     connected    30\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-07-l2",
+     "prompt": "<p><b>count ports per VLAN</b>. Write <code>solve(text)</code>. Return a dict counting how many ports are in each VLAN, like {&#x27;10&#x27;: 2}. Keep the VLAN as text.</p><p>Level 2: only the step comments are left. You write the code. The sample is in <code>TEXT</code>.</p>",
+     "starter": "# After split, the fields are:  parts[0] = Port  parts[1] = Status  parts[2] = Vlan\n# The header line starts with 'Port'\n\ndef solve(text):\n    # 1. start an empty dict\n    # 2. loop over every line\n    # 3. skip blank lines and the header\n    # 4. chop the line into fields\n    # 5. add one to the count for this key\n    # 6. hand the answer back\n    pass   # delete this line once you've written your code\n",
+     "solution": "def solve(text):\n    results = {}\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Port\"):\n            continue\n        parts = line.split()\n        results[parts[2]] = results.get(parts[2], 0) + 1\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), {'10': 3, '20': 1, '30': 1})\n",
+     "hints": [
+      "The shape: results = {}, loop over text.splitlines(), skip blank lines and the header (it starts with 'Port'), then parts = line.split().",
+      "After split, the fields are: parts[0] = Port  parts[1] = Status  parts[2] = Vlan",
+      "Step 5, inside the loop after parts = line.split():\n        results[parts[2]] = results.get(parts[2], 0) + 1"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Port    Status       Vlan\\nEt1     connected    10\\nEt2     notconnect   10\\n\\nEt3     connected    20\\nEt4     connected    10\\nEt5     connected    30\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-07-l3",
+     "prompt": "<p><b>count ports per VLAN</b>. Write <code>solve(text)</code>. Return a dict counting how many ports are in each VLAN, like {&#x27;10&#x27;: 2}. Keep the VLAN as text.</p><p>Level 3: a blank function, just like the interview. The sample is in <code>TEXT</code>.</p>",
+     "starter": "def solve(text):\n    pass   # your code here\n",
+     "solution": "def solve(text):\n    results = {}\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Port\"):\n            continue\n        parts = line.split()\n        results[parts[2]] = results.get(parts[2], 0) + 1\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), {'10': 3, '20': 1, '30': 1})\n",
+     "hints": [
+      "The shape: results = {}, loop over text.splitlines(), skip blank lines and the header (it starts with 'Port'), then parts = line.split().",
+      "After split, the fields are: parts[0] = Port  parts[1] = Status  parts[2] = Vlan",
+      "Step 5, inside the loop after parts = line.split():\n        results[parts[2]] = results.get(parts[2], 0) + 1"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Port    Status       Vlan\\nEt1     connected    10\\nEt2     notconnect   10\\n\\nEt3     connected    20\\nEt4     connected    10\\nEt5     connected    30\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-07-l4",
+     "prompt": "<p><b>two conditions at once</b>. Write <code>solve(text)</code>. Return a list of the ports that are connected AND in VLAN 10.</p><p>Level 4: the recipe plus one twist. The hints explain the new piece. The sample is in <code>TEXT</code>.</p>",
+     "starter": "def solve(text):\n    pass   # your code here\n",
+     "solution": "def solve(text):\n    results = []\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Port\"):\n            continue\n        parts = line.split()\n        if parts[1] == \"connected\" and parts[2] == \"10\":\n            results.append(parts[0])\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), ['Et1', 'Et4'])\n",
+     "hints": [
+      "The twist: two tests on one line. Python joins them with  and  (both must be true) or  or  (either one).",
+      "The VLAN is text here, so compare it to the text \"10\", not the number 10. Normal recipe otherwise.",
+      "Step 5 code:\n        if parts[1] == \"connected\" and parts[2] == \"10\":\n            results.append(parts[0])"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Port    Status       Vlan\\nEt1     connected    10\\nEt2     notconnect   10\\n\\nEt3     connected    20\\nEt4     connected    10\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-07-l5",
+     "prompt": "<p><b>bad input: report lines you can&#x27;t read</b>. Write <code>solve(text)</code>. Return {&quot;mismatch&quot;: [...], &quot;malformed&quot;: [...]}: ports whose MTU isn&#x27;t 9214, and ports whose line is broken (MTU missing or not a number). Don&#x27;t crash.</p><p>Level 5: a CoreWeave-style task. The sample is in <code>TEXT</code>.</p>",
+     "starter": "def solve(text):\n    pass   # your code here\n",
+     "solution": "def solve(text):\n    results = {\"mismatch\": [], \"malformed\": []}\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Port\"):\n            continue\n        parts = line.split()\n        if len(parts) < 2:\n            results[\"malformed\"].append(parts[0])\n            continue\n        try:\n            mtu = int(parts[1])\n        except ValueError:\n            results[\"malformed\"].append(parts[0])\n            continue\n        if mtu != 9214:\n            results[\"mismatch\"].append(parts[0])\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), {'mismatch': ['Et2'], 'malformed': ['Et3', 'Et4']})\n",
+     "hints": [
+      "Start with the answer shape:  results = {\"mismatch\": [], \"malformed\": []}  . Then the normal loop, skip blanks and the 'Port' header, split.",
+      "Broken line 1, Et4: it has only one field. Check  if len(parts) < 2:  , append parts[0] to results[\"malformed\"], then continue. Broken line 2, Et3: int(\"jumbo\") raises ValueError. Wrap it:\n        try:\n            mtu = int(parts[1])\n        except ValueError:\n            results[\"malformed\"].append(parts[0])\n            continue Then the normal check:\n        if mtu != 9214:\n            results[\"mismatch\"].append(parts[0])",
+      "Interview line: \"A bad row shouldn't stop the whole report. I collect it so the operator can see what to fix.\""
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Port    MTU     Status\\nEt1     9214    up\\nEt2     1500    up\\nEt3     jumbo   up\\nEt4\\n\\nEt5     9214    up\\n'",
+     "type": "code"
+    }
+   ]
+  },
+  {
+   "id": "recall-08",
+   "title": "count BGP states",
+   "levels": [
+    {
+     "id": "recall-08-l1",
+     "prompt": "<p><b>count BGP states</b>. Write <code>solve(text)</code>. Return a dict counting peers in each State, like {&#x27;Estab&#x27;: 2}.</p><p>Level 1: fill in the blanks (____) in the recipe. The sample is in <code>TEXT</code>.</p>",
+     "starter": "# After split, the fields are:  parts[0] = Neighbor  parts[1] = AS  parts[2] = State  parts[3] = PfxRcd\n# The header line starts with 'Neighbor'\n\ndef solve(text):\n    results = ____                      # 1. start an empty dict\n    for line in text.____():            # 2. loop over every line\n        if not line.____() or line.startswith(____):\n            ____                        # 3. skip blank lines and the header\n        parts = line.____()             # 4. chop the line into fields\n        results[____] = results.get(____, 0) + 1   # 5. add one to this key's count\n    return ____                         # 6. hand the answer back\n",
+     "solution": "def solve(text):\n    results = {}\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Neighbor\"):\n            continue\n        parts = line.split()\n        results[parts[2]] = results.get(parts[2], 0) + 1\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), {'Estab': 2, 'Active': 2, 'Idle': 1})\n",
+     "hints": [
+      "The shape: results = {}, loop over text.splitlines(), skip blank lines and the header (it starts with 'Neighbor'), then parts = line.split().",
+      "After split, the fields are: parts[0] = Neighbor  parts[1] = AS  parts[2] = State  parts[3] = PfxRcd",
+      "Step 5, inside the loop after parts = line.split():\n        results[parts[2]] = results.get(parts[2], 0) + 1"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Neighbor     AS      State    PfxRcd\\n10.0.0.1     65001   Estab    120\\n10.0.0.2     65001   Active   0\\n\\n10.0.0.3     65002   Estab    98\\n10.0.0.4     65003   Active   0\\n10.0.0.5     65003   Idle     0\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-08-l2",
+     "prompt": "<p><b>count BGP states</b>. Write <code>solve(text)</code>. Return a dict counting peers in each State, like {&#x27;Estab&#x27;: 2}.</p><p>Level 2: only the step comments are left. You write the code. The sample is in <code>TEXT</code>.</p>",
+     "starter": "# After split, the fields are:  parts[0] = Neighbor  parts[1] = AS  parts[2] = State  parts[3] = PfxRcd\n# The header line starts with 'Neighbor'\n\ndef solve(text):\n    # 1. start an empty dict\n    # 2. loop over every line\n    # 3. skip blank lines and the header\n    # 4. chop the line into fields\n    # 5. add one to the count for this key\n    # 6. hand the answer back\n    pass   # delete this line once you've written your code\n",
+     "solution": "def solve(text):\n    results = {}\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Neighbor\"):\n            continue\n        parts = line.split()\n        results[parts[2]] = results.get(parts[2], 0) + 1\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), {'Estab': 2, 'Active': 2, 'Idle': 1})\n",
+     "hints": [
+      "The shape: results = {}, loop over text.splitlines(), skip blank lines and the header (it starts with 'Neighbor'), then parts = line.split().",
+      "After split, the fields are: parts[0] = Neighbor  parts[1] = AS  parts[2] = State  parts[3] = PfxRcd",
+      "Step 5, inside the loop after parts = line.split():\n        results[parts[2]] = results.get(parts[2], 0) + 1"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Neighbor     AS      State    PfxRcd\\n10.0.0.1     65001   Estab    120\\n10.0.0.2     65001   Active   0\\n\\n10.0.0.3     65002   Estab    98\\n10.0.0.4     65003   Active   0\\n10.0.0.5     65003   Idle     0\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-08-l3",
+     "prompt": "<p><b>count BGP states</b>. Write <code>solve(text)</code>. Return a dict counting peers in each State, like {&#x27;Estab&#x27;: 2}.</p><p>Level 3: a blank function, just like the interview. The sample is in <code>TEXT</code>.</p>",
+     "starter": "def solve(text):\n    pass   # your code here\n",
+     "solution": "def solve(text):\n    results = {}\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Neighbor\"):\n            continue\n        parts = line.split()\n        results[parts[2]] = results.get(parts[2], 0) + 1\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), {'Estab': 2, 'Active': 2, 'Idle': 1})\n",
+     "hints": [
+      "The shape: results = {}, loop over text.splitlines(), skip blank lines and the header (it starts with 'Neighbor'), then parts = line.split().",
+      "After split, the fields are: parts[0] = Neighbor  parts[1] = AS  parts[2] = State  parts[3] = PfxRcd",
+      "Step 5, inside the loop after parts = line.split():\n        results[parts[2]] = results.get(parts[2], 0) + 1"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Neighbor     AS      State    PfxRcd\\n10.0.0.1     65001   Estab    120\\n10.0.0.2     65001   Active   0\\n\\n10.0.0.3     65002   Estab    98\\n10.0.0.4     65003   Active   0\\n10.0.0.5     65003   Idle     0\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-08-l4",
+     "prompt": "<p><b>VLANs in use, no repeats</b>. Write <code>solve(text)</code>. Return a sorted list of the VLANs in use, as numbers, each listed once.</p><p>Level 4: the recipe plus one twist. The hints explain the new piece. The sample is in <code>TEXT</code>.</p>",
+     "starter": "def solve(text):\n    pass   # your code here\n",
+     "solution": "def solve(text):\n    results = []\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Port\"):\n            continue\n        parts = line.split()\n        vlan = int(parts[2])\n        if vlan not in results:\n            results.append(vlan)\n    return sorted(results)\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), [10, 20, 30])\n",
+     "hints": [
+      "The twist: no repeats. Before you append, check it isn't already there:  if vlan not in results:",
+      "The task wants numbers, so convert first:  vlan = int(parts[2]) At the end,  return sorted(results)",
+      "Step 5 code:\n        vlan = int(parts[2])\n        if vlan not in results:\n            results.append(vlan)"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Port    Status       Vlan\\nEt1     connected    30\\nEt2     notconnect   10\\nEt3     connected    20\\n\\nEt4     connected    10\\nEt5     connected    30\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-08-l5",
+     "prompt": "<p><b>debug: flap counter with 4 bugs</b>. Write <code>solve(text)</code>. This script should return a dict counting down events per PORT (any capitalisation). It has 4 bugs. Don&#x27;t rewrite it: run it, read the result, fix one bug at a time.</p><p>Level 5: a CoreWeave-style task. The sample is in <code>TEXT</code>.</p>",
+     "starter": "def solve(text):\n    counts = {}\n    for line in text.splitlines():\n        if not line.strip():\n            continue\n        parts = line.split()\n        if parts[3] == \"down\":\n            counts[parts[1]] = counts.get(parts[1], 0) + 1\n        return counts\n",
+     "solution": "def solve(text):\n    counts = {}\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"#\"):\n            continue\n        parts = line.split()\n        if parts[3].lower() == \"down\":\n            counts[parts[2]] = counts.get(parts[2], 0) + 1\n    return counts\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), {'Et5': 2, 'Et9': 1})\n",
+     "hints": [
+      "Debug move 1: add  print(parts)  as the first line inside the loop and run. How many lines get printed? Why so few?",
+      "Bug 1: return counts is indented inside the loop, so the function quits after the first line. Un-indent it to line up with for. Bug 2: the header line isn't skipped. Add  or line.startswith(\"#\")  to the skip check. Bug 3: the key is parts[1], which is the device. The port is parts[2].",
+      "Bug 4: 'DOWN' isn't 'down'. Compare  parts[3].lower() == \"down\""
+     ],
+     "alternatives": [],
+     "setup": "TEXT = '# time   device  port  event\\n10:01    leaf1   Et5   down\\n10:02    leaf1   Et5   up\\n10:03    leaf1   Et9   DOWN\\n\\n10:04    leaf1   Et5   down\\n'",
+     "type": "code"
+    }
+   ]
+  },
+  {
+   "id": "recall-09",
+   "title": "ARP table to dict",
+   "levels": [
+    {
+     "id": "recall-09-l1",
+     "prompt": "<p><b>ARP table to dict</b>. Write <code>solve(text)</code>. Return a dict mapping each IP address to its MAC address.</p><p>Level 1: fill in the blanks (____) in the recipe. The sample is in <code>TEXT</code>.</p>",
+     "starter": "# After split, the fields are:  parts[0] = Address  parts[1] = Age  parts[2] = MAC  parts[3] = Interface\n# The header line starts with 'Address'\n\ndef solve(text):\n    results = ____                      # 1. start an empty dict\n    for line in text.____():            # 2. loop over every line\n        if not line.____() or line.startswith(____):\n            ____                        # 3. skip blank lines and the header\n        parts = line.____()             # 4. chop the line into fields\n        results[____] = ____            # 5. store key -> value\n    return ____                         # 6. hand the answer back\n",
+     "solution": "def solve(text):\n    results = {}\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Address\"):\n            continue\n        parts = line.split()\n        results[parts[0]] = parts[2]\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), {'10.1.1.10': 'aabb.cc00.0001', '10.1.1.11': 'aabb.cc00.0002', '10.1.2.20': 'aabb.cc00.0003'})\n",
+     "hints": [
+      "The shape: results = {}, loop over text.splitlines(), skip blank lines and the header (it starts with 'Address'), then parts = line.split().",
+      "After split, the fields are: parts[0] = Address  parts[1] = Age  parts[2] = MAC  parts[3] = Interface",
+      "Step 5, inside the loop after parts = line.split():\n        results[parts[0]] = parts[2]"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Address        Age   MAC              Interface\\n10.1.1.10      0     aabb.cc00.0001   Vlan10\\n10.1.1.11      4     aabb.cc00.0002   Vlan10\\n\\n10.1.2.20      1     aabb.cc00.0003   Vlan20\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-09-l2",
+     "prompt": "<p><b>ARP table to dict</b>. Write <code>solve(text)</code>. Return a dict mapping each IP address to its MAC address.</p><p>Level 2: only the step comments are left. You write the code. The sample is in <code>TEXT</code>.</p>",
+     "starter": "# After split, the fields are:  parts[0] = Address  parts[1] = Age  parts[2] = MAC  parts[3] = Interface\n# The header line starts with 'Address'\n\ndef solve(text):\n    # 1. start an empty dict\n    # 2. loop over every line\n    # 3. skip blank lines and the header\n    # 4. chop the line into fields\n    # 5. store key -> value\n    # 6. hand the answer back\n    pass   # delete this line once you've written your code\n",
+     "solution": "def solve(text):\n    results = {}\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Address\"):\n            continue\n        parts = line.split()\n        results[parts[0]] = parts[2]\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), {'10.1.1.10': 'aabb.cc00.0001', '10.1.1.11': 'aabb.cc00.0002', '10.1.2.20': 'aabb.cc00.0003'})\n",
+     "hints": [
+      "The shape: results = {}, loop over text.splitlines(), skip blank lines and the header (it starts with 'Address'), then parts = line.split().",
+      "After split, the fields are: parts[0] = Address  parts[1] = Age  parts[2] = MAC  parts[3] = Interface",
+      "Step 5, inside the loop after parts = line.split():\n        results[parts[0]] = parts[2]"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Address        Age   MAC              Interface\\n10.1.1.10      0     aabb.cc00.0001   Vlan10\\n10.1.1.11      4     aabb.cc00.0002   Vlan10\\n\\n10.1.2.20      1     aabb.cc00.0003   Vlan20\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-09-l3",
+     "prompt": "<p><b>ARP table to dict</b>. Write <code>solve(text)</code>. Return a dict mapping each IP address to its MAC address.</p><p>Level 3: a blank function, just like the interview. The sample is in <code>TEXT</code>.</p>",
+     "starter": "def solve(text):\n    pass   # your code here\n",
+     "solution": "def solve(text):\n    results = {}\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Address\"):\n            continue\n        parts = line.split()\n        results[parts[0]] = parts[2]\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), {'10.1.1.10': 'aabb.cc00.0001', '10.1.1.11': 'aabb.cc00.0002', '10.1.2.20': 'aabb.cc00.0003'})\n",
+     "hints": [
+      "The shape: results = {}, loop over text.splitlines(), skip blank lines and the header (it starts with 'Address'), then parts = line.split().",
+      "After split, the fields are: parts[0] = Address  parts[1] = Age  parts[2] = MAC  parts[3] = Interface",
+      "Step 5, inside the loop after parts = line.split():\n        results[parts[0]] = parts[2]"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Address        Age   MAC              Interface\\n10.1.1.10      0     aabb.cc00.0001   Vlan10\\n10.1.1.11      4     aabb.cc00.0002   Vlan10\\n\\n10.1.2.20      1     aabb.cc00.0003   Vlan20\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-09-l4",
+     "prompt": "<p><b>blank descriptions: count from the end</b>. Write <code>solve(text)</code>. Return a list of the ports whose Status is notconnect or errdisabled. Careful: some Name cells are blank and some have spaces.</p><p>Level 4: the recipe plus one twist. The hints explain the new piece. The sample is in <code>TEXT</code>.</p>",
+     "starter": "def solve(text):\n    pass   # your code here\n",
+     "solution": "def solve(text):\n    results = []\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Port\"):\n            continue\n        parts = line.split()\n        if parts[-5] == \"notconnect\" or parts[-5] == \"errdisabled\":\n            results.append(parts[0])\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), ['Et2', 'Et3', 'Et6'])\n",
+     "hints": [
+      "The twist: line.split() gives a different number of fields when Name is blank (Et2) or has a space (Et3 'web 01'). So parts[2] isn't always the Status. Run print(parts) in your loop and look.",
+      "The fix: the LAST five columns (Status Vlan Duplex Speed Type) are always single words. So count from the end: parts[-1] is Type, parts[-2] is Speed ... parts[-5] is Status. Every row, no matter what Name looks like. Everything else is the normal recipe: results = [], loop, skip blank lines and the 'Port' header, parts = line.split().",
+      "Step 5 code:\n        if parts[-5] == \"notconnect\" or parts[-5] == \"errdisabled\":\n            results.append(parts[0])"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Port   Name            Status       Vlan   Duplex  Speed  Type\\nEt1    spine1-uplink   connected    routed full    100G   100GBASE-SR4\\nEt2                    notconnect   10     auto    auto   10GBASE-T\\nEt3    web 01          errdisabled  10     auto    auto   10GBASE-T\\nEt4    db-01           connected    20     full    10G    10GBASE-T\\n\\nEt5                    connected    20     full    10G    10GBASE-T\\nEt6    backup link     notconnect   30     auto    auto   10GBASE-T\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-09-l5",
+     "prompt": "<p><b>debug: up/down interfaces with 3 bugs</b>. Write <code>solve(text)</code>. Return the interfaces whose Status is up but whose Protocol is down (the classic &#x27;cable is in but L2 is dead&#x27;). The script has 3 bugs. Fix them one at a time.</p><p>Level 5: a CoreWeave-style task. The sample is in <code>TEXT</code>.</p>",
+     "starter": "def solve(text):\n    results = []\n    for line in text.splitlines():\n        if not text.strip() or text.startswith(\"Interface\"):\n            continue\n        parts = line.split()\n        if parts[2] == \"up\" or parts[3] == \"down\":\n            results.append(parts[1])\n    return results\n",
+     "solution": "def solve(text):\n    results = []\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Interface\"):\n            continue\n        parts = line.split()\n        if parts[2] == \"up\" and parts[3] == \"down\":\n            results.append(parts[0])\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), ['Ethernet2'])\n",
+     "hints": [
+      "It returns [] with no error, which usually means the skip check throws everything away. Look at the skip line closely.",
+      "Bug 1: text vs line. It checks the whole printout, which starts with 'Interface', so every line is skipped. Use line twice. Bug 2: up AND down, not up OR down. With or, any line that's up OR down matches.",
+      "Bug 3: parts[1] is the IP address. The interface name is parts[0]."
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Interface         IP Address      Status     Protocol\\nEthernet1         10.1.1.1/31     up         up\\nEthernet2         10.1.1.3/31     up         down\\nLoopback0         10.0.0.1/32     up         up\\n\\nEthernet3         unassigned      down       down\\n'",
+     "type": "code"
+    }
+   ]
+  },
+  {
+   "id": "recall-10",
+   "title": "LLDP to dict",
+   "levels": [
+    {
+     "id": "recall-10-l1",
+     "prompt": "<p><b>LLDP to dict</b>. Write <code>solve(text)</code>. Return a dict mapping each local port to its neighbor name.</p><p>Level 1: fill in the blanks (____) in the recipe. The sample is in <code>TEXT</code>.</p>",
+     "starter": "# After split, the fields are:  parts[0] = Local  parts[1] = Neighbor  parts[2] = RemotePort\n# The header line starts with 'Local'\n\ndef solve(text):\n    results = ____                      # 1. start an empty dict\n    for line in text.____():            # 2. loop over every line\n        if not line.____() or line.startswith(____):\n            ____                        # 3. skip blank lines and the header\n        parts = line.____()             # 4. chop the line into fields\n        results[____] = ____            # 5. store key -> value\n    return ____                         # 6. hand the answer back\n",
+     "solution": "def solve(text):\n    results = {}\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Local\"):\n            continue\n        parts = line.split()\n        results[parts[0]] = parts[1]\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), {'Et1': 'spine1', 'Et2': 'spine2', 'Et9': 'server-a'})\n",
+     "hints": [
+      "The shape: results = {}, loop over text.splitlines(), skip blank lines and the header (it starts with 'Local'), then parts = line.split().",
+      "After split, the fields are: parts[0] = Local  parts[1] = Neighbor  parts[2] = RemotePort",
+      "Step 5, inside the loop after parts = line.split():\n        results[parts[0]] = parts[1]"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Local   Neighbor       RemotePort\\nEt1     spine1         Et3\\n\\nEt2     spine2         Et3\\nEt9     server-a       eth0\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-10-l2",
+     "prompt": "<p><b>LLDP to dict</b>. Write <code>solve(text)</code>. Return a dict mapping each local port to its neighbor name.</p><p>Level 2: only the step comments are left. You write the code. The sample is in <code>TEXT</code>.</p>",
+     "starter": "# After split, the fields are:  parts[0] = Local  parts[1] = Neighbor  parts[2] = RemotePort\n# The header line starts with 'Local'\n\ndef solve(text):\n    # 1. start an empty dict\n    # 2. loop over every line\n    # 3. skip blank lines and the header\n    # 4. chop the line into fields\n    # 5. store key -> value\n    # 6. hand the answer back\n    pass   # delete this line once you've written your code\n",
+     "solution": "def solve(text):\n    results = {}\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Local\"):\n            continue\n        parts = line.split()\n        results[parts[0]] = parts[1]\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), {'Et1': 'spine1', 'Et2': 'spine2', 'Et9': 'server-a'})\n",
+     "hints": [
+      "The shape: results = {}, loop over text.splitlines(), skip blank lines and the header (it starts with 'Local'), then parts = line.split().",
+      "After split, the fields are: parts[0] = Local  parts[1] = Neighbor  parts[2] = RemotePort",
+      "Step 5, inside the loop after parts = line.split():\n        results[parts[0]] = parts[1]"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Local   Neighbor       RemotePort\\nEt1     spine1         Et3\\n\\nEt2     spine2         Et3\\nEt9     server-a       eth0\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-10-l3",
+     "prompt": "<p><b>LLDP to dict</b>. Write <code>solve(text)</code>. Return a dict mapping each local port to its neighbor name.</p><p>Level 3: a blank function, just like the interview. The sample is in <code>TEXT</code>.</p>",
+     "starter": "def solve(text):\n    pass   # your code here\n",
+     "solution": "def solve(text):\n    results = {}\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Local\"):\n            continue\n        parts = line.split()\n        results[parts[0]] = parts[1]\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), {'Et1': 'spine1', 'Et2': 'spine2', 'Et9': 'server-a'})\n",
+     "hints": [
+      "The shape: results = {}, loop over text.splitlines(), skip blank lines and the header (it starts with 'Local'), then parts = line.split().",
+      "After split, the fields are: parts[0] = Local  parts[1] = Neighbor  parts[2] = RemotePort",
+      "Step 5, inside the loop after parts = line.split():\n        results[parts[0]] = parts[1]"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Local   Neighbor       RemotePort\\nEt1     spine1         Et3\\n\\nEt2     spine2         Et3\\nEt9     server-a       eth0\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-10-l4",
+     "prompt": "<p><b>descriptions with spaces: rebuild the Name</b>. Write <code>solve(text)</code>. Return a dict mapping each port to its description. A blank description should be an empty string &quot;&quot;. &#x27;web 01&#x27; must stay &#x27;web 01&#x27;.</p><p>Level 4: the recipe plus one twist. The hints explain the new piece. The sample is in <code>TEXT</code>.</p>",
+     "starter": "def solve(text):\n    pass   # your code here\n",
+     "solution": "def solve(text):\n    results = {}\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Port\"):\n            continue\n        parts = line.split()\n        results[parts[0]] = \" \".join(parts[1:-5])\n    return results\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), {'Et1': 'spine1-uplink', 'Et2': '', 'Et3': 'web 01', 'Et4': 'db-01', 'Et5': '', 'Et6': 'backup link'})\n",
+     "hints": [
+      "Same twist as the count-from-the-end drill: the port is parts[0], and the last five fields are the fixed columns. Whatever is in between is the Name, which may be zero, one or two words.",
+      "parts[1:-5] is a slice: everything from position 1 up to (not including) the fifth from the end. For Et3 that's ['web', '01']. For Et2 it's [] (empty). To glue a list of words back into one string with a space between them: \" \".join(words). \" \".join(['web', '01']) gives 'web 01', and \" \".join([]) gives ''.",
+      "Step 5 code (it's a map drill, so results starts as {}):\n        results[parts[0]] = \" \".join(parts[1:-5])"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = 'Port   Name            Status       Vlan   Duplex  Speed  Type\\nEt1    spine1-uplink   connected    routed full    100G   100GBASE-SR4\\nEt2                    notconnect   10     auto    auto   10GBASE-T\\nEt3    web 01          errdisabled  10     auto    auto   10GBASE-T\\nEt4    db-01           connected    20     full    10G    10GBASE-T\\n\\nEt5                    connected    20     full    10G    10GBASE-T\\nEt6    backup link     notconnect   30     auto    auto   10GBASE-T\\n'",
+     "type": "code"
+    },
+    {
+     "id": "recall-10-l5",
+     "prompt": "<p><b>JSON: interfaces that aren&#x27;t connected (eAPI style)</b>. Write <code>solve(text)</code>. text is JSON like Arista eAPI&#x27;s &#x27;show interfaces status | json&#x27;. Return a sorted list of interface names whose linkStatus is not connected.</p><p>Level 5: a CoreWeave-style task. The sample is in <code>TEXT</code>.</p>",
+     "starter": "def solve(text):\n    pass   # your code here\n",
+     "solution": "import json\n\n\ndef solve(text):\n    data = json.loads(text)\n    results = []\n    for name, info in data[\"interfaceStatuses\"].items():\n        if info[\"linkStatus\"] != \"connected\":\n            results.append(name)\n    return sorted(results)\n",
+     "checks": "check(\"the sample TEXT\", solve(TEXT), ['Ethernet2', 'Ethernet3'])\n",
+     "hints": [
+      "JSON is just text that looks like Python dicts and lists. json.loads(text) turns it into real dicts and lists. Put  import json  at the top of the file.  data = json.loads(text)",
+      "No splitting, no skipping headers: the structure is already there. data[\"interfaceStatuses\"] is a dict: interface name -> details. Loop over a dict's pairs with .items():\n    for name, info in data[\"interfaceStatuses\"].items():\nThen info[\"linkStatus\"] is that interface's status.",
+      "Step 5 code:\n        if info[\"linkStatus\"] != \"connected\":\n            results.append(name)\n    then  return sorted(results)"
+     ],
+     "alternatives": [],
+     "setup": "TEXT = '{\"interfaceStatuses\": {\\n  \"Ethernet1\": {\"description\": \"spine1\", \"linkStatus\": \"connected\", \"vlanInformation\": {\"vlanId\": 10}},\\n  \"Ethernet2\": {\"description\": \"\", \"linkStatus\": \"notconnect\", \"vlanInformation\": {\"vlanId\": 10}},\\n  \"Ethernet3\": {\"description\": \"server-a\", \"linkStatus\": \"errdisabled\", \"vlanInformation\": {\"vlanId\": 20}},\\n  \"Ethernet4\": {\"description\": \"server-b\", \"linkStatus\": \"connected\", \"vlanInformation\": {\"vlanId\": 20}}\\n}}\\n'",
+     "type": "code"
+    }
+   ]
+  }
+ ],
+ "drills_unlock_after": "access"
 }
