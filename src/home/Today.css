@@ -1,0 +1,22 @@
+.today { display: flex; align-items: center; gap: 14px; margin: 4px 0 14px; }
+.today__ring { position: relative; display: grid; place-items: center; width: 64px; height: 64px; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; border-radius: 50%; }
+.today__ring svg { position: absolute; inset: 0; width: 64px; height: 64px; }
+.ring__track { fill: none; stroke: var(--port-off); stroke-width: 5; }
+.ring__fill { fill: none; stroke: var(--amber); stroke-width: 5; stroke-linecap: round; transition: stroke-dasharray 400ms ease; }
+.ring__fill.is-met { stroke: var(--signal); }
+.today__nums { position: relative; font: 13px/1 var(--mono); color: var(--muted); }
+.today__nums strong { color: var(--ink); font-size: 15px; }
+.today__streak { display: flex; flex-direction: column; gap: 2px; }
+.today__days { font-weight: 800; font-size: 17px; }
+.today__freezes { font-size: 14px; color: var(--muted); }
+.today__ring:focus-visible, .goal-option:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+.goal-picker { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 16px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+.goal-picker h2 { margin: 0; font-size: 18px; }
+.goal-picker__note { margin: 0; color: var(--muted); font-size: 15px; }
+.goal-picker__options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.goal-option { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px; min-height: 88px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); text-align: left; cursor: pointer; font: inherit; }
+.goal-option.is-current { border-color: var(--signal); }
+.goal-option__name { font-weight: 800; }
+.goal-option__xp { font: 600 15px/1 var(--mono); color: var(--signal); }
+.goal-option__time { font-size: 13px; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .ring__fill { transition: none; } }
