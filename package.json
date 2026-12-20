@@ -16,8 +16,15 @@
     "test:content": "cd content && python -m pytest -q && python -m pfpp.build --check"
   },
   "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-python": "^6.2.1",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.3",
     "@fontsource/atkinson-hyperlegible-mono": "^5.3.1",
     "@fontsource/atkinson-hyperlegible-next": "^5.3.1",
+    "@lezer/highlight": "^1.2.5",
     "idb": "^8.0.4",
     "pyodide": "^314.0.8",
     "react": "^19.3.1",

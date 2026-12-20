@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { CodeStep, ExplainStep, Lesson, Step } from '../course/course'
 import type { ProgressEvent } from '../engine/engine'
 import type { RunInput, RunResult } from '../runner/protocol'
+import { CodeEditor } from '../editor/CodeEditor'
 import './LessonPlayer.css'
 import { predictAnswer, tapFillAnswer } from './answers'
 import { AnotherWay, Predict, Reorder, SpotBug, TapFill } from './TapSteps'
@@ -216,17 +217,7 @@ function Code({ step, lessonId, runner, record, onNext, last, firstTry }: CodePr
   return (
     <>
       <div className="prose" dangerouslySetInnerHTML={{ __html: step.prompt }} />
-      <label className="editor">
-        <span className="editor__label">Your code</span>
-        <textarea
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          spellCheck={false}
-          autoCapitalize="off"
-          autoCorrect="off"
-          rows={Math.max(6, code.split('\n').length + 1)}
-        />
-      </label>
+      <CodeEditor initial={step.starter} onChange={setCode} onRun={() => !running && !passed && void check()} label="Your code" />
       {!passed && (hintsShown > 0 || answerShown) && (
         <div className="help">
           {hintsShown > 0 && (

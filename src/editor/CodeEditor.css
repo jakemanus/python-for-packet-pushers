@@ -1,0 +1,17 @@
+.code-editor { display: flex; flex-direction: column; gap: 8px; }
+.code-editor__host .cm-editor { background: #0a1522; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); min-height: 168px; }
+.code-editor__host .cm-editor.cm-focused { outline: 3px solid var(--amber); outline-offset: 2px; }
+.code-editor__host .cm-scroller { font: 16px/1.6 var(--mono); }
+.code-editor__host .cm-content { padding: 12px 0; caret-color: var(--signal); }
+.code-editor__host .cm-line { padding: 0 14px; }
+.code-editor__host .cm-cursor { border-left: 2px solid var(--signal); }
+.code-editor__host .cm-selectionBackground, .code-editor__host .cm-focused .cm-selectionBackground { background: #2b4566 !important; }
+.code-editor__host .cm-matchingBracket { background: #24384f; outline: 1px solid var(--muted); }
+.keybar { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.keybar::-webkit-scrollbar { display: none; }
+.keybar__key {
+  flex: 0 0 auto; min-width: 44px; height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--panel); color: var(--ink); font: 600 18px/1 var(--mono); cursor: pointer; touch-action: manipulation;
+}
+.keybar__key:active { background: var(--port-off); }
+.keybar__key:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
