@@ -102,3 +102,32 @@ describe('App: playing a lesson', () => {
     expect(harnesses).toEqual(['H'])
   })
 })
+
+describe('App: daily goal and streak', () => {
+  const noon = () => new Date('2026-12-20T18:00:00Z')
+  const tz = 'America/Chicago'
+
+  it('asks a new learner to pick a daily goal, then shows today against it', async () => {
+    const store = new MemoryStore()
+    render(<App load={async () => course} openStore={async () => store} makeRunner={fakeRunner} clock={noon} timeZone={tz} />)
+    const picker = await screen.findByRole('group', { name: /daily goal/i })
+    await userEvent.click(within(picker).getByRole('button', { name: /casual/i }))
+    expect(screen.queryByRole('group', { name: /daily goal/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /0 of 20 XP today/i })).toBeInTheDocument()
+    expect((await store.all()).map((e) => e.type)).toEqual(['goal_set'])
+  })
+
+  it('shows the streak, and tapping today reopens the goal picker to change it', async () => {
+    const store = new MemoryStore()
+    await store.append({ id: 'g', type: 'goal_set', at: '2026-12-18T18:00:00Z', goal: 20 })
+    for (const [i, d] of ['2026-12-19T18:00:00Z', '2026-12-20T17:00:00Z'].entries()) {
+      for (const k of [0, 1])
+        await store.append({ id: `s${i}${k}`, type: 'step_answered', at: d, lessonId: 'acc-l01', stepId: `x${k}`, kind: 'code', correct: true, firstTry: false })
+    }
+    render(<App load={async () => course} openStore={async () => store} makeRunner={fakeRunner} clock={noon} timeZone={tz} />)
+    expect(await screen.findByText(/2 day streak/i)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /20 of 20 XP today/i }))
+    await userEvent.click(within(screen.getByRole('group', { name: /daily goal/i })).getByRole('button', { name: /serious/i }))
+    expect(screen.getByRole('button', { name: /20 of 80 XP today/i })).toBeInTheDocument()
+  })
+})

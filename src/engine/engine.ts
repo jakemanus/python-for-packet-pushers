@@ -11,7 +11,8 @@ export type StepAnswered = Base & {
   help?: 'hint' | 'answer'
 }
 export type LessonCompleted = Base & { type: 'lesson_completed'; lessonId: string }
-export type ProgressEvent = StepAnswered | LessonCompleted
+export type GoalSet = Base & { type: 'goal_set'; goal: number }
+export type ProgressEvent = StepAnswered | LessonCompleted | GoalSet
 
 export type UnitStatus = 'locked' | 'current' | 'done'
 
@@ -31,23 +32,34 @@ function stepXp(e: StepAnswered): number {
   return e.firstTry && !e.help ? Math.ceil(base * XP.firstTryMultiplier) : base
 }
 
-export function progress(course: CourseOutline, events: ProgressEvent[]): Progress {
+/** Every event once (deduplicated by id), with the XP it earned. */
+export function ledger(events: ProgressEvent[]): { event: ProgressEvent; xp: number }[] {
   const seen = new Set<string>()
+  const finished = new Set<string>()
+  const out: { event: ProgressEvent; xp: number }[] = []
+  for (const e of events) {
+    if (seen.has(e.id)) continue
+    seen.add(e.id)
+    let xp = 0
+    if (e.type === 'step_answered') xp = stepXp(e)
+    else if (e.type === 'lesson_completed' && !finished.has(e.lessonId)) {
+      finished.add(e.lessonId)
+      xp = XP.lessonBonus
+    }
+    out.push({ event: e, xp })
+  }
+  return out
+}
+
+export function progress(course: CourseOutline, events: ProgressEvent[]): Progress {
   const finished = new Set<string>()
   const needsReview = new Set<string>()
   let xp = 0
 
-  for (const e of events) {
-    if (seen.has(e.id)) continue
-    seen.add(e.id)
-    if (e.type === 'step_answered') {
-      xp += stepXp(e)
-      if (e.help === 'answer') needsReview.add(e.stepId)
-    }
-    else if (e.type === 'lesson_completed' && !finished.has(e.lessonId)) {
-      finished.add(e.lessonId)
-      xp += XP.lessonBonus
-    }
+  for (const { event: e, xp: earned } of ledger(events)) {
+    xp += earned
+    if (e.type === 'step_answered' && e.help === 'answer') needsReview.add(e.stepId)
+    if (e.type === 'lesson_completed') finished.add(e.lessonId)
   }
 
   const known = new Set(course.units.flatMap((u) => u.lessons.map((l) => l.id)))

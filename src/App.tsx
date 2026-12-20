@@ -2,22 +2,33 @@ import { useEffect, useMemo, useState } from 'react'
 import './App.css'
 import { type Course, type Lesson, fetchCourse } from './course/course'
 import { type ProgressEvent, progress } from './engine/engine'
+import { daily as dailyStatus } from './engine/daily'
 import { SkillMap } from './home/SkillMap'
+import { GoalPicker, TodayStatus } from './home/Today'
 import { LessonPlayer, type PythonRunner } from './lesson/LessonPlayer'
 import { createBrowserRunner } from './runner/browser'
 import { type ProgressStore, openDeviceStore } from './store/store'
+
+const newEventId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`
 
 type Props = {
   load?: () => Promise<Course>
   openStore?: () => Promise<ProgressStore>
   makeRunner?: (harness: string) => PythonRunner
+  clock?: () => Date
+  timeZone?: string
 }
 
-export default function App({ load = fetchCourse, openStore = openDeviceStore, makeRunner = createBrowserRunner }: Props) {
+const deviceTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
+
+export default function App({
+  load = fetchCourse, openStore = openDeviceStore, makeRunner = createBrowserRunner, clock = () => new Date(), timeZone = deviceTimeZone(),
+}: Props) {
   const [course, setCourse] = useState<Course | null>(null)
   const [store, setStore] = useState<ProgressStore | null>(null)
   const [runner, setRunner] = useState<PythonRunner | null>(null)
   const [playing, setPlaying] = useState<Lesson | null>(null)
+  const [pickingGoal, setPickingGoal] = useState(false)
   const [events, setEvents] = useState<ProgressEvent[]>([])
   const [error, setError] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -52,6 +63,13 @@ export default function App({ load = fetchCourse, openStore = openDeviceStore, m
     course?.units[0]
   const next = state?.nextLesson && course?.units.flatMap((u) => u.lessons).find((l) => l.id === state.nextLesson?.lessonId)
   const started = (state?.completedLessons.size ?? 0) > 0
+  // recomputed on every render, so the day rolls over when the app comes back to the front
+  const day = course ? dailyStatus(events, clock(), timeZone) : null
+  const goalChosen = events.some((e) => e.type === 'goal_set')
+  const pickGoal = async (goal: number) => {
+    setPickingGoal(false)
+    await record({ id: newEventId(), at: clock().toISOString(), type: 'goal_set', goal })
+  }
 
   if (playing && runner) {
     return (
@@ -72,6 +90,8 @@ export default function App({ load = fetchCourse, openStore = openDeviceStore, m
           <h1>Python for Packet Pushers</h1>
           {state && <span className="xp">{state.xp} XP</span>}
         </div>
+        {day && goalChosen && <TodayStatus daily={day} onOpenGoal={() => setPickingGoal(!pickingGoal)} />}
+        {day && (!goalChosen || pickingGoal) && <GoalPicker current={goalChosen ? day.goal : undefined} onPick={pickGoal} />}
         <p className="tagline">Bring each link up by finishing the device below it.</p>
       </header>
 
