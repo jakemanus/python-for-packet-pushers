@@ -5,6 +5,7 @@ import './Celebration.css'
 export type Moment =
   | { kind: 'lesson'; title: string; xp: number }
   | { kind: 'review'; xp: number }
+  | { kind: 'lab'; title: string; xp: number }
   | { kind: 'goal'; goal: number; streak: number }
   | { kind: 'rank'; name: string }
   | { kind: 'quiz'; unit: string; right: number; total: number; passed: boolean; xp: number }
@@ -12,6 +13,7 @@ export type Moment =
 function heading(m: Moment): string {
   if (m.kind === 'lesson') return 'Lesson complete'
   if (m.kind === 'review') return 'Review done'
+  if (m.kind === 'lab') return 'Lab cleared'
   if (m.kind === 'goal') return 'Daily goal hit'
   if (m.kind === 'quiz') return m.passed ? `Tested out of ${m.unit}` : 'Not this time'
   return `Promoted to ${m.name}`
@@ -43,6 +45,12 @@ export function Celebration({ moment, onContinue }: { moment: Moment; onContinue
           <p className="celebrate__detail">
             {moment.title}
             <strong>+{moment.xp} XP</strong>
+          </p>
+        )}
+        {moment.kind === 'lab' && (
+          <p className="celebrate__detail">
+            {moment.title}
+            {moment.xp > 0 && <strong>+{moment.xp} XP</strong>}
           </p>
         )}
         {moment.kind === 'review' && (

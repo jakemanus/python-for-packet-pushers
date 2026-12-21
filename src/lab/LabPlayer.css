@@ -1,0 +1,8 @@
+/* Boss lab: the files read like a terminal session, one file per fold. */
+.lab__kind { margin: 0; color: var(--amber); font-weight: 700; }
+.lab__files { display: grid; gap: 8px; }
+.lab__file { border: 1px solid var(--line); border-radius: 10px; background: #0a1522; overflow: hidden; }
+.lab__file summary { padding: 10px 14px; min-height: 44px; box-sizing: border-box; display: flex; align-items: center; font: 600 15px/1.2 var(--mono); color: var(--signal); cursor: pointer; }
+.lab__file summary:focus-visible { outline: 2px solid var(--signal); outline-offset: -2px; }
+.lab__file pre { margin: 0; padding: 0 14px 12px; font: 13px/1.45 var(--mono); overflow-x: auto; white-space: pre; }
+.lab__cleared { margin: 0; padding: 12px 14px; border: 1px solid var(--signal); border-radius: 10px; color: var(--signal); font-weight: 700; }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import './App.css'
-import { type Course, type Lesson, type Unit, fetchCourse } from './course/course'
+import { type Course, type Lab, type Lesson, type Unit, fetchCourse } from './course/course'
 import { type ProgressEvent, progress } from './engine/engine'
 import { QUIZ } from './engine/config'
 import { daily as dailyStatus } from './engine/daily'
@@ -14,6 +14,7 @@ import { localDay } from './engine/daily'
 import type { QuizResult } from './engine/quiz'
 import { quizLesson, quizRecorder } from './quiz/session'
 import { LessonPlayer, type PythonRunner } from './lesson/LessonPlayer'
+import { LabPlayer } from './lab/LabPlayer'
 import { createBrowserRunner } from './runner/browser'
 import { type ProgressStore, openDeviceStore } from './store/store'
 import { syncLogs } from './store/sync'
@@ -43,12 +44,13 @@ export default function App({
   const [store, setStore] = useState<ProgressStore | null>(null)
   const [runner, setRunner] = useState<PythonRunner | null>(null)
   const [playing, setPlaying] = useState<Lesson | null>(null)
+  const [playingLab, setPlayingLab] = useState<Lab | null>(null)
   const [playRecord, setPlayRecord] = useState<{ fn: (e: ProgressEvent) => Promise<void> | void } | null>(null)
   const [pickingGoal, setPickingGoal] = useState(false)
   const [view, setView] = useState<'home' | 'profile'>('home')
   // set when a lesson starts, so its end can be compared with how things stood before
   const [before, setBefore] = useState<
-    { lesson: Lesson; xp: number; rank: string; goalMet: boolean; quiz?: { unit: Unit; result: () => QuizResult } } | null
+    { lesson: Lesson | null; lab?: Lab; xp: number; rank: string; goalMet: boolean; quiz?: { unit: Unit; result: () => QuizResult } } | null
   >(null)
   const [finished, setFinished] = useState<typeof before>(null)
   const [momentIndex, setMomentIndex] = useState(0)
@@ -108,9 +110,10 @@ export default function App({
   const state = useMemo(() => (course ? progress(course, events) : null), [course, events])
   const selected =
     course?.units.find((u) => u.id === selectedId) ??
-    course?.units.find((u) => u.id === state?.nextLesson?.unitId) ??
+    course?.units.find((u) => u.id === (state?.nextLesson?.unitId ?? state?.nextLab?.unitId)) ??
     course?.units[0]
   const next = state?.nextLesson && course?.units.flatMap((u) => u.lessons).find((l) => l.id === state.nextLesson?.lessonId)
+  const nextLab = state?.nextLab && course?.units.flatMap((u) => u.labs ?? []).find((l) => l.id === state.nextLab?.labId)
   const started = (state?.completedLessons.size ?? 0) > 0
   // recomputed on every render, so the day rolls over when the app comes back to the front
   const day = course ? dailyStatus(events, clock(), timeZone) : null
@@ -136,9 +139,30 @@ export default function App({
     setPlayRecord({ fn: rec })
     setPlaying(lesson)
   }
+  const startLab = (lab: Lab) => {
+    if (state && day) setBefore({ lesson: null, lab, xp: state.xp, rank: state.rank.name, goalMet: day.today.met })
+    setPlayingLab(lab)
+  }
   const startQuiz = (unit: Unit) => {
     const quiz = quizRecorder(unit, record)
     startLesson(quizLesson(unit), quiz.record, { unit, result: quiz.result })
+  }
+
+  if (playingLab && runner) {
+    return (
+      <LabPlayer
+        lab={playingLab}
+        runner={runner}
+        record={record}
+        clock={clock}
+        onDone={() => {
+          setFinished(before)
+          setMomentIndex(0)
+          setPlayingLab(null)
+        }}
+        onExit={() => setPlayingLab(null)}
+      />
+    )
   }
 
   if (playing && runner) {
@@ -162,9 +186,10 @@ export default function App({
   const moments: Moment[] = []
   if (finished && state && day) {
     const xp = state.xp - finished.xp
-    if (finished.quiz) moments.push({ kind: 'quiz', unit: finished.quiz.unit.title, ...finished.quiz.result(), xp })
-    else if (finished.lesson.id === REVIEW_LESSON_ID) moments.push({ kind: 'review', xp })
-    else moments.push({ kind: 'lesson', title: finished.lesson.title, xp })
+    if (finished.lab) moments.push({ kind: 'lab', title: finished.lab.title, xp })
+    else if (finished.quiz) moments.push({ kind: 'quiz', unit: finished.quiz.unit.title, ...finished.quiz.result(), xp })
+    else if (finished.lesson?.id === REVIEW_LESSON_ID) moments.push({ kind: 'review', xp })
+    else if (finished.lesson) moments.push({ kind: 'lesson', title: finished.lesson.title, xp })
     if (!finished.goalMet && day.today.met) moments.push({ kind: 'goal', goal: day.goal, streak: day.streak })
     if (state.rank.name !== finished.rank) moments.push({ kind: 'rank', name: state.rank.name })
   }
@@ -230,9 +255,10 @@ export default function App({
           <>
             <SkillMap units={course.units} progress={state} selectedId={selected.id} onSelect={setSelectedId} />
             <h2 className="lessons-heading">{selected.title}</h2>
-            {selected.lessons.length === 0 ? (
+            {selected.lessons.length === 0 && (selected.labs ?? []).length === 0 && (
               <p className="notice">Lessons for {selected.title} are on the way.</p>
-            ) : (
+            )}
+            {selected.lessons.length > 0 && (
               <ol className="lessons">
                 {selected.lessons.map((l) => {
                   const done = state.completedLessons.has(l.id)
@@ -244,6 +270,9 @@ export default function App({
                   )
                 })}
               </ol>
+            )}
+            {(selected.labs ?? []).length > 0 && (
+              <LabList unit={selected} units={course.units} state={state} onStart={startLab} disabled={!runner} />
             )}
             {selected.quiz && selected.quiz.length > 0 && state.units[selected.id] === 'current' && (
               <div className="testout">
@@ -273,7 +302,44 @@ export default function App({
             {started ? 'Continue' : 'Start'}: {next.title}
           </button>
         )}
+        {!next && nextLab && (
+          <button type="button" className="primary" onClick={() => startLab(nextLab)} disabled={!runner}>
+            Boss lab: {nextLab.title}
+          </button>
+        )}
       </footer>
     </main>
+  )
+}
+
+type LabListProps = {
+  unit: Unit; units: Unit[]; state: NonNullable<ReturnType<typeof progress>>; onStart: (lab: Lab) => void; disabled: boolean
+}
+
+/** A unit's boss labs. Locked until the unit below is done; each can be replayed once cleared. */
+function LabList({ unit, units, state, onStart, disabled }: LabListProps) {
+  const open = state.units[unit.id] !== 'locked'
+  const below = units[units.findIndex((u) => u.id === unit.id) - 1]
+  return (
+    <>
+      {!open && below && <p className="notice">Finish {below.title} to unlock the boss labs.</p>}
+      <ol className="lessons labs">
+        {(unit.labs ?? []).map((l) => {
+          const cleared = state.labsDone.has(l.id)
+          return (
+            <li key={l.id} aria-label={`${l.title}${cleared ? ', cleared' : ''}`} className={cleared ? 'is-done' : undefined}>
+              <span>{l.title}</span>
+              {open ? (
+                <button type="button" className="secondary labs__play" onClick={() => onStart(l)} disabled={disabled} aria-label={`${cleared ? 'Replay' : 'Play'} lab: ${l.title}`}>
+                  {cleared ? 'Replay' : 'Play'}
+                </button>
+              ) : (
+                <span className="lessons__meta">locked</span>
+              )}
+            </li>
+          )
+        })}
+      </ol>
+    </>
   )
 }

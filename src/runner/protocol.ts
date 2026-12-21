@@ -3,7 +3,7 @@ export type CheckResult = { name: string; passed: boolean; got: string; expected
 export type RunError = { type: string; message: string; line: number | null; traceback: string }
 export type RunResult = { ok: boolean; stdout: string; error: RunError | null; checks: CheckResult[] }
 
-export type RunInput = { code: string; checks: string; setup?: string }
+export type RunInput = { code: string; checks: string; setup?: string; /** a lab's files, by name */ files?: Record<string, string> }
 export type RunRequest = RunInput & { id: number; harness: string }
 
 export type WorkerMessage =

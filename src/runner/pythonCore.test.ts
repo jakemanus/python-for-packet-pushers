@@ -4,6 +4,7 @@ import { loadPyodide } from 'pyodide'
 import { beforeAll, describe, expect, it } from 'vitest'
 import harness from '../../content/pfpp/harness.py?raw'
 import { type PythonCore, createPythonCore } from './pythonCore'
+import course from '../../public/course.json'
 
 
 let core: PythonCore
@@ -36,5 +37,24 @@ describe('real Python via Pyodide', () => {
     expect((await core.run('n = len(text.split())', 'check("n", n, 2)', 'text = "Et1 up"')).ok).toBe(true)
     const r = await core.run('print(n)', '')
     expect(r.error?.type).toBe('NameError')
+  })
+
+  it('gives lab code its files in the working directory, fresh on every run', async () => {
+    const files = { 'status.txt': 'Et1 up\nEt2 down\n' }
+    const r = await core.run('lines = open("status.txt").read().splitlines()', 'check("lines", lines, ["Et1 up", "Et2 down"])', '', files)
+    expect(r.ok).toBe(true)
+    await core.run('open("status.txt", "w").write("changed")', '', '', files)
+    expect((await core.run('text = open("status.txt").read()', 'check("text", text, "Et1 up\\nEt2 down\\n")', '', files)).ok).toBe(true)
+    expect((await core.run('open("status.txt")', '')).error?.type).toBe('FileNotFoundError')
+  })
+
+  it('every boss lab answer passes its checks in the browser\'s Python, and no starter does', async () => {
+    const labs = course.units.flatMap((u) => u.labs)
+    expect(labs.length).toBe(8)
+    for (const lab of labs) {
+      const files = lab.files as Record<string, string>
+      expect((await core.run(lab.solution, lab.checks, '', files)).ok, lab.id).toBe(true)
+      expect((await core.run(lab.starter, lab.checks, '', files)).ok, lab.id).toBe(false)
+    }
   })
 })
