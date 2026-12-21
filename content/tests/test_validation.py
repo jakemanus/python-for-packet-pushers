@@ -168,3 +168,10 @@ def test_a_test_out_quiz_needs_at_least_four_questions():
 def test_quiz_step_ids_count_toward_uniqueness():
     with pytest.raises(ContentError, match="duplicate"):
         validate(quiz_course([predict(1), predict(2), predict(3), code_step()]))
+
+
+def test_predict_options_must_look_different_on_screen():
+    # surrounding spaces don't show on a button, so "  ok " and "ok" look identical
+    step = Predict(id="p1", prompt="?", code='print("ok")', options=["ok", "  ok "], answer=0)
+    with pytest.raises(ContentError, match="look the same"):
+        validate(course_with(step, code_step()))
