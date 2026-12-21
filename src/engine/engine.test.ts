@@ -98,3 +98,41 @@ describe('progress: lessons and units', () => {
     expect(p.completedLessons.size).toBe(0)
   })
 })
+
+describe('progress: labs', () => {
+  // Core has one lesson; Automation is only labs (the boss challenges).
+  const withLabs: CourseOutline = {
+    units: [
+      { id: 'core', lessons: [{ id: 'core-l01' }] },
+      { id: 'automation', lessons: [], labs: [{ id: 'lab-a' }, { id: 'lab-b' }] },
+    ],
+  }
+  const labDone = (labId: string): ProgressEvent => ({ id: `e${n++}`, type: 'lab_completed', at, labId })
+
+  it('a unit of labs stays locked until the unit before it is done', () => {
+    const p = progress(withLabs, [])
+    expect(p.units.automation).toBe('locked')
+    expect(p.nextLab).toBeNull()
+  })
+
+  it('opens once the unit before is done, and points at the first lab not yet cleared', () => {
+    const p = progress(withLabs, [completed('core-l01'), labDone('lab-a')])
+    expect(p.units.automation).toBe('current')
+    expect(p.nextLesson).toBeNull()
+    expect(p.nextLab).toEqual({ unitId: 'automation', labId: 'lab-b' })
+  })
+
+  it('is done when every lab is cleared', () => {
+    const p = progress(withLabs, [completed('core-l01'), labDone('lab-a'), labDone('lab-b')])
+    expect(p.units.automation).toBe('done')
+    expect(p.nextLab).toBeNull()
+  })
+
+  it('a lab is 50 XP, only the first time it is cleared', () => {
+    expect(progress(withLabs, [labDone('lab-a'), labDone('lab-a')]).xp).toBe(50)
+  })
+
+  it('a lab cleared after showing the answer earns half', () => {
+    expect(progress(withLabs, [{ ...labDone('lab-a'), help: 'answer' } as ProgressEvent]).xp).toBe(25)
+  })
+})

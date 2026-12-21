@@ -7,6 +7,7 @@ import { CodeEditor } from '../editor/CodeEditor'
 import './LessonPlayer.css'
 import { predictAnswer, tapFillAnswer } from './answers'
 import { AnotherWay, Predict, Reorder, SpotBug, TapFill } from './TapSteps'
+import { Dock, RunResultView } from './RunResultView'
 
 export type PythonRunner = { run(input: RunInput): Promise<RunResult> }
 
@@ -152,16 +153,6 @@ function Feedback({ step, correct, quiz }: { step: Step; correct: boolean; quiz:
   )
 }
 
-function Dock({ onClick, children, disabled }: { onClick: () => unknown; children: React.ReactNode; disabled?: boolean }) {
-  return (
-    <footer className="dock">
-      <button type="button" className="primary" onClick={onClick} disabled={disabled}>
-        {children}
-      </button>
-    </footer>
-  )
-}
-
 function Explain({ step, onNext }: { step: ExplainStep; onNext: () => unknown }) {
   return (
     <>
@@ -226,8 +217,6 @@ function Code({ step, lessonId, runner, record, onNext, last, finishLabel, now, 
     }
   }
 
-  const failed = result?.checks.filter((c) => !c.passed) ?? []
-
   return (
     <>
       <div className="prose" dangerouslySetInnerHTML={{ __html: step.prompt }} />
@@ -263,43 +252,7 @@ function Code({ step, lessonId, runner, record, onNext, last, finishLabel, now, 
           )}
         </div>
       )}
-      {result && (
-        <div className={`result ${passed ? 'is-pass' : 'is-fail'}`} role="status">
-          <p className="result__head">
-            {passed
-              ? 'All checks passed.'
-              : result.error
-                ? `${result.error.type}${result.error.line ? ` on line ${result.error.line}` : ''}`
-                : `${failed.length} check${failed.length === 1 ? '' : 's'} failed`}
-          </p>
-          {result.error && (
-            <>
-              <p className="result__msg">{result.error.message}</p>
-              {result.error.traceback !== result.error.message && (
-                <pre className="result__trace" aria-label="Full traceback">{result.error.traceback}</pre>
-              )}
-            </>
-          )}
-          {failed.length > 0 && (
-            <ul className="result__checks">
-              {failed.map((c) => (
-                <li key={c.name}>
-                  <strong>{c.name}</strong>
-                  <span>
-                    got {c.got}, expected {c.expected}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {result.stdout && (
-            <figure className="terminal">
-              <figcaption>Printed</figcaption>
-              <pre className="terminal__out">{result.stdout.replace(/\n$/, '')}</pre>
-            </figure>
-          )}
-        </div>
-      )}
+      {result && <RunResultView result={result} />}
       {passed && step.alternatives.length > 0 && (
         <section className="alts" aria-labelledby={`${step.id}-alts`}>
           <h2 id={`${step.id}-alts`}>Other ways to write it</h2>

@@ -26,3 +26,7 @@ button:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 .testout { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px dashed var(--line); border-radius: 10px; }
 .testout p { margin: 0; color: var(--muted); font-size: 15px; }
 .testout .secondary { align-self: flex-start; }
+/* Boss labs: same rows as lessons, with a play button because each lab is opened on its own. */
+.labs li { align-items: center; padding: 8px 8px 8px 14px; }
+.labs li.is-done > span:first-child::after { content: ' cleared'; font: 13px var(--mono); color: var(--signal); }
+.labs__play { flex: none; }

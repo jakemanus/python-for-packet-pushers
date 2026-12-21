@@ -1207,16 +1207,812 @@
    "id": "core",
    "title": "Core",
    "host": "core-01",
-   "lessons": [],
+   "lessons": [
+    {
+     "id": "core-l01",
+     "title": "Configs: which interface am I under?",
+     "minutes": 8,
+     "steps": [
+      {
+       "id": "core-l01-explain",
+       "body": "<p>A running config isn't a table. A line like <code>   mtu 1500</code> doesn't say which interface it belongs to. It belongs to the last <code>interface</code> line above it. Your eyes remember \"I'm under Ethernet2 right now\".</p><p>Code does the same with a variable that remembers where you are:</p><ul><li>Before the loop: <code>current = None</code> (not under any interface yet).</li><li>When a line starts with <code>\"interface \"</code>: <code>current = line.split()[1]</code>.</li><li>Any other line belongs to <code>current</code>.</li></ul><p>Lines under an interface are indented, so use <code>line.strip()</code> before comparing: <code>line.strip() == \"shutdown\"</code>.</p>",
+       "example": "config = \"\"\"interface Ethernet1\n   description spine1\n   mtu 9214\n!\ninterface Ethernet2\n   shutdown\n!\"\"\"\ncurrent = None\nfor line in config.splitlines():\n    if line.startswith(\"interface \"):\n        current = line.split()[1]\n        print(\"now under\", current)\n    elif line.strip() and line.strip() != \"!\":\n        print(\"   \", current, \"has:\", line.strip())\n",
+       "type": "explain",
+       "example_output": "now under Ethernet1\n    Ethernet1 has: description spine1\n    Ethernet1 has: mtu 9214\nnow under Ethernet2\n    Ethernet2 has: shutdown\n"
+      },
+      {
+       "id": "core-l01-predict",
+       "prompt": "What does this print?",
+       "code": "config = 'interface Ethernet1\\n   description spine1\\n!\\ninterface Ethernet2\\n   shutdown\\n!'\ncurrent = None\nfor line in config.splitlines():\n    if line.startswith(\"interface \"):\n        current = line.split()[1]\n    elif line.strip() == \"shutdown\":\n        print(current)",
+       "options": [
+        "Ethernet2",
+        "Ethernet1",
+        "None",
+        "shutdown"
+       ],
+       "answer": 0,
+       "setup": "",
+       "type": "predict"
+      },
+      {
+       "id": "core-l01-bug",
+       "prompt": "This should find Ethernet2, but it finds nothing. Tap the broken line.",
+       "code": "config = 'interface Ethernet1\\n   description spine1\\n!\\ninterface Ethernet2\\n   shutdown\\n!'\nshut = []\ncurrent = None\nfor line in config.splitlines():\n    if line.startswith(\"interface \"):\n        current = line.split()[1]\n    elif line == \"shutdown\":\n        shut.append(current)",
+       "bug_line": 6,
+       "fixed_line": "    elif line.strip() == \"shutdown\":",
+       "explanation": "The real line is \"   shutdown\" with spaces in front, so it never equals \"shutdown\". Strip it first.",
+       "setup": "",
+       "type": "spot_bug"
+      },
+      {
+       "id": "core-l01-reorder",
+       "prompt": "Put the lines in order so it collects each interface's description.",
+       "lines": [
+        "desc = {}",
+        "current = None",
+        "for line in config.splitlines():",
+        "    if line.startswith(\"interface \"):",
+        "        current = line.split()[1]",
+        "    elif line.strip().startswith(\"description \"):",
+        "        desc[current] = line.split()[1]"
+       ],
+       "setup": "config = 'interface Ethernet1\\n   description spine1\\ninterface Ethernet2\\n   description spine2'",
+       "type": "reorder"
+      },
+      {
+       "id": "core-l01-another",
+       "prompt": "Two ways to read the interface name. Which ones give the same current?",
+       "setup": "line = \"interface Ethernet7\"",
+       "target": "current",
+       "reference": "current = line.split()[1]",
+       "variants": [
+        {
+         "code": "current = line.replace(\"interface \", \"\")",
+         "same": true,
+         "why": "Removes the keyword and keeps the rest. Fine while nothing follows the name."
+        },
+        {
+         "code": "current = line[len(\"interface \"):]",
+         "same": true,
+         "why": "Slices off the keyword by its length. Same result, harder to read."
+        },
+        {
+         "code": "current = line.split()[0]",
+         "same": false,
+         "why": "Position 0 is the word interface itself, not the name."
+        }
+       ],
+       "when_to_use": "split()[1] is the clearest and ignores extra spaces. Use slicing or replace only when the name itself could contain spaces.",
+       "type": "another_way"
+      },
+      {
+       "id": "core-l01-code",
+       "prompt": "Build the list <code>shut</code> of interfaces that have a <code>shutdown</code> line, in order.",
+       "starter": "config = \"\"\"interface Ethernet1\n   description spine1\n!\ninterface Ethernet2\n   shutdown\n!\ninterface Ethernet3\n   mtu 9214\n!\ninterface Ethernet4\n   shutdown\n!\"\"\"\n\nshut = []\ncurrent = None\n# your loop here\n\nprint(shut)\n",
+       "solution": "config = \"\"\"interface Ethernet1\n   description spine1\n!\ninterface Ethernet2\n   shutdown\n!\ninterface Ethernet3\n   mtu 9214\n!\ninterface Ethernet4\n   shutdown\n!\"\"\"\n\nshut = []\ncurrent = None\nfor line in config.splitlines():\n    if line.startswith(\"interface \"):\n        current = line.split()[1]\n    elif line.strip() == \"shutdown\":\n        shut.append(current)\n\nprint(shut)\n",
+       "checks": "check(\"shut\", shut, [\"Ethernet2\", \"Ethernet4\"])\n",
+       "hints": [
+        "Two cases inside the loop: an interface line, and a shutdown line.",
+        "if line.startswith(\"interface \"): current = line.split()[1]",
+        "elif line.strip() == \"shutdown\": shut.append(current)"
+       ],
+       "alternatives": [],
+       "setup": "",
+       "type": "code"
+      }
+     ]
+    },
+    {
+     "id": "core-l02",
+     "title": "Check a config against requirements",
+     "minutes": 7,
+     "steps": [
+      {
+       "id": "core-l02-explain",
+       "body": "<p>\"Check a configuration file for required settings and report discrepancies.\" The trick is to <b>loop over the requirements, not the lines</b>. For each requirement, ask \"is it there?\" and collect the ones that aren't.</p><ul><li><code>\"ntp server\" in config</code> is True if that text appears anywhere in the config.</li><li><code>not in</code> is the opposite: <code>if req not in config:</code></li></ul><p><b>Simple first, then improve.</b> <code>in</code> on the whole config also matches a comment like <code>! ntp server old</code>. The stricter version checks that some line actually <i>starts</i> with the requirement. Say that limit out loud even if you only write the simple version.</p>",
+       "example": "config = \"\"\"hostname leaf1\nntp server 10.0.0.50\n! logging host was removed\"\"\"\nrequired = [\"ntp server\", \"logging host\"]\nfor req in required:\n    print(req, \"->\", req in config)\nlines = [l.strip() for l in config.splitlines()]\nfor req in required:\n    print(req, \"really set ->\", any(l.startswith(req) for l in lines))\n",
+       "type": "explain",
+       "example_output": "ntp server -> True\nlogging host -> True\nntp server really set -> True\nlogging host really set -> False\n"
+      },
+      {
+       "id": "core-l02-predict",
+       "prompt": "What does this print?",
+       "code": "config = \"hostname leaf1\\n! logging host 10.0.0.9 removed\"\nprint(\"logging host\" in config)",
+       "options": [
+        "True",
+        "False"
+       ],
+       "answer": 0,
+       "setup": "",
+       "type": "predict"
+      },
+      {
+       "id": "core-l02-tap",
+       "prompt": "Fill the blanks to collect what's missing",
+       "code": "config = \"ntp server 10.0.0.50\"\nmissing = []\nfor req in [\"ntp server\", \"snmp-server\"]:\n    if req {0} config:\n        missing.{1}(req)",
+       "tokens": [
+        "not in",
+        "in",
+        "append",
+        "add",
+        "=="
+       ],
+       "answer": [
+        "not in",
+        "append"
+       ],
+       "setup": "",
+       "type": "tap_fill"
+      },
+      {
+       "id": "core-l02-another",
+       "prompt": "The simple check, written three ways. Which ones build the same missing list?",
+       "setup": "config = \"hostname leaf2\\nntp server 10.0.0.50\"\nrequired = [\"ntp server\", \"logging host\", \"snmp-server\"]",
+       "target": "missing",
+       "reference": "missing = []\nfor req in required:\n    if req not in config:\n        missing.append(req)",
+       "variants": [
+        {
+         "code": "missing = [req for req in required if req not in config]",
+         "same": true,
+         "why": "The same filter as a comprehension."
+        },
+        {
+         "code": "missing = [req for req in required if not any(l.startswith(req) for l in config.splitlines())]",
+         "same": true,
+         "why": "The stricter version: only a line that starts with the setting counts. Same answer here, safer with comments."
+        },
+        {
+         "code": "missing = [line for line in config.splitlines() if line not in required]",
+         "same": false,
+         "why": "This loops over the config lines instead of the requirements, so it answers a different question."
+        }
+       ],
+       "when_to_use": "Loop over what's required. Start with the simple in check, then mention or write the startswith version.",
+       "type": "another_way"
+      },
+      {
+       "id": "core-l02-code",
+       "prompt": "Make <code>missing</code> the list of required settings not in <code>config</code>, in the order of <code>required</code>.",
+       "starter": "config = \"\"\"hostname leaf2\nntp server 10.0.0.50\nspanning-tree mode mstp\n\"\"\"\nrequired = [\"ntp server\", \"logging host\", \"spanning-tree mode\", \"snmp-server\"]\n\nmissing = []\n# loop over required here\n\nprint(missing)\n",
+       "solution": "config = \"\"\"hostname leaf2\nntp server 10.0.0.50\nspanning-tree mode mstp\n\"\"\"\nrequired = [\"ntp server\", \"logging host\", \"spanning-tree mode\", \"snmp-server\"]\n\nmissing = []\nfor req in required:\n    if req not in config:\n        missing.append(req)\n\nprint(missing)\n",
+       "checks": "check(\"missing\", missing, [\"logging host\", \"snmp-server\"])\n",
+       "hints": [
+        "Loop over required, not over the config lines.",
+        "if req not in config:",
+        "Then missing.append(req)."
+       ],
+       "alternatives": [
+        "config = \"\"\"hostname leaf2\nntp server 10.0.0.50\nspanning-tree mode mstp\n\"\"\"\nrequired = [\"ntp server\", \"logging host\", \"spanning-tree mode\", \"snmp-server\"]\n\nmissing = [req for req in required if req not in config]\n\nprint(missing)\n"
+       ],
+       "setup": "",
+       "type": "code"
+      }
+     ]
+    },
+    {
+     "id": "core-l03",
+     "title": "Bad input: don't crash, report it",
+     "minutes": 8,
+     "steps": [
+      {
+       "id": "core-l03-explain",
+       "body": "<p>Real output has junk in it: a truncated line, a word where a number should be. Two guards cover almost everything:</p><ul><li><b>Too few fields:</b> check <code>len(parts)</code> before using <code>parts[1]</code>. <code>if len(parts) &lt; 2:</code> means \"this line is too short to have a second field\".</li><li><b>Not a number:</b> <code>int(\"jumbo\")</code> raises <code>ValueError</code>. Wrap it in <code>try</code> / <code>except ValueError:</code>.</li></ul><p>When a line is bad, <b>remember it and move on</b> with <code>continue</code>. One bad row shouldn't kill the whole report.</p>",
+       "example": "text = \"\"\"Et1 9214\nEt2 jumbo\nEt3\nEt4 1500\"\"\"\nresults = {\"good\": [], \"bad\": []}\nfor line in text.splitlines():\n    parts = line.split()\n    if len(parts) < 2:\n        results[\"bad\"].append(parts[0])\n        continue\n    try:\n        mtu = int(parts[1])\n    except ValueError:\n        results[\"bad\"].append(parts[0])\n        continue\n    results[\"good\"].append(parts[0])\nprint(results)\n",
+       "type": "explain",
+       "example_output": "{'good': ['Et1', 'Et4'], 'bad': ['Et2', 'Et3']}\n"
+      },
+      {
+       "id": "core-l03-predict",
+       "prompt": "What does this print?",
+       "code": "parts = \"Et4\".split()\nprint(len(parts) < 2)",
+       "options": [
+        "True",
+        "False"
+       ],
+       "answer": 0,
+       "setup": "",
+       "type": "predict"
+      },
+      {
+       "id": "core-l03-tap",
+       "prompt": "Fill the blanks so a word instead of a number is skipped",
+       "code": "for word in [\"9214\", \"jumbo\"]:\n    try:\n        mtu = int(word)\n    except {0}:\n        {1}\n    print(mtu)",
+       "tokens": [
+        "ValueError",
+        "KeyError",
+        "continue",
+        "break",
+        "return"
+       ],
+       "answer": [
+        "ValueError",
+        "continue"
+       ],
+       "setup": "",
+       "type": "tap_fill"
+      },
+      {
+       "id": "core-l03-reorder",
+       "prompt": "Put the guards in order so short lines are skipped before anything reads parts[1].",
+       "lines": [
+        "speeds = []",
+        "for line in text.splitlines():",
+        "    parts = line.split()",
+        "    if len(parts) < 2:",
+        "        continue",
+        "    speeds.append(int(parts[1]))"
+       ],
+       "setup": "text = \"Et1 100\\nEt2\"",
+       "type": "reorder"
+      },
+      {
+       "id": "core-l03-another",
+       "prompt": "Three ways to check a speed is readable. Which ones collect the same ok list?",
+       "setup": "words = [\"100\", \"fast\", \"400\"]",
+       "target": "ok",
+       "reference": "ok = []\nfor w in words:\n    try:\n        ok.append(int(w))\n    except ValueError:\n        continue",
+       "variants": [
+        {
+         "code": "ok = [int(w) for w in words if w.isdigit()]",
+         "same": true,
+         "why": "isdigit() checks first instead of catching the error. Fine for whole positive numbers."
+        },
+        {
+         "code": "ok = []\nfor w in words:\n    if w.isdigit():\n        ok.append(int(w))",
+         "same": true,
+         "why": "The same isdigit() check written as a loop."
+        },
+        {
+         "code": "ok = [w for w in words if w.isdigit()]",
+         "same": false,
+         "why": "This keeps the text \"100\", not the number 100."
+        }
+       ],
+       "when_to_use": "isdigit() is short for simple counters. try / except is safer for anything int() accepts, like -5 or \" 7 \".",
+       "type": "another_way"
+      },
+      {
+       "id": "core-l03-code",
+       "prompt": "Fill <code>total</code> with the sum of every readable speed, and <code>bad</code> with the ports whose line can't be read. Don't crash.",
+       "starter": "text = \"\"\"Et1 100\nEt2 400\nEt3 fast\nEt4\nEt5 100\"\"\"\n\ntotal = 0\nbad = []\n# your loop here\n\nprint(total, bad)\n",
+       "solution": "text = \"\"\"Et1 100\nEt2 400\nEt3 fast\nEt4\nEt5 100\"\"\"\n\ntotal = 0\nbad = []\nfor line in text.splitlines():\n    parts = line.split()\n    if len(parts) < 2:\n        bad.append(parts[0])\n        continue\n    try:\n        n = int(parts[1])\n    except ValueError:\n        bad.append(parts[0])\n        continue\n    total = total + n\n\nprint(total, bad)\n",
+       "checks": "check(\"total\", total, 600)\ncheck(\"bad\", bad, [\"Et3\", \"Et4\"])\n",
+       "hints": [
+        "Two guards: a line that's too short, then a value that isn't a number.",
+        "if len(parts) < 2: bad.append(parts[0]) and continue",
+        "try: n = int(parts[1]) / except ValueError: bad.append(parts[0]) and continue. Then total = total + n."
+       ],
+       "alternatives": [],
+       "setup": "",
+       "type": "code"
+      }
+     ]
+    },
+    {
+     "id": "core-l04",
+     "title": "Debugging: the five bugs you'll actually hit",
+     "minutes": 9,
+     "steps": [
+      {
+       "id": "core-l04-explain",
+       "body": "<p>Almost every bug in this kind of code is one of five. Learn their <b>symptoms</b> so you can name them fast:</p><ul><li><b>Blank lines not skipped</b>, or <code>builtin_function_or_method</code> in an error: missing <code>()</code>, like <code>line.strip</code>.</li><li><b>Empty result, no error:</b> the skip check throws everything away. Often <code>text</code> where it should say <code>line</code>.</li><li><b>Only the first item comes back:</b> <code>return</code> is indented inside the loop.</li><li><b>Too many results:</b> <code>or</code> where you meant <code>and</code>.</li><li><b>Right lines, wrong values:</b> wrong index, <code>parts[1]</code> for <code>parts[0]</code>. <code>print(parts)</code> to check.</li></ul><p><b>The method:</b> run it, say what you expected versus what you got, add a <code>print</code> where you suspect the problem, fix <b>one</b> thing, run again.</p>",
+       "example": "text = \"Et1 up\\nEt2 down\"\n\ndef first_only(text):\n    results = []\n    for line in text.splitlines():\n        results.append(line.split()[0])\n        return results\n\ndef fixed(text):\n    results = []\n    for line in text.splitlines():\n        results.append(line.split()[0])\n    return results\n\nprint(\"buggy:\", first_only(text))\nprint(\"fixed:\", fixed(text))\n",
+       "type": "explain",
+       "example_output": "buggy: ['Et1']\nfixed: ['Et1', 'Et2']\n"
+      },
+      {
+       "id": "core-l04-predict",
+       "prompt": "Only one port comes back. What does this print?",
+       "code": "def ports(text):\n    out = []\n    for line in text.splitlines():\n        out.append(line.split()[0])\n        return out\n\nprint(ports(\"Et1 up\\nEt2 up\\nEt3 down\"))",
+       "options": [
+        "['Et1']",
+        "['Et1', 'Et2', 'Et3']",
+        "[]",
+        "None"
+       ],
+       "answer": 0,
+       "setup": "",
+       "type": "predict"
+      },
+      {
+       "id": "core-l04-bug-or",
+       "prompt": "This should keep only ports that are down AND in VLAN 10, but it keeps too many. Tap the broken line.",
+       "code": "rows = [(\"Et1\", \"10\", \"up\"), (\"Et2\", \"10\", \"down\"), (\"Et3\", \"20\", \"down\")]\nhits = []\nfor port, vlan, status in rows:\n    if vlan == \"10\" or status == \"down\":\n        hits.append(port)",
+       "bug_line": 3,
+       "fixed_line": "    if vlan == \"10\" and status == \"down\":",
+       "explanation": "Too many results usually means or where you meant and.",
+       "setup": "",
+       "type": "spot_bug"
+      },
+      {
+       "id": "core-l04-bug-text",
+       "prompt": "This returns an empty list with no error. Tap the broken line.",
+       "code": "text = \"Port Status\\nEt1 up\\nEt2 down\"\nports = []\nfor line in text.splitlines():\n    if text.startswith(\"Port\"):\n        continue\n    ports.append(line.split()[0])",
+       "bug_line": 3,
+       "fixed_line": "    if line.startswith(\"Port\"):",
+       "explanation": "text always starts with Port, so every line is skipped. The check should look at line.",
+       "setup": "",
+       "type": "spot_bug"
+      },
+      {
+       "id": "core-l04-code",
+       "prompt": "<code>active_vlans</code> should return the VLAN IDs whose status is active. It has <b>three</b> of the five bugs. Fix them one at a time.",
+       "starter": "def active_vlans(text):\n    results = []\n    for line in text.splitlines():\n        if not line.strip or line.startswith(\"VLAN\"):\n            continue\n        parts = line.split()\n        if parts[2] == \"active\":\n            results.append(parts[1])\n        return results\n\n\nvlans = \"\"\"VLAN  Name      Status\n10    servers   active\n\n20    storage   suspended\n30    mgmt      active\"\"\"\n\nprint(active_vlans(vlans))\n",
+       "solution": "def active_vlans(text):\n    results = []\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"VLAN\"):\n            continue\n        parts = line.split()\n        if parts[2] == \"active\":\n            results.append(parts[0])\n    return results\n\n\nvlans = \"\"\"VLAN  Name      Status\n10    servers   active\n\n20    storage   suspended\n30    mgmt      active\"\"\"\n\nprint(active_vlans(vlans))\n",
+       "checks": "check(\"active_vlans\", active_vlans(vlans), [\"10\", \"30\"])\n",
+       "hints": [
+        "Run it first. Which symptom do you see? Only one item, or a crash on the blank line?",
+        "line.strip needs () to actually strip. And return is inside the loop.",
+        "parts[1] is the name. The VLAN ID is parts[0]."
+       ],
+       "alternatives": [],
+       "setup": "",
+       "type": "code"
+      }
+     ]
+    },
+    {
+     "id": "core-l05",
+     "title": "JSON: output that's already organized",
+     "minutes": 7,
+     "steps": [
+      {
+       "id": "core-l05-explain",
+       "body": "<p>Modern switches can give output as <b>JSON</b> instead of a text table. On Arista, add <code>| json</code> to a show command. JSON is text that looks just like Python dicts and lists.</p><p>One line turns it into real Python: <code>data = json.loads(text)</code>. After that it's plain dict lookups, <code>data[\"hostname\"]</code>. No splitting, no header skipping, no column positions.</p><ul><li><code>import json</code> goes at the top, once.</li><li>Numbers in JSON come out as real numbers, so no <code>int()</code> needed.</li><li><code>loads</code> means \"load from a string\". Say it \"load-s\".</li></ul>",
+       "example": "import json\n\ntext = '{\"hostname\": \"leaf1\", \"version\": \"4.32.2F\", \"uptime_days\": 41}'\ndata = json.loads(text)\nprint(type(data))\nprint(data[\"hostname\"])\nprint(data[\"uptime_days\"] + 1)\n",
+       "type": "explain",
+       "example_output": "<class 'dict'>\nleaf1\n42\n"
+      },
+      {
+       "id": "core-l05-predict",
+       "prompt": "What does this print?",
+       "code": "import json\ndata = json.loads('{\"ports\": 48}')\nprint(data[\"ports\"] + 2)",
+       "options": [
+        "50",
+        "482",
+        "TypeError",
+        "48 2"
+       ],
+       "answer": 0,
+       "setup": "",
+       "type": "predict"
+      },
+      {
+       "id": "core-l05-tap",
+       "prompt": "Fill the blanks to read the hostname out of JSON text",
+       "code": "import json\ntext = '{\"hostname\": \"spine1\"}'\ndata = json.{0}(text)\nprint(data[{1}])",
+       "tokens": [
+        "loads",
+        "load",
+        "dumps",
+        "\"hostname\"",
+        "hostname"
+       ],
+       "answer": [
+        "loads",
+        "\"hostname\""
+       ],
+       "setup": "",
+       "type": "tap_fill"
+      },
+      {
+       "id": "core-l05-another",
+       "prompt": "The same switch, read two ways. Which ones give the same ports?",
+       "setup": "import json\ntext = '{\"hostname\": \"spine1\", \"ports\": 64}'\nshow = 'Hostname: spine1\\nPorts: 64'",
+       "target": "ports",
+       "reference": "ports = json.loads(text)[\"ports\"]",
+       "variants": [
+        {
+         "code": "data = json.loads(text)\nports = data.get(\"ports\")",
+         "same": true,
+         "why": ".get() works on JSON dicts too, and gives None if the key is missing."
+        },
+        {
+         "code": "ports = int(show.splitlines()[1].split()[1])",
+         "same": true,
+         "why": "Screen-scraping the text works, but breaks the day the output format changes."
+        },
+        {
+         "code": "ports = show.splitlines()[1].split()[1]",
+         "same": false,
+         "why": "Without int() this is the text \"64\", not the number 64."
+        }
+       ],
+       "when_to_use": "Ask the device for JSON whenever it can give it. Parse text only when it can't.",
+       "type": "another_way"
+      },
+      {
+       "id": "core-l05-code",
+       "prompt": "Use <code>json.loads</code> to read <code>text</code>, then set <code>hostname</code> and <code>ports</code> from it (<code>ports</code> should be the number 64).",
+       "starter": "import json\n\ntext = '{\"hostname\": \"spine1\", \"mgmt_ip\": \"10.0.0.2\", \"ports\": 64}'\n\ndata = None       # load the JSON here\nhostname = None\nports = None\n\nprint(hostname, ports)\n",
+       "solution": "import json\n\ntext = '{\"hostname\": \"spine1\", \"mgmt_ip\": \"10.0.0.2\", \"ports\": 64}'\n\ndata = json.loads(text)\nhostname = data[\"hostname\"]\nports = data[\"ports\"]\n\nprint(hostname, ports)\n",
+       "checks": "check(\"hostname\", hostname, \"spine1\")\ncheck(\"ports is the number 64\", ports, 64)\n",
+       "hints": [
+        "Turn the text into a dict first.",
+        "data = json.loads(text)",
+        "hostname = data[\"hostname\"] and ports = data[\"ports\"]"
+       ],
+       "alternatives": [],
+       "setup": "",
+       "type": "code"
+      }
+     ]
+    },
+    {
+     "id": "core-l06",
+     "title": "Nested JSON: follow the path",
+     "minutes": 8,
+     "steps": [
+      {
+       "id": "core-l06-explain",
+       "body": "<p>Real device JSON is <b>nested</b>: dicts inside dicts. Read it like a file path, one bracket at a time:</p><p><code>data[\"vrfs\"][\"default\"][\"peers\"]</code> means inside <code>vrfs</code>, then inside <code>default</code>, then inside <code>peers</code>.</p><ul><li>Lost? Print the keys at each level: <code>print(data.keys())</code>, then <code>print(data[\"vrfs\"].keys())</code>.</li><li>Save the deep part in a short name: <code>peers = data[\"vrfs\"][\"default\"][\"peers\"]</code>.</li><li>Loop with <code>.items()</code>. For peers, each key is an IP and each value is that peer's details.</li></ul>",
+       "example": "import json\n\ntext = \"\"\"{\"vrfs\": {\"default\": {\"peers\": {\n  \"10.0.0.1\": {\"peerState\": \"Established\", \"prefixReceived\": 120},\n  \"10.0.0.2\": {\"peerState\": \"Active\", \"prefixReceived\": 0}\n}}}}\"\"\"\ndata = json.loads(text)\nprint(data.keys())\npeers = data[\"vrfs\"][\"default\"][\"peers\"]\nfor ip, info in peers.items():\n    print(ip, \"is\", info[\"peerState\"])\n",
+       "type": "explain",
+       "example_output": "dict_keys(['vrfs'])\n10.0.0.1 is Established\n10.0.0.2 is Active\n"
+      },
+      {
+       "id": "core-l06-predict",
+       "prompt": "What does this print?",
+       "code": "data = {\"vrfs\": {\"default\": {\"peers\": {\"10.0.0.1\": {\"peerState\": \"Active\"}}}}}\nprint(data[\"vrfs\"][\"default\"][\"peers\"][\"10.0.0.1\"][\"peerState\"])",
+       "options": [
+        "Active",
+        "10.0.0.1",
+        "default",
+        "KeyError"
+       ],
+       "answer": 0,
+       "setup": "",
+       "type": "predict"
+      },
+      {
+       "id": "core-l06-reorder",
+       "prompt": "Put the lines in order to list the BGP peers that aren't Established.",
+       "lines": [
+        "peers = data[\"vrfs\"][\"default\"][\"peers\"]",
+        "stuck = []",
+        "for ip, info in peers.items():",
+        "    if info[\"peerState\"] != \"Established\":",
+        "        stuck.append(ip)"
+       ],
+       "setup": "data = {\"vrfs\": {\"default\": {\"peers\": {\"10.0.0.1\": {\"peerState\": \"Established\"}, \"10.0.0.2\": {\"peerState\": \"Active\"}}}}}",
+       "type": "reorder"
+      },
+      {
+       "id": "core-l06-another",
+       "prompt": "Three ways to count prefixes from every peer. Which ones give the same total?",
+       "setup": "peers = {\"10.0.0.1\": {\"prefixReceived\": 120}, \"10.0.0.2\": {\"prefixReceived\": 30}}",
+       "target": "total",
+       "reference": "total = 0\nfor ip, info in peers.items():\n    total = total + info[\"prefixReceived\"]",
+       "variants": [
+        {
+         "code": "total = sum(info[\"prefixReceived\"] for info in peers.values())",
+         "same": true,
+         "why": ".values() skips the keys you don't need, and sum() adds them up."
+        },
+        {
+         "code": "total = 0\nfor info in peers.values():\n    total += info[\"prefixReceived\"]",
+         "same": true,
+         "why": "+= is short for total = total + ..."
+        },
+        {
+         "code": "total = len(peers)",
+         "same": false,
+         "why": "That counts the peers (2), not their prefixes."
+        }
+       ],
+       "when_to_use": "Use .items() when you need the key too (like the peer IP). Use .values() when you only need the details.",
+       "type": "another_way"
+      },
+      {
+       "id": "core-l06-code",
+       "prompt": "Build <code>down</code>, the list of interface names whose status is down, and set <code>eth1_mtu</code> to Ethernet1's MTU.",
+       "starter": "import json\n\ntext = \"\"\"{\"interfaces\": {\n  \"Ethernet1\": {\"status\": \"up\", \"mtu\": 9214},\n  \"Ethernet2\": {\"status\": \"down\", \"mtu\": 1500},\n  \"Ethernet3\": {\"status\": \"down\", \"mtu\": 9214}\n}}\"\"\"\ndata = json.loads(text)\n\ndown = []\neth1_mtu = None\n# your code here\n\nprint(down, eth1_mtu)\n",
+       "solution": "import json\n\ntext = \"\"\"{\"interfaces\": {\n  \"Ethernet1\": {\"status\": \"up\", \"mtu\": 9214},\n  \"Ethernet2\": {\"status\": \"down\", \"mtu\": 1500},\n  \"Ethernet3\": {\"status\": \"down\", \"mtu\": 9214}\n}}\"\"\"\ndata = json.loads(text)\n\ndown = []\nfor name, info in data[\"interfaces\"].items():\n    if info[\"status\"] == \"down\":\n        down.append(name)\neth1_mtu = data[\"interfaces\"][\"Ethernet1\"][\"mtu\"]\n\nprint(down, eth1_mtu)\n",
+       "checks": "check(\"down\", down, [\"Ethernet2\", \"Ethernet3\"])\ncheck(\"eth1_mtu\", eth1_mtu, 9214)\n",
+       "hints": [
+        "Everything you need is inside data[\"interfaces\"].",
+        "for name, info in data[\"interfaces\"].items(): then if info[\"status\"] == \"down\":",
+        "eth1_mtu = data[\"interfaces\"][\"Ethernet1\"][\"mtu\"]"
+       ],
+       "alternatives": [],
+       "setup": "",
+       "type": "code"
+      }
+     ]
+    },
+    {
+     "id": "core-l07",
+     "title": "JSON lists, missing keys, broken JSON",
+     "minutes": 9,
+     "steps": [
+      {
+       "id": "core-l07-explain",
+       "body": "<p>Inventories usually come as a JSON <b>list</b> of devices (it starts with <code>[</code>). <code>json.loads</code> gives you a list of dicts, so loop straight over it: <code>for dev in data:</code>.</p><p><b>Missing keys:</b> if a device has no <code>\"site\"</code>, <code>dev[\"site\"]</code> crashes with <code>KeyError</code>. <code>dev.get(\"site\", \"unknown\")</code> gives <code>\"unknown\"</code> instead.</p><p><b>Broken JSON:</b> <code>json.loads</code> raises <code>json.JSONDecodeError</code>. Catch it with <code>except json.JSONDecodeError as e:</code> and tell the operator what went wrong.</p>",
+       "example": "import json\n\ntext = '[{\"hostname\": \"leaf1\", \"site\": \"dc1\"}, {\"hostname\": \"leaf2\"}]'\nfor dev in json.loads(text):\n    print(dev[\"hostname\"], \"is at\", dev.get(\"site\", \"unknown\"))\n\ntry:\n    json.loads('{\"ok\": ')\nexcept json.JSONDecodeError as e:\n    print(\"Not valid JSON:\", e)\n",
+       "type": "explain",
+       "example_output": "leaf1 is at dc1\nleaf2 is at unknown\nNot valid JSON: Expecting value: line 1 column 8 (char 7)\n"
+      },
+      {
+       "id": "core-l07-predict",
+       "prompt": "What does this print?",
+       "code": "import json\ndevs = json.loads('[{\"hostname\": \"leaf1\"}, {\"hostname\": \"oob1\", \"site\": \"dc9\"}]')\nprint(devs[0].get(\"site\", \"unknown\"))",
+       "options": [
+        "unknown",
+        "dc9",
+        "None",
+        "KeyError"
+       ],
+       "answer": 0,
+       "setup": "",
+       "type": "predict"
+      },
+      {
+       "id": "core-l07-bug",
+       "prompt": "This crashes on the oob1 device. Tap the broken line.",
+       "code": "devs = [{\"hostname\": \"leaf1\", \"site\": \"dc1\"}, {\"hostname\": \"oob1\"}]\nwhere = {}\nfor dev in devs:\n    where[dev[\"hostname\"]] = dev[\"site\"]",
+       "bug_line": 3,
+       "fixed_line": "    where[dev[\"hostname\"]] = dev.get(\"site\", \"unknown\")",
+       "explanation": "oob1 has no site, so dev[\"site\"] raises KeyError. .get() with a default handles it.",
+       "setup": "",
+       "type": "spot_bug"
+      },
+      {
+       "id": "core-l07-another",
+       "prompt": "Three ways to build hostname to site. Which ones give the same where?",
+       "setup": "devs = [{\"hostname\": \"leaf1\", \"site\": \"dc1\"}, {\"hostname\": \"oob1\"}]",
+       "target": "where",
+       "reference": "where = {}\nfor dev in devs:\n    where[dev[\"hostname\"]] = dev.get(\"site\", \"unknown\")",
+       "variants": [
+        {
+         "code": "where = {dev[\"hostname\"]: dev.get(\"site\", \"unknown\") for dev in devs}",
+         "same": true,
+         "why": "A dict comprehension: key: value for each item."
+        },
+        {
+         "code": "where = {}\nfor dev in devs:\n    if \"site\" in dev:\n        where[dev[\"hostname\"]] = dev[\"site\"]\n    else:\n        where[dev[\"hostname\"]] = \"unknown\"",
+         "same": true,
+         "why": "Checks with in first. Longer, same answer."
+        },
+        {
+         "code": "where = {dev[\"hostname\"]: dev.get(\"site\") for dev in devs}",
+         "same": false,
+         "why": "With no default, oob1 maps to None instead of \"unknown\"."
+        }
+       ],
+       "when_to_use": "The loop is easiest to debug. The comprehension is nice once it fits on one line.",
+       "type": "another_way"
+      },
+      {
+       "id": "core-l07-code",
+       "prompt": "Finish <code>sites(text)</code>: return a dict of hostname to site, using <code>\"unknown\"</code> when a device has no site. If the text isn't valid JSON, print a message and return <code>None</code>.",
+       "starter": "import json\n\n\ndef sites(text):\n    # your code here\n    return None\n\n\ninventory = \"\"\"[\n  {\"hostname\": \"leaf1\", \"site\": \"dc1\"},\n  {\"hostname\": \"leaf2\", \"site\": \"dc2\"},\n  {\"hostname\": \"oob1\"}\n]\"\"\"\nprint(sites(inventory))\nprint(sites(\"[{oops\"))\n",
+       "solution": "import json\n\n\ndef sites(text):\n    try:\n        data = json.loads(text)\n    except json.JSONDecodeError as e:\n        print(\"Inventory isn't valid JSON:\", e)\n        return None\n    results = {}\n    for dev in data:\n        results[dev[\"hostname\"]] = dev.get(\"site\", \"unknown\")\n    return results\n\n\ninventory = \"\"\"[\n  {\"hostname\": \"leaf1\", \"site\": \"dc1\"},\n  {\"hostname\": \"leaf2\", \"site\": \"dc2\"},\n  {\"hostname\": \"oob1\"}\n]\"\"\"\nprint(sites(inventory))\nprint(sites(\"[{oops\"))\n",
+       "checks": "check(\"sites\", sites(inventory), {\"leaf1\": \"dc1\", \"leaf2\": \"dc2\", \"oob1\": \"unknown\"})\ncheck(\"broken JSON gives None\", sites(\"[{oops\"), None)\n",
+       "hints": [
+        "Two parts: load the JSON safely, then build the dict.",
+        "try: data = json.loads(text) / except json.JSONDecodeError as e: print something and return None",
+        "results = {} then for dev in data: results[dev[\"hostname\"]] = dev.get(\"site\", \"unknown\")"
+       ],
+       "alternatives": [],
+       "setup": "",
+       "type": "code"
+      }
+     ]
+    }
+   ],
    "labs": [],
-   "quiz": []
+   "quiz": [
+    {
+     "id": "core-quiz-context",
+     "prompt": "What does this print?",
+     "code": "config = \"interface Et1\\n   mtu 9214\\ninterface Et2\\n   shutdown\"\ncurrent = None\nfor line in config.splitlines():\n    if line.startswith(\"interface \"):\n        current = line.split()[1]\n    elif line.strip() == \"mtu 9214\":\n        print(current)",
+     "options": [
+      "Et1",
+      "Et2",
+      "None"
+     ],
+     "answer": 0,
+     "setup": "",
+     "type": "predict"
+    },
+    {
+     "id": "core-quiz-guard",
+     "prompt": "Fill the blanks so short lines are skipped",
+     "code": "for line in [\"Et1 100\", \"Et2\"]:\n    parts = line.split()\n    if {0}(parts) < 2:\n        {1}\n    print(parts[1])",
+     "tokens": [
+      "len",
+      "int",
+      "continue",
+      "break",
+      "return"
+     ],
+     "answer": [
+      "len",
+      "continue"
+     ],
+     "setup": "",
+     "type": "tap_fill"
+    },
+    {
+     "id": "core-quiz-return",
+     "prompt": "Only the first port comes back. Tap the broken line.",
+     "code": "def names(text):\n    out = []\n    for line in text.splitlines():\n        out.append(line.split()[0])\n        return out",
+     "bug_line": 4,
+     "fixed_line": "    return out",
+     "explanation": "return inside the loop hands back after the first line. Line it up with for.",
+     "setup": "",
+     "type": "spot_bug"
+    },
+    {
+     "id": "core-quiz-nested",
+     "prompt": "What does this print?",
+     "code": "import json\ndata = json.loads('{\"interfaces\": {\"Ethernet1\": {\"mtu\": 9214}}}')\nprint(data[\"interfaces\"][\"Ethernet1\"][\"mtu\"] + 1)",
+     "options": [
+      "9215",
+      "92141",
+      "TypeError",
+      "KeyError"
+     ],
+     "answer": 0,
+     "setup": "",
+     "type": "predict"
+    },
+    {
+     "id": "core-quiz-broken",
+     "prompt": "What does this print?",
+     "code": "import json\ntry:\n    json.loads(\"[{oops\")\n    print(\"loaded\")\nexcept json.JSONDecodeError:\n    print(\"broken\")",
+     "options": [
+      "broken",
+      "loaded",
+      "loaded broken"
+     ],
+     "answer": 0,
+     "setup": "",
+     "type": "predict"
+    },
+    {
+     "id": "core-quiz-code",
+     "prompt": "Finish <code>down_peers(text)</code> so it <b>returns</b> the IPs of BGP peers whose <code>peerState</code> isn't <code>Established</code>. Return <code>None</code> if the text isn't valid JSON.",
+     "starter": "import json\n\n\ndef down_peers(text):\n    # your code here\n    return []\n\n\ntext = '{\"vrfs\": {\"default\": {\"peers\": {\"10.0.0.1\": {\"peerState\": \"Established\"}, \"10.0.0.2\": {\"peerState\": \"Active\"}}}}}'\nprint(down_peers(text))\n",
+     "solution": "import json\n\n\ndef down_peers(text):\n    try:\n        data = json.loads(text)\n    except json.JSONDecodeError:\n        return None\n    out = []\n    for ip, info in data[\"vrfs\"][\"default\"][\"peers\"].items():\n        if info[\"peerState\"] != \"Established\":\n            out.append(ip)\n    return out\n\n\ntext = '{\"vrfs\": {\"default\": {\"peers\": {\"10.0.0.1\": {\"peerState\": \"Established\"}, \"10.0.0.2\": {\"peerState\": \"Active\"}}}}}'\nprint(down_peers(text))\n",
+     "checks": "check(\"down_peers\", down_peers(text), [\"10.0.0.2\"])\ncheck(\"broken JSON gives None\", down_peers(\"{nope\"), None)\n",
+     "hints": [
+      "Load safely with try / except json.JSONDecodeError: return None.",
+      "The peers are at data[\"vrfs\"][\"default\"][\"peers\"]. Loop with .items().",
+      "if info[\"peerState\"] != \"Established\": out.append(ip)"
+     ],
+     "alternatives": [],
+     "setup": "",
+     "type": "code"
+    }
+   ]
   },
   {
    "id": "automation",
    "title": "Automation",
    "host": "auto-01",
    "lessons": [],
-   "labs": [],
+   "labs": [
+    {
+     "id": "lab-intstatus",
+     "title": "Interface status: who needs attention?",
+     "prompt": "<p><code>status.txt</code> holds <code>show interfaces status</code> output from an Arista leaf.\nWrite <code>parse_status(text)</code> that returns a list of dicts with keys <code>port</code>, <code>name</code>, <code>status</code> and <code>vlan</code>, one per interface.\nThen write <code>needs_attention(rows)</code> that returns the ports whose status is <code>notconnect</code> or <code>errdisabled</code>, in the order they appear.</p>\n<p>Watch the blank descriptions on Et4 and Et7: what does <code>line.split()</code> do to those rows?</p>",
+     "files": {
+      "status.txt": "Port       Name              Status       Vlan     Duplex Speed  Type\nEt1        spine1-uplink     connected    routed   full   100G   100GBASE-SR4\nEt2        spine2-uplink     connected    routed   full   100G   100GBASE-SR4\nEt3        server-a          notconnect   10       auto   auto   10GBASE-T\nEt4                          errdisabled  10       auto   auto   10GBASE-T\nEt5        server-c          connected    20       full   10G    10GBASE-T\nEt6        old-printer       disabled     1        auto   auto   10GBASE-T\nEt7                          notconnect   10       auto   auto   10GBASE-T\n"
+     },
+     "starter": "def parse_status(text):\n    rows = []\n    # your code here\n    return rows\n\n\ndef needs_attention(rows):\n    # your code here\n    return []\n\n\ntext = open(\"status.txt\").read()\nrows = parse_status(text)\nfor r in rows:\n    print(r)\nprint(\"needs attention:\", needs_attention(rows))\n",
+     "solution": "def parse_status(text):\n    lines = [l for l in text.splitlines() if l.strip()]\n    if not lines:\n        return []\n    header = lines[0]\n    cols = [\"Port\", \"Name\", \"Status\", \"Vlan\", \"Duplex\"]\n    starts = [header.index(c) for c in cols]\n    rows = []\n    for line in lines[1:]:\n        port = line[starts[0]:starts[1]].strip()\n        name = line[starts[1]:starts[2]].strip()\n        status = line[starts[2]:starts[3]].strip()\n        vlan = line[starts[3]:starts[4]].strip()\n        rows.append({\"port\": port, \"name\": name, \"status\": status, \"vlan\": vlan})\n    return rows\n\n\ndef needs_attention(rows):\n    bad = {\"notconnect\", \"errdisabled\"}\n    return [r[\"port\"] for r in rows if r[\"status\"] in bad]\n\n\ntext = open(\"status.txt\").read()\nrows = parse_status(text)\nfor r in rows:\n    print(r)\nprint(\"needs attention:\", needs_attention(rows))\n",
+     "checks": "rows = parse_status(open(\"status.txt\").read())\ncheck(\"7 interfaces parsed\", len(rows), 7)\ncheck(\"Et4 has empty name\", rows[3][\"name\"] if len(rows) > 3 else None, \"\")\ncheck(\"Et4 status read correctly\", rows[3][\"status\"] if len(rows) > 3 else None, \"errdisabled\")\ncheck(\"Et1 vlan\", rows[0][\"vlan\"] if rows else None, \"routed\")\ncheck(\"needs_attention\", needs_attention(rows), [\"Et3\", \"Et4\", \"Et7\"])\ncheck(\"empty input\", parse_status(\"\"), [])\n",
+     "hints": [
+      "Print line.split() for the Et4 row. The blank name shifts every field after it, so split() can't tell the columns apart.",
+      "Use the header line: find where each column starts with <code>header.index(\"Status\")</code>, then slice every data line at those offsets and <code>.strip()</code> each piece."
+     ]
+    },
+    {
+     "id": "lab-bgp",
+     "title": "BGP summary: find the sick peers",
+     "prompt": "<p><code>bgp.txt</code> is <code>show ip bgp summary</code> from a leaf. Write <code>parse_bgp(text)</code> returning a dict keyed by neighbor IP, each value a dict with <code>asn</code> (int), <code>state</code> (str) and <code>pfx</code> (int, or <code>None</code> when the session isn't established).</p>\n<p>Then write <code>problems(peers)</code> returning a sorted list of strings:</p>\n<ul><li><code>\"10.1.1.4 AS65101 is Active\"</code> for any peer not in <code>Estab</code></li>\n<li><code>\"10.1.1.8 AS65102 established but 0 prefixes received\"</code> for an established peer with 0 prefixes</li></ul>\n<p>Only lines that start with an IP address are neighbor rows. Ignore the banner and header lines.</p>",
+     "files": {
+      "bgp.txt": "BGP summary information for VRF default\nRouter identifier 10.0.0.1, local AS number 65001\nNeighbor Status Codes: m - Under maintenance\n  Neighbor         V AS           MsgRcvd   MsgSent  InQ OutQ  Up/Down State   PfxRcd PfxAcc\n  10.1.1.0         4 65100          41231     41200    0    0    5d02h Estab   12     12\n  10.1.1.2         4 65100          41100     41210    0    0    5d02h Estab   12     12\n  10.1.1.4         4 65101              0         0    0    0 00:03:11 Active\n  10.1.1.6         4 65101            102       110    0    0 00:00:45 Connect\n  10.1.1.8         4 65102          41001     40999    0    0    3d11h Estab   0      0\n"
+     },
+     "starter": "def parse_bgp(text):\n    peers = {}\n    # your code here\n    return peers\n\n\ndef problems(peers):\n    out = []\n    # your code here\n    return sorted(out)\n\n\npeers = parse_bgp(open(\"bgp.txt\").read())\nfor ip, p in peers.items():\n    print(ip, p)\nfor line in problems(peers):\n    print(\"PROBLEM:\", line)\n",
+     "solution": "import ipaddress\n\n\ndef parse_bgp(text):\n    peers = {}\n    for line in text.splitlines():\n        fields = line.split()\n        if not fields:\n            continue\n        try:\n            ipaddress.ip_address(fields[0])\n        except ValueError:\n            continue  # banner or header line\n        state = fields[8]\n        pfx = int(fields[9]) if len(fields) > 9 else None\n        peers[fields[0]] = {\"asn\": int(fields[2]), \"state\": state, \"pfx\": pfx}\n    return peers\n\n\ndef problems(peers):\n    out = []\n    for ip, p in peers.items():\n        if p[\"state\"] != \"Estab\":\n            out.append(f\"{ip} AS{p['asn']} is {p['state']}\")\n        elif p[\"pfx\"] == 0:\n            out.append(f\"{ip} AS{p['asn']} established but 0 prefixes received\")\n    return sorted(out)\n\n\npeers = parse_bgp(open(\"bgp.txt\").read())\nfor ip, p in peers.items():\n    print(ip, p)\nfor line in problems(peers):\n    print(\"PROBLEM:\", line)\n",
+     "checks": "peers = parse_bgp(open(\"bgp.txt\").read())\ncheck(\"5 neighbors\", len(peers), 5)\ncheck(\"asn is int\", peers.get(\"10.1.1.0\", {}).get(\"asn\"), 65100)\ncheck(\"established pfx is int\", peers.get(\"10.1.1.0\", {}).get(\"pfx\"), 12)\ncheck(\"Active peer has pfx None\", peers.get(\"10.1.1.4\", {}).get(\"pfx\", \"missing\"), None)\ncheck(\"problems\", problems(peers), [\n    \"10.1.1.4 AS65101 is Active\",\n    \"10.1.1.6 AS65101 is Connect\",\n    \"10.1.1.8 AS65102 established but 0 prefixes received\",\n])\n",
+     "hints": [
+      "Not every line is a neighbor. Find a test that only neighbor rows pass.",
+      "<code>fields = line.split()</code>; a neighbor row is one where <code>fields[0]</code> parses with <code>ipaddress.ip_address()</code> (wrap it in try/except ValueError). State is <code>fields[8]</code>; prefixes are <code>fields[9]</code> only if there are more than 9 fields."
+     ]
+    },
+    {
+     "id": "lab-audit",
+     "title": "Config compliance audit",
+     "prompt": "<p><code>leaf1.cfg</code> is a running config. Write <code>audit(config_text, required_global)</code> that returns a sorted list of findings:</p>\n<ul><li><code>\"global: missing 'aaa authorization exec default'\"</code> for each required global line prefix that no top-level line starts with</li>\n<li>For every interface with <code>switchport access vlan</code>: <code>\"Ethernet3: missing description\"</code> and/or <code>\"Ethernet4: missing spanning-tree portfast\"</code></li></ul>\n<p>Top-level lines start in column 0. Indented lines belong to the block above them. <code>!</code> lines are separators.</p>",
+     "files": {
+      "leaf1.cfg": "hostname leaf1\nntp server 10.0.0.50\nlogging host 10.0.0.60\n!\ninterface Ethernet1\n   description spine1-uplink\n   no switchport\n   ip address 10.1.1.1/31\n!\ninterface Ethernet3\n   switchport access vlan 10\n   spanning-tree portfast\n!\ninterface Ethernet4\n   description server-b\n   switchport access vlan 10\n!\ninterface Ethernet5\n   description server-c\n   switchport access vlan 20\n   spanning-tree portfast\n!\nmanagement api http-commands\n   no shutdown\n!\n"
+     },
+     "starter": "REQUIRED = [\"ntp server\", \"logging host\", \"aaa authorization exec default\"]\n\n\ndef audit(config_text, required_global):\n    findings = []\n    # your code here\n    return sorted(findings)\n\n\nfor f in audit(open(\"leaf1.cfg\").read(), REQUIRED):\n    print(f)\n",
+     "solution": "def audit(config_text, required_global):\n    top_level = []\n    blocks = {}\n    current = None\n    for raw in config_text.splitlines():\n        if not raw.strip() or raw.strip() == \"!\":\n            current = None\n            continue\n        if raw[0] not in \" \\t\":\n            current = raw.strip()\n            top_level.append(current)\n            blocks[current] = []\n        elif current is not None:\n            blocks[current].append(raw.strip())\n\n    findings = []\n    for req in required_global:\n        if not any(line.startswith(req) for line in top_level):\n            findings.append(f\"global: missing '{req}'\")\n\n    for name, body in blocks.items():\n        if not name.startswith(\"interface \"):\n            continue\n        intf = name.split()[1]\n        if not any(l.startswith(\"switchport access vlan\") for l in body):\n            continue\n        if not any(l.startswith(\"description\") for l in body):\n            findings.append(f\"{intf}: missing description\")\n        if \"spanning-tree portfast\" not in body:\n            findings.append(f\"{intf}: missing spanning-tree portfast\")\n    return sorted(findings)\n\n\nREQUIRED = [\"ntp server\", \"logging host\", \"aaa authorization exec default\"]\n\n\nfor f in audit(open(\"leaf1.cfg\").read(), REQUIRED):\n    print(f)\n",
+     "checks": "REQ = [\"ntp server\", \"logging host\", \"aaa authorization exec default\"]\ngot = audit(open(\"leaf1.cfg\").read(), REQ)\ncheck(\"findings\", got, [\n    \"Ethernet3: missing description\",\n    \"Ethernet4: missing spanning-tree portfast\",\n    \"global: missing 'aaa authorization exec default'\",\n])\ncheck(\"routed port not flagged\", any(\"Ethernet1\" in f for f in got), False)\ncheck(\"empty config reports every global\", audit(\"\", [\"ntp server\"]), [\"global: missing 'ntp server'\"])\n",
+     "hints": [
+      "Two jobs: collect the top-level lines, and collect the lines inside each interface block.",
+      "Build a dict of blocks: walk the lines; a line with no leading space starts a new block (<code>current = line.strip()</code>), an indented line is appended to <code>blocks[current]</code>. Then loop over blocks whose key starts with <code>interface </code>."
+     ]
+    },
+    {
+     "id": "lab-logs",
+     "title": "Syslog: find the flapping links",
+     "prompt": "<p><code>switch.log</code> is a syslog extract with some junk in it. Write <code>flap_report(lines, threshold=3)</code> returning a dict:</p>\n<ul><li><code>\"down_counts\"</code>: interface name &rarr; number of <em>line protocol down</em> events</li>\n<li><code>\"flapping\"</code>: sorted interfaces with at least <code>threshold</code> down events</li>\n<li><code>\"skipped\"</code>: number of non-blank lines that aren't well-formed</li></ul>\n<p>A well-formed line starts with a timestamp like <code>Dec  9 10:01:12</code>, then a hostname, a process name ending in <code>:</code>, then a message starting with <code>%</code>. Blank lines are neither counted nor skipped.</p>",
+     "files": {
+      "switch.log": "Dec  9 10:01:12 leaf1 Ebra: %LINEPROTO-5-UPDOWN: Line protocol on Interface Ethernet7, changed state to down\nDec  9 10:01:15 leaf1 Ebra: %LINEPROTO-5-UPDOWN: Line protocol on Interface Ethernet7, changed state to up\nDec  9 10:02:40 leaf1 Ebra: %LINEPROTO-5-UPDOWN: Line protocol on Interface Ethernet3, changed state to down\nDec  9 10:02:41 leaf1 Ebra: %LINEPROTO-5-UPDOWN: Line protocol on Interface Ethernet7, changed state to down\nDec  9 10:02:44 leaf1 Ebra: %LINEPROTO-5-UPDOWN: Line protocol on Interface Ethernet7, changed state to up\n--- log rotated ---\nDec  9 10:03:02 leaf1 Ebra: %LINEPROTO-5-UPDOWN: Line protocol on Interface Ethernet3, changed state to up\nDec  9 10:03:30 leaf1 Ebra: %LINEPROTO-5-UPDOWN: Line protocol on Interface Ethernet12, changed state to down\n\nDec  9 10:04:01 leaf1 Ebra: %LINEPROTO-5-UPDOWN: Line protocol on Interface Ethernet7, changed state to down\nDec  9 10:04:05 leaf1 Ebra: %LINEPROTO-5-UPDOWN: Line protocol on Interface Ethernet7, changed state to up\nDec  9 10:05:00 leaf1 Bgp: %BGP-3-NOTIFICATION: sent to neighbor 10.1.1.4 (VRF default AS 65101) 6/2 (Cease/administrative shutdown)\nDec  9 10:05:30 leaf1 Ebra: %LINEPROTO-5-UPDOWN: Line protocol on Interface Ethernet3, changed state to down\nDec  9 10:06:10 leaf1 Ebra: %LINEPROTO-5-UPDOWN: Line protocol on Interface Ethernet3, changed state to up\nDec  9 10:06:12 leaf1 Ebra: %LINEPROTO-5-UPDOWN: Line protocol on Interface Ethernet3, changed state to down\ntruncated: Line protocol on Interface Ethernet9, changed state to down\nDec  9 10:07:00 leaf1 Ebra: %LINEPROTO-5-UPDOWN: Line protocol on Interface Ethernet7, changed state to down\n"
+     },
+     "starter": "import re\n\n\ndef flap_report(lines, threshold=3):\n    down_counts = {}\n    skipped = 0\n    # your code here\n    flapping = []\n    return {\"down_counts\": down_counts, \"flapping\": flapping, \"skipped\": skipped}\n\n\nwith open(\"switch.log\") as f:\n    report = flap_report(f.readlines())\nprint(report)\n",
+     "solution": "import re\nfrom collections import Counter\n\nWELL_FORMED = re.compile(r\"^[A-Z][a-z]{2}\\s+\\d{1,2} \\d\\d:\\d\\d:\\d\\d \\S+ \\S+: %\")\nDOWN = re.compile(r\"Interface (\\S+), changed state to down\")\n\n\ndef flap_report(lines, threshold=3):\n    down_counts = Counter()\n    skipped = 0\n    for line in lines:\n        line = line.rstrip(\"\\n\")\n        if not line.strip():\n            continue\n        if not WELL_FORMED.match(line):\n            skipped += 1\n            continue\n        m = DOWN.search(line)\n        if m:\n            down_counts[m.group(1)] += 1\n    flapping = sorted(i for i, n in down_counts.items() if n >= threshold)\n    return {\"down_counts\": dict(down_counts), \"flapping\": flapping, \"skipped\": skipped}\n\n\nwith open(\"switch.log\") as f:\n    report = flap_report(f.readlines())\nprint(report)\n",
+     "checks": "with open(\"switch.log\") as f:\n    r = flap_report(f.readlines())\ncheck(\"down counts\", dict(r[\"down_counts\"]), {\"Ethernet7\": 4, \"Ethernet3\": 3, \"Ethernet12\": 1})\ncheck(\"flapping at 3\", r[\"flapping\"], [\"Ethernet3\", \"Ethernet7\"])\ncheck(\"skipped junk lines\", r[\"skipped\"], 2)\nwith open(\"switch.log\") as f:\n    check(\"threshold 4\", flap_report(f.readlines(), threshold=4)[\"flapping\"], [\"Ethernet7\"])\ncheck(\"empty input\", flap_report([]), {\"down_counts\": {}, \"flapping\": [], \"skipped\": 0})\n",
+     "hints": [
+      "Count down events per interface in a dict, and count junk lines separately.",
+      "One regex for well-formed lines: <code>r\"^[A-Z][a-z]{2}\\s+\\d{1,2} \\d\\d:\\d\\d:\\d\\d \\S+ \\S+: %\"</code>, and a second to pull the interface from down events: <code>r\"Interface (\\S+), changed state to down\"</code>. <code>collections.Counter</code> saves some typing."
+     ]
+    },
+    {
+     "id": "lab-debug",
+     "title": "Debug: the utilization report is lying",
+     "prompt": "<p>A teammate wrote <code>hot_links(rows)</code>. It's supposed to return interfaces whose <code>max(in, out) / speed</code> is <strong>at or above 80%</strong>, as <code>(interface, percent)</code> tuples with percent rounded to 1 decimal, <strong>busiest first</strong>. Rows have no header. Rows with missing, non-numeric or extra/too few fields, or a speed of 0, should be skipped, not crash the script.</p>\n<p>It fails on almost every count. Run it, read the traceback, and fix it one bug at a time. Say each bug out loud as you find it, the way you would in the interview.</p>",
+     "files": {
+      "util.csv": "Ethernet1,85000,40000,100000\nEthernet2,79000,10,100000\nEthernet3,9500,9900,10000\nEthernet4,8000,100,10000\nEthernet5,N/A,100,10000\nEthernet6,100,100,0\nEthernet7,500,600\n Ethernet8 , 9000 , 1000 , 10000\n"
+     },
+     "starter": "def hot_links(rows):\n    result = []\n    for row in rows[1:]:\n        intf, rx, tx, speed = row.split(\",\")\n        util = max(rx, tx) / speed\n        if util > 0.8:\n            result.append((intf, round(util * 100)))\n    return sorted(result)\n\n\nrows = open(\"util.csv\").read().splitlines()\nprint(hot_links(rows))\n",
+     "solution": "def hot_links(rows):\n    result = []\n    for row in rows:                      # bug 1: rows[1:] dropped Ethernet1 (no header)\n        fields = [f.strip() for f in row.split(\",\")]   # bug 6: stray spaces\n        if len(fields) != 4:              # bug 7: wrong field count crashed unpacking\n            continue\n        intf, rx, tx, speed = fields\n        try:\n            rx, tx, speed = float(rx), float(tx), float(speed)   # bug 2: strings\n            util = max(rx, tx) / speed\n        except (ValueError, ZeroDivisionError):                 # bug 7: N/A and speed 0\n            continue\n        if util >= 0.8:                   # bug 3: boundary is inclusive\n            result.append((intf, round(util * 100, 1)))        # bug 4: 1 decimal\n    return sorted(result, key=lambda r: r[1], reverse=True)    # bug 5: busiest first\n\n\nrows = open(\"util.csv\").read().splitlines()\nprint(hot_links(rows))\n",
+     "checks": "rows = open(\"util.csv\").read().splitlines()\ncheck(\"hot links\", hot_links(rows), [(\"Ethernet3\", 99.0), (\"Ethernet8\", 90.0), (\"Ethernet1\", 85.0), (\"Ethernet4\", 80.0)])\ncheck(\"empty input\", hot_links([]), [])\n",
+     "hints": [
+      "Run it first and read the last line of the traceback. Fix one bug, run again.",
+      "There are seven bugs: the slice that drops a real row, strings never converted to numbers (so <code>max</code> compares text), <code>&gt;</code> where it should be <code>&gt;=</code>, rounding to 0 decimals, sorting by name not by percent, no stripping of spaces, and no protection against bad rows (ValueError, ZeroDivisionError, wrong field count)."
+     ]
+    },
+    {
+     "id": "lab-inventory",
+     "title": "Validate an inventory CSV",
+     "prompt": "<p>Write <code>validate_inventory(path)</code> for <code>inventory.csv</code>. Return a list of <code>(line_number, message)</code> tuples in file order, where the header is line 1. Flag:</p>\n<ul><li>a missing or invalid <code>mgmt_ip</code> (use the <code>ipaddress</code> module)</li>\n<li>a <code>vlan</code> that isn't an integer from 1 to 4094</li>\n<li>a duplicate <code>hostname</code> or a duplicate <code>mgmt_ip</code> (mention the line it was first seen on)</li></ul>\n<p>If the file doesn't exist, return <code>[(0, \"...not found...\")]</code> instead of a traceback. The tests check line numbers and a keyword in each message, so word the messages however you like.</p>",
+     "files": {
+      "inventory.csv": "hostname,mgmt_ip,vlan\nleaf1,10.0.0.11,100\nleaf2,10.0.0.12,100\nleaf3,10.0.0.312,100\nleaf4,10.0.0.14,5000\nleaf2,10.0.0.15,100\nleaf6,10.0.0.11,100\nleaf7,,100\n"
+     },
+     "starter": "import csv\nimport ipaddress\n\n\ndef validate_inventory(path):\n    errors = []\n    # your code here\n    return errors\n\n\nfor line_no, msg in validate_inventory(\"inventory.csv\"):\n    print(f\"line {line_no}: {msg}\")\n",
+     "solution": "import csv\nimport ipaddress\n\n\ndef validate_inventory(path):\n    errors = []\n    seen_host, seen_ip = {}, {}\n    try:\n        f = open(path, newline=\"\")\n    except FileNotFoundError:\n        return [(0, f\"inventory file not found: {path}\")]\n    with f:\n        reader = csv.DictReader(f)\n        for row in reader:\n            n = reader.line_num\n            host = (row.get(\"hostname\") or \"\").strip()\n            ip = (row.get(\"mgmt_ip\") or \"\").strip()\n            vlan = (row.get(\"vlan\") or \"\").strip()\n\n            if not ip:\n                errors.append((n, \"missing mgmt_ip\"))\n            else:\n                try:\n                    ipaddress.ip_address(ip)\n                except ValueError:\n                    errors.append((n, f\"invalid mgmt_ip '{ip}'\"))\n                else:\n                    if ip in seen_ip:\n                        errors.append((n, f\"duplicate mgmt_ip '{ip}' (first seen line {seen_ip[ip]})\"))\n                    else:\n                        seen_ip[ip] = n\n\n            if not vlan.isdigit() or not 1 <= int(vlan) <= 4094:\n                errors.append((n, f\"vlan '{vlan}' out of range 1-4094\"))\n\n            if host in seen_host:\n                errors.append((n, f\"duplicate hostname '{host}' (first seen line {seen_host[host]})\"))\n            else:\n                seen_host[host] = n\n    return errors\n\n\nfor line_no, msg in validate_inventory(\"inventory.csv\"):\n    print(f\"line {line_no}: {msg}\")\n",
+     "checks": "got = validate_inventory(\"inventory.csv\")\ncheck(\"lines flagged\", [n for n, _ in got], [4, 5, 6, 7, 8])\nkw = {4: \"ip\", 5: \"vlan\", 6: \"hostname\", 7: \"ip\", 8: \"ip\"}\ncheck(\"right keyword on each line\", all(kw[n] in m.lower() for n, m in got if n in kw), True)\ncheck(\"dup mentions first line\", any(n == 6 and \"3\" in m for n, m in got), True)\nmissing = validate_inventory(\"no_such_file.csv\")\ncheck(\"missing file handled\", len(missing) == 1 and missing[0][0] == 0 and \"not found\" in missing[0][1].lower(), True)\n",
+     "hints": [
+      "Read the file with csv.DictReader so each row is a dict keyed by the header.",
+      "<code>csv.DictReader</code> gives you <code>reader.line_num</code> after each row. Keep two dicts, <code>seen_host</code> and <code>seen_ip</code>, mapping a value to the line it first appeared on. Wrap <code>open()</code> in <code>try/except FileNotFoundError</code>."
+     ]
+    },
+    {
+     "id": "lab-overlap",
+     "title": "Overlapping subnets",
+     "prompt": "<p>Given a list of <code>(interface, \"ip/prefix\")</code> pairs, write <code>find_overlaps(entries)</code> that returns every pair of interfaces whose <em>networks</em> overlap. Each pair is a sorted tuple and the whole list is sorted. Entries that aren't valid addresses are ignored, but <code>bad_entries(entries)</code> should return their interface names so the operator knows.</p>",
+     "files": {},
+     "starter": "import ipaddress\n\nENTRIES = [\n    (\"Ethernet1\", \"10.1.1.1/31\"),\n    (\"Ethernet2\", \"10.1.1.3/31\"),\n    (\"Vlan10\", \"192.168.10.1/24\"),\n    (\"Vlan20\", \"192.168.10.129/25\"),\n    (\"Loopback0\", \"10.0.0.1/32\"),\n    (\"Vlan30\", \"192.168.30.1/24\"),\n    (\"Ethernet9\", \"10.1.1.0/31\"),\n    (\"Ethernet10\", \"300.1.1.1/24\"),\n]\n\n\ndef find_overlaps(entries):\n    # your code here\n    return []\n\n\ndef bad_entries(entries):\n    # your code here\n    return []\n\n\nprint(find_overlaps(ENTRIES))\nprint(\"bad:\", bad_entries(ENTRIES))\n",
+     "solution": "import ipaddress\nfrom itertools import combinations\n\n\ndef _parse(entries):\n    good, bad = [], []\n    for name, addr in entries:\n        try:\n            good.append((name, ipaddress.ip_interface(addr).network))\n        except ValueError:\n            bad.append(name)\n    return good, bad\n\n\ndef find_overlaps(entries):\n    good, _ = _parse(entries)\n    pairs = []\n    for (a, net_a), (b, net_b) in combinations(good, 2):\n        if net_a.overlaps(net_b):\n            pairs.append(tuple(sorted((a, b))))\n    return sorted(pairs)\n\n\ndef bad_entries(entries):\n    return _parse(entries)[1]\n\n\nENTRIES = [\n    (\"Ethernet1\", \"10.1.1.1/31\"),\n    (\"Ethernet2\", \"10.1.1.3/31\"),\n    (\"Vlan10\", \"192.168.10.1/24\"),\n    (\"Vlan20\", \"192.168.10.129/25\"),\n    (\"Loopback0\", \"10.0.0.1/32\"),\n    (\"Vlan30\", \"192.168.30.1/24\"),\n    (\"Ethernet9\", \"10.1.1.0/31\"),\n    (\"Ethernet10\", \"300.1.1.1/24\"),\n]\n\n\nprint(find_overlaps(ENTRIES))\nprint(\"bad:\", bad_entries(ENTRIES))\n",
+     "checks": "check(\"overlaps\", find_overlaps(ENTRIES), [(\"Ethernet1\", \"Ethernet9\"), (\"Vlan10\", \"Vlan20\")])\ncheck(\"bad entries\", bad_entries(ENTRIES), [\"Ethernet10\"])\ncheck(\"no overlaps\", find_overlaps([(\"a\", \"10.0.0.1/30\"), (\"b\", \"10.0.0.5/30\")]), [])\n",
+     "hints": [
+      "ipaddress can turn \"10.1.1.1/31\" into the network it sits in.",
+      "<code>ipaddress.ip_interface(\"10.1.1.1/31\").network</code> gives the network; <code>net_a.overlaps(net_b)</code> does the test. <code>itertools.combinations(items, 2)</code> gives every pair once."
+     ]
+    },
+    {
+     "id": "lab-arpmac",
+     "title": "Where is this host plugged in? (ARP + MAC join)",
+     "prompt": "<p><code>arp.txt</code> maps IPs to MACs; <code>mac.txt</code> maps MACs to ports. Write <code>locate(arp_text, mac_text)</code> returning a dict of <code>ip &rarr; port</code> for every ARP entry whose MAC is learned on an <strong>Ethernet</strong> port (skip entries learned only on Port-Channels or the CPU).</p>\n<p>The two outputs format MACs differently (<code>0050.56aa.0001</code> vs <code>00:50:56:aa:00:01</code>). Normalize before you compare.</p>",
+     "files": {
+      "arp.txt": "Address         Age (sec)  Hardware Addr   Interface\n10.10.10.11       0:01:12  0050.56aa.0001  Vlan10, Ethernet3\n10.10.10.12       0:00:40  0050.56aa.0002  Vlan10, Ethernet4\n10.10.10.13       0:02:03  0050.56aa.0003  Vlan10, Port-Channel10\n10.10.20.21       0:00:05  0050.56bb.0021  Vlan20, Ethernet5\n10.10.20.99             -  0050.56bb.0099  Vlan20, not learned\n",
+      "mac.txt": "          Mac Address Table\n------------------------------------------------------------------\nVlan    Mac Address            Type        Ports      Moves   Last Move\n----    -----------            ----        -----      -----   ---------\n  10    00:50:56:aa:00:01      DYNAMIC     Et3        1       0:01:10 ago\n  10    00:50:56:AA:00:02      DYNAMIC     Et4        1       0:00:39 ago\n  10    00:50:56:aa:00:03      DYNAMIC     Po10       2       0:02:01 ago\n  20    00:50:56:bb:00:21      DYNAMIC     Et5        1       0:00:04 ago\n   1    00:1c:73:00:00:01      STATIC      CPU\nTotal Mac Addresses for this criterion: 5\n"
+     },
+     "starter": "def normalize_mac(mac):\n    # turn any format into 12 lowercase hex digits\n    return mac\n\n\ndef locate(arp_text, mac_text):\n    result = {}\n    # your code here\n    return result\n\n\nprint(locate(open(\"arp.txt\").read(), open(\"mac.txt\").read()))\n",
+     "solution": "def normalize_mac(mac):\n    return mac.lower().replace(\".\", \"\").replace(\":\", \"\").replace(\"-\", \"\")\n\n\ndef locate(arp_text, mac_text):\n    mac_to_port = {}\n    for line in mac_text.splitlines():\n        f = line.split()\n        if len(f) >= 4 and f[0].isdigit() and f[3].startswith(\"Et\"):\n            mac_to_port[normalize_mac(f[1])] = f[3]\n\n    result = {}\n    for line in arp_text.splitlines()[1:]:\n        f = line.split()\n        if len(f) < 3:\n            continue\n        port = mac_to_port.get(normalize_mac(f[2]))\n        if port:\n            result[f[0]] = port\n    return result\n\n\nprint(locate(open(\"arp.txt\").read(), open(\"mac.txt\").read()))\n",
+     "checks": "got = locate(open(\"arp.txt\").read(), open(\"mac.txt\").read())\ncheck(\"located hosts\", got, {\"10.10.10.11\": \"Et3\", \"10.10.10.12\": \"Et4\", \"10.10.20.21\": \"Et5\"})\ncheck(\"normalize dotted\", normalize_mac(\"0050.56AA.0001\"), normalize_mac(\"00:50:56:aa:00:01\"))\n",
+     "hints": [
+      "The same MAC is written two ways. Make both into one format before comparing.",
+      "<code>normalize_mac</code>: lowercase, then drop every <code>.</code>, <code>:</code> and <code>-</code>. Build <code>mac_to_port</code> from mac.txt rows that have at least 4 fields and a port starting with <code>Et</code>, then walk arp.txt."
+     ]
+    }
+   ],
    "quiz": []
   }
  ],

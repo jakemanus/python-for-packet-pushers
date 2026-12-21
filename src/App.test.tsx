@@ -358,3 +358,41 @@ describe('App: Google sign-in', () => {
     expect(screen.queryByRole('button', { name: /continue with google/i })).not.toBeInTheDocument()
   })
 })
+
+describe('App: boss labs', () => {
+  const lab = (id: string, title: string) => ({
+    id, title, prompt: `<p>Do ${title}</p>`, files: { 'status.txt': 'Et1 up\n' }, starter: 'x = 0', solution: 'x = 1', checks: '', hints: [],
+  })
+  const withLabs: Course = {
+    ...course,
+    units: [course.units[0], { id: 'automation', title: 'Automation', host: 'auto-01', lessons: [], labs: [lab('lab-a', 'Interface status'), lab('lab-b', 'BGP summary')] }],
+  }
+  const accessDone = async (store: MemoryStore) => {
+    await store.append({ id: 'e1', type: 'lesson_completed', at: '2026-12-20T15:00:00Z', lessonId: 'acc-l01' })
+    await store.append({ id: 'e2', type: 'lesson_completed', at: '2026-12-20T15:10:00Z', lessonId: 'acc-l02' })
+    await store.append({ id: 'e3', type: 'goal_set', at: '2026-12-20T15:10:00Z', goal: 80 })
+  }
+
+  it('the labs stay locked until the unit below is done', async () => {
+    render(<App load={async () => withLabs} openStore={async () => new MemoryStore()} makeRunner={fakeRunner} />)
+    await userEvent.click(await screen.findByRole('button', { name: /automation, locked/i }))
+    expect(screen.getByText(/finish access to unlock/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /interface status/i })).not.toBeInTheDocument()
+  })
+
+  it('once open, offers the next lab; clearing it saves the lab, celebrates +50 XP and moves on', async () => {
+    const store = new MemoryStore()
+    await accessDone(store)
+    render(<App load={async () => withLabs} openStore={async () => store} makeRunner={fakeRunner} clock={() => new Date('2026-12-21T15:00:00Z')} />)
+    await userEvent.click(await screen.findByRole('button', { name: /boss lab: interface status/i }))
+    expect(screen.getByText('status.txt')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /run checks/i }))
+    await userEvent.click(await screen.findByRole('button', { name: /back to the map/i }))
+    const dialog = screen.getByRole('dialog', { name: /lab cleared/i })
+    expect(dialog).toHaveTextContent(/\+50 XP/)
+    while (screen.queryByRole('dialog')) await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /continue/i }))
+    expect((await store.all()).at(-1)).toMatchObject({ type: 'lab_completed', labId: 'lab-a' })
+    expect(screen.getByRole('listitem', { name: /interface status, cleared/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /boss lab: bgp summary/i })).toBeInTheDocument()
+  })
+})

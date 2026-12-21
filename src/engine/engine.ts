@@ -2,7 +2,7 @@
 // No UI, no storage, no clock reads. This is the main test seam (see CLAUDE.md).
 import { RANKS, XP } from './config'
 
-export type CourseOutline = { units: { id: string; lessons: { id: string }[] }[] }
+export type CourseOutline = { units: { id: string; lessons: { id: string }[]; labs?: { id: string }[] }[] }
 
 type Base = { id: string; at: string } // id is unique per event (dedup across devices); at is ISO time
 export type StepAnswered = Base & {
@@ -12,7 +12,7 @@ export type StepAnswered = Base & {
 }
 export type LessonCompleted = Base & { type: 'lesson_completed'; lessonId: string }
 export type GoalSet = Base & { type: 'goal_set'; goal: number }
-export type LabCompleted = Base & { type: 'lab_completed'; labId: string }
+export type LabCompleted = Base & { type: 'lab_completed'; labId: string; /** cleared after the answer was shown */ help?: 'answer' }
 export type ReviewAnswered = Base & { type: 'review_answered'; cardId: string; correct: boolean }
 export type ReviewSessionCompleted = Base & { type: 'review_session_completed' }
 /** Passed a unit's test-out quiz: its lessons count as done, without lesson bonuses. */
@@ -27,6 +27,8 @@ export type Progress = {
   completedLessons: Set<string>
   units: Record<string, UnitStatus>
   nextLesson: { unitId: string; lessonId: string } | null
+  /** The first lab not yet cleared in an open unit, once no lesson is waiting. */
+  nextLab: { unitId: string; labId: string } | null
   /** Steps whose answer had to be shown: they go into spaced review (#10). */
   needsReview: Set<string>
   labsDone: Set<string>
@@ -60,7 +62,7 @@ export function ledger(events: ProgressEvent[]): { event: ProgressEvent; xp: num
       xp = XP.reviewSession
     } else if (e.type === 'lab_completed' && !labs.has(e.labId)) {
       labs.add(e.labId)
-      xp = XP.lab
+      xp = e.help === 'answer' ? Math.floor(XP.lab * XP.shownAnswerShare) : XP.lab
     }
     out.push({ event: e, xp })
   }
@@ -88,19 +90,25 @@ export function progress(course: CourseOutline, events: ProgressEvent[]): Progre
 
   const units: Record<string, UnitStatus> = {}
   let nextLesson: Progress['nextLesson'] = null
+  let nextLab: Progress['nextLab'] = null
   let previousDone = true
   for (const unit of course.units) {
-    const done = unit.lessons.length > 0 && unit.lessons.every((l) => completedLessons.has(l.id))
-    const status: UnitStatus = done ? 'done' : previousDone && unit.lessons.length > 0 ? 'current' : 'locked'
+    const labs = unit.labs ?? []
+    const empty = unit.lessons.length === 0 && labs.length === 0
+    const done = !empty && unit.lessons.every((l) => completedLessons.has(l.id)) && labs.every((l) => labsDone.has(l.id))
+    const status: UnitStatus = done ? 'done' : previousDone && !empty ? 'current' : 'locked'
     units[unit.id] = status
-    if (!nextLesson && status === 'current') {
-      const next = unit.lessons.find((l) => !completedLessons.has(l.id))
-      if (next) nextLesson = { unitId: unit.id, lessonId: next.id }
+    if (status === 'current') {
+      const lesson = unit.lessons.find((l) => !completedLessons.has(l.id))
+      if (!nextLesson && lesson) nextLesson = { unitId: unit.id, lessonId: lesson.id }
+      const lab = labs.find((l) => !labsDone.has(l.id))
+      if (!nextLab && !lesson && lab) nextLab = { unitId: unit.id, labId: lab.id }
     }
     previousDone = done
   }
+  if (nextLesson) nextLab = null
 
-  return { xp, completedLessons, units, nextLesson, needsReview, labsDone, rank: rankFor(xp, units, labsDone.size) }
+  return { xp, completedLessons, units, nextLesson, nextLab, needsReview, labsDone, rank: rankFor(xp, units, labsDone.size) }
 }
 
 function rankFor(xp: number, units: Record<string, UnitStatus>, labs: number): Rank {
