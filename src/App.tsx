@@ -146,6 +146,7 @@ export default function App({
       <LessonPlayer
         lesson={playing}
         quiz={Boolean(before?.quiz)}
+        clock={clock}
         runner={runner}
         record={playRecord?.fn ?? record}
         onDone={() => {
