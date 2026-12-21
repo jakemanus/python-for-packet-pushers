@@ -29,9 +29,9 @@ LESSON = Lesson(
         ),
         Predict(
             id="acc-l02-predict",
-            prompt="What does this print?",
-            code='status = "  Connected "\nprint(status.strip().lower())',
-            options=["connected", "  connected ", "Connected", "CONNECTED"],
+            prompt="What does this print? repr() shows the quotes, so you can see any spaces.",
+            code='status = "  Connected "\nprint(repr(status.strip().lower()))',
+            options=["'connected'", "'  connected '", "'Connected'", "'CONNECTED'"],
             answer=0,
         ),
         TapFill(

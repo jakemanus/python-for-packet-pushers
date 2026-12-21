@@ -226,7 +226,8 @@ describe('App: daily review', () => {
     const done = await screen.findByRole('dialog', { name: /review done/i })
     expect(done).toHaveTextContent('+15 XP')
     const types = (await store.all()).map((e) => e.type)
-    expect(types.slice(-2)).toEqual(['review_answered', 'review_session_completed'])
+    // the test clock is frozen, so both events share a timestamp: check what was saved, not its order
+    expect(types.filter((t) => t.startsWith('review_')).sort()).toEqual(['review_answered', 'review_session_completed'])
     await userEvent.click(within(done).getByRole('button', { name: /continue/i }))
     expect(screen.queryByRole('button', { name: /review:/i })).not.toBeInTheDocument()
   })

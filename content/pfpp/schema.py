@@ -223,6 +223,9 @@ def _validate_step(step):
     elif isinstance(step, Predict):
         if not 0 <= step.answer < len(step.options):
             _fail(sid, "answer index out of range")
+        shown = [" ".join(o.split()) for o in step.options]  # how options look once rendered
+        if len(set(shown)) != len(shown):
+            _fail(sid, "two options look the same on screen (they differ only in spaces)")
         result = _check_runnable(sid, "code", step.code, "", setup=step.setup)
         if result["stdout"].strip() != step.options[step.answer].strip():
             _fail(sid, f"real output {result['stdout'].strip()!r} is not option {step.answer}")

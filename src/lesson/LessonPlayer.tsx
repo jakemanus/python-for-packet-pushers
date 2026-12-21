@@ -18,12 +18,14 @@ type Props = {
   onExit: () => void
   /** A test-out quiz: a missed question is not asked again. */
   quiz?: boolean
+  /** When things happen, for the event log; the app passes its clock so days line up with the streak. */
+  clock?: () => Date
 }
 
 const newId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`)
-const now = () => new Date().toISOString()
 
-export function LessonPlayer({ lesson, runner, record, onDone, onExit, quiz = false }: Props) {
+export function LessonPlayer({ lesson, runner, record, onDone, onExit, quiz = false, clock = () => new Date() }: Props) {
+  const now = () => clock().toISOString()
   // A queue of step indexes: a missed tap step goes back on the end, so it comes up again later.
   const [queue, setQueue] = useState(() => lesson.steps.map((_, i) => i))
   const [pos, setPos] = useState(0)
@@ -61,7 +63,7 @@ export function LessonPlayer({ lesson, runner, record, onDone, onExit, quiz = fa
       break
     case 'code':
       body = (
-        <Code key={key} step={step} lessonId={lesson.id} runner={runner} record={record} onNext={next} last={last} finishLabel={finishLabel} firstTry={!missed.has(step.id)} />
+        <Code key={key} step={step} lessonId={lesson.id} runner={runner} record={record} onNext={next} last={last} finishLabel={finishLabel} now={now} firstTry={!missed.has(step.id)} />
       )
       break
     case 'predict':
@@ -184,10 +186,11 @@ type CodeProps = {
   onNext: () => unknown
   last: boolean
   finishLabel: string
+  now: () => string
   firstTry: boolean
 }
 
-function Code({ step, lessonId, runner, record, onNext, last, finishLabel, firstTry }: CodeProps) {
+function Code({ step, lessonId, runner, record, onNext, last, finishLabel, now, firstTry }: CodeProps) {
   const [code, setCode] = useState(step.starter)
   // The editor can report its last edit in the same tap as Check (Android applies input late), before
   // React re-renders, so Check reads the latest text from here rather than from this render's state.
