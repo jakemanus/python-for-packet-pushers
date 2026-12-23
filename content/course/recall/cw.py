@@ -1,11 +1,11 @@
-"""CoreWeave set: drills shaped like CoreWeave's own prep doc.
+"""Level 5 drills: everyday network automation tasks beyond the core recipe.
 
-Their doc lists: text/log/config processing, checking configs against requirements, incomplete or
+They cover text/log/config processing, checking configs against requirements, incomplete or
 malformed input, exception handling with understandable failures, and debugging short scripts.
 JSON and Jinja2 are extras: common in network automation and cheap to learn.
 
 Task fields used by recall.py:
-  starter  - code he starts from (debug drills give broken code); default is a blank solve()
+  starter  - code the learner starts from (debug drills give broken code); default is a blank solve()
   extra    - more inputs to test (edge cases); the expected answer comes from running the solution
   show_want - print the expected output in the file header (for the Jinja drill)
 """
@@ -108,12 +108,12 @@ def solve(text):
 """,
         extra=['{"devices": [', '{"devices": [{"hostname": "x"}]}'],
         hints=[
-            "Bad JSON makes json.loads raise json.JSONDecodeError. Catch it with try/except, just like int() and ValueError in lesson 10.",
+            "Bad JSON makes json.loads raise json.JSONDecodeError. Catch it with try/except, just like int() and ValueError in the file-reading lesson.",
             "    try:\n        data = json.loads(text)\n    except json.JSONDecodeError as e:\n"
             "        print(\"Could not read the inventory JSON:\", e)\n        return None",
             "Then loop over data[\"devices\"]. oob1 has no role, so use dev.get(\"role\") instead of dev[\"role\"].",
             "Step 5 code:\n        if dev.get(\"role\") == \"spine\":\n            results.append(dev[\"hostname\"])",
-            "Interview line: \"I print what went wrong and return None so the caller can decide, instead of crashing with a traceback.\"",
+            "Why this way: printing what went wrong and returning None lets the caller decide what to do, instead of crashing with a traceback.",
         ],
         solution='''import json
 
@@ -148,8 +148,8 @@ aaa authentication login default group tacacs+ local
             "    required = [\"ntp server\", \"logging host\", \"aaa authentication\", \"snmp-server\", \"spanning-tree mode\"]",
             "Simple first version: loop over the requirements (not the lines) and check each one against the whole config with  in.",
             "Step 5 code:\n    for req in required:\n        if req not in text:\n            results.append(req)",
-            "Say the limit out loud: \"req in text would also match a comment like '! ntp server' or 'no ntp server'. "
-            "Next I'd check that some line actually starts with it.\" That's the 'simple solution, then improve' move they ask for.",
+            "Know the limit: req in text would also match a comment like '! ntp server' or 'no ntp server'. "
+            "A stricter version checks that some line actually starts with it. Get the simple version working first, then improve it.",
         ],
         solution='''def solve(text):
     required = ["ntp server", "logging host", "aaa authentication", "snmp-server", "spanning-tree mode"]
@@ -216,7 +216,7 @@ Et5     9214    up
             "Broken line 2, Et3: int(\"jumbo\") raises ValueError. Wrap it:\n"
             "        try:\n            mtu = int(parts[1])\n        except ValueError:\n            results[\"malformed\"].append(parts[0])\n            continue",
             "Then the normal check:\n        if mtu != 9214:\n            results[\"mismatch\"].append(parts[0])",
-            "Interview line: \"A bad row shouldn't stop the whole report. I collect it so the operator can see what to fix.\"",
+            "Why this way: one bad row shouldn't stop the whole report. Collecting it shows the operator what to fix.",
         ],
         solution='''def solve(text):
     results = {"mismatch": [], "malformed": []}

@@ -31,11 +31,11 @@ LESSON = Lesson(
         Explain(
             id="dist-l05-explain",
             body=(
-                "<p>In an interview pad the input is usually a file or a string already there. To read a file:</p>"
+                "<p>Device output is often saved to a file first, so your script needs to read it back in:</p>"
                 "<pre><code>with open(\"status.txt\") as f:\n    text = f.read()</code></pre>"
                 "<p>Now <code>text</code> is one big string and the core pattern applies. <code>with</code> closes the file for you when the block ends.</p>"
                 "<p><b>Bad values:</b> <code>int(\"routed\")</code> crashes with <code>ValueError</code>. A <code>try</code> / <code>except</code> catches the "
-                "crash and lets you decide what to do instead. Interviewers love asking \"what if the input is bad?\", and this is the answer.</p>"
+                "crash and lets you decide what to do instead. Real device output is messy, so good scripts plan for it.</p>"
             ),
             example=(
                 "def to_int(value):\n"

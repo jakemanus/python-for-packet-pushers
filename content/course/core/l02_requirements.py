@@ -9,13 +9,13 @@ LESSON = Lesson(
         Explain(
             id="core-l02-explain",
             body=(
-                "<p>\"Check a configuration file for required settings and report discrepancies.\" The trick is to "
+                "<p>Does this switch have every setting your standard requires? That's a config compliance check. The trick is to "
                 "<b>loop over the requirements, not the lines</b>. For each requirement, ask \"is it there?\" and collect the ones that aren't.</p>"
                 "<ul><li><code>\"ntp server\" in config</code> is True if that text appears anywhere in the config.</li>"
                 "<li><code>not in</code> is the opposite: <code>if req not in config:</code></li></ul>"
                 "<p><b>Simple first, then improve.</b> <code>in</code> on the whole config also matches a comment like "
                 "<code>! ntp server old</code>. The stricter version checks that some line actually <i>starts</i> with the requirement. "
-                "Say that limit out loud even if you only write the simple version.</p>"
+                "If you ship the simple version, leave a comment noting that limit.</p>"
             ),
             example=(
                 'config = """hostname leaf1\nntp server 10.0.0.50\n! logging host was removed"""\n'
@@ -55,7 +55,7 @@ LESSON = Lesson(
                 Variant(code="missing = [line for line in config.splitlines() if line not in required]", same=False,
                         why="This loops over the config lines instead of the requirements, so it answers a different question."),
             ],
-            when_to_use="Loop over what's required. Start with the simple in check, then mention or write the startswith version.",
+            when_to_use="Loop over what's required. Start with the simple in check, then tighten it to the startswith version.",
         ),
         Code(
             id="core-l02-code",

@@ -339,7 +339,7 @@ ex(
     skill="Debugging and error handling",
     minutes=15,
     prompt="""<p>A teammate wrote <code>hot_links(rows)</code>. It's supposed to return interfaces whose <code>max(in, out) / speed</code> is <strong>at or above 80%</strong>, as <code>(interface, percent)</code> tuples with percent rounded to 1 decimal, <strong>busiest first</strong>. Rows have no header. Rows with missing, non-numeric or extra/too few fields, or a speed of 0, should be skipped, not crash the script.</p>
-<p>It fails on almost every count. Run it, read the traceback, and fix it one bug at a time. Say each bug out loud as you find it, the way you would in the interview.</p>""",
+<p>It fails on almost every count. Run it, read the traceback, and fix it one bug at a time. Before you change each line, be sure you can explain what's wrong with it.</p>""",
     files={"util.csv": """Ethernet1,85000,40000,100000
 Ethernet2,79000,10,100000
 Ethernet3,9500,9900,10000

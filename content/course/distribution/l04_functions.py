@@ -9,13 +9,13 @@ LESSON = Lesson(
         Explain(
             id="dist-l04-explain",
             body=(
-                "<p>Every interview task says \"write a function\": <code>parse_status(text)</code>, <code>needs_attention(rows)</code>. "
+                "<p>Useful scripts are built from small functions: <code>parse_status(text)</code>, <code>needs_attention(rows)</code>. "
                 "A function is a named block of code that takes inputs and <b>returns</b> an answer.</p>"
                 "<ul><li><code>def name(inputs):</code> starts it, ending in a colon. The body is indented.</li>"
                 "<li><code>return value</code> hands the answer back and ends the function.</li>"
                 "<li>You call it by name: <code>is_bad(\"errdisabled\")</code>.</li></ul>"
-                "<p><b>Return vs print, the big one:</b> <code>print</code> only shows text to a human. Tests call your function and look at what it "
-                "<i>returns</i>. A function that prints the right answer but returns nothing hands back <code>None</code> and fails.</p>"
+                "<p><b>Return vs print, the big one:</b> <code>print</code> only shows text to a human. The rest of your script can only use what the function "
+                "<i>returns</i>. A function that prints the right answer but returns nothing hands back <code>None</code>, and the checks here will fail it.</p>"
             ),
             example=(
                 "def is_bad(status):\n"
