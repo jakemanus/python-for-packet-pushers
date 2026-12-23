@@ -9,7 +9,7 @@ LESSON = Lesson(
         Explain(
             id="dist-l06-explain",
             body=(
-                "<p>Part of the test is debugging a broken script. Read a traceback <b>from the bottom up</b>: the last line names the error, "
+                "<p>Sooner or later you'll have to fix a broken script, yours or a teammate's. Read a traceback <b>from the bottom up</b>: the last line names the error, "
                 "the line above it shows the line number and the code that crashed.</p>"
                 "<ul><li><code>IndexError</code>: the list is shorter than you thought, often a blank line split into <code>[]</code>.</li>"
                 "<li><code>KeyError</code>: that key isn't in the dict. Use <code>.get()</code>.</li>"

@@ -14,7 +14,7 @@ LESSON = Lesson(
                 "Read it as \"take the count so far (0 if new), add one\".</li>"
                 "<li><b>Counter</b> does the same in one line: <code>from collections import Counter</code>, then <code>Counter(my_list)</code>. "
                 "<code>.most_common(1)</code> gives the top one.</li></ul>"
-                "<p><code>sorted(my_list)</code> gives a sorted copy. Tests often expect sorted output so the answer doesn't depend on input order.</p>"
+                "<p><code>sorted(my_list)</code> gives a sorted copy. Sort your output so two runs of a report are easy to compare, whatever order the input came in.</p>"
             ),
             example=(
                 'statuses = ["connected", "notconnect", "connected", "errdisabled", "connected"]\n'
@@ -69,7 +69,7 @@ LESSON = Lesson(
                 Variant(code="counts = {}\nfor port in downs:\n    counts[port] = 1", same=False,
                         why="This only records that each port appeared, so Et5 ends up 1, not 2."),
             ],
-            when_to_use="Counter is the quickest in real scripts. Know the .get(x, 0) + 1 version too: interviewers like to see it written out.",
+            when_to_use="Counter is the quickest in real scripts. Know the .get(x, 0) + 1 version too: you'll meet it in plenty of existing scripts.",
         ),
         Code(
             id="dist-l03-code",

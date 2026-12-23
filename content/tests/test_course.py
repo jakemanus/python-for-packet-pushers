@@ -51,3 +51,9 @@ def test_every_unit_with_lessons_has_a_test_out_quiz():
         if unit["lessons"]:
             assert len(unit["quiz"]) >= 4, unit["id"]
             assert any(s["type"] == "code" for s in unit["quiz"]), unit["id"]
+
+
+def test_the_course_speaks_to_any_network_engineer_not_an_interview_candidate():
+    text = export(COURSE).lower()
+    for phrase in ("interview", "coreweave", "coderpad", "out loud", "part of the test"):
+        assert phrase not in text, phrase

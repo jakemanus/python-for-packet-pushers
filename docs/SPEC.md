@@ -47,7 +47,7 @@ I'm a network engineer learning Python. Apps like Mimo and Brilliant are fun and
 24. As a learner, I want hints revealed one at a time, so that I get just enough help.
 25. As a learner, I want to see the answer after I've tried, so that I'm never stuck.
 26. As a learner, I want `print()` output and Python errors shown in a console panel, so that I learn to read tracebacks.
-27. As a learner, I want the 8 practice labs (interface status, BGP, config audit, logs, debug, inventory, overlap, ARP/MAC) as longer "lab" challenges, so that I practice interview-sized problems.
+27. As a learner, I want the 8 practice labs (interface status, BGP, config audit, logs, debug, inventory, overlap, ARP/MAC) as longer "lab" challenges, so that I practice realistic, whole-task problems.
 28. As a learner on a PC, I want the editor to feel like a normal coding editor, so that longer sessions are comfortable.
 
 ### Motivation

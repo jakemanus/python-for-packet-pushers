@@ -44,7 +44,7 @@ LESSON = Lesson(
         Explain(
             id="core-l04-explain",
             body=(
-                "<p>Almost every bug in this kind of code is one of five. Learn their <b>symptoms</b> so you can name them fast:</p>"
+                "<p>Almost every bug in this kind of code is one of five. Learn their <b>symptoms</b> so you can spot them fast:</p>"
                 "<ul><li><b>Blank lines not skipped</b>, or <code>builtin_function_or_method</code> in an error: missing <code>()</code>, like <code>line.strip</code>.</li>"
                 "<li><b>Empty result, no error:</b> the skip check throws everything away. Often <code>text</code> where it should say <code>line</code>.</li>"
                 "<li><b>Only the first item comes back:</b> <code>return</code> is indented inside the loop.</li>"

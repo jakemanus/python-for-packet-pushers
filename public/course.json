@@ -589,7 +589,7 @@
      "steps": [
       {
        "id": "dist-l01-explain",
-       "body": "<p>This is the heart of the interview. Real CLI output has a header line and blank lines you must skip.</p><ul><li><code>continue</code> skips the rest of this loop turn and moves to the next line.</li><li><code>if not line.strip():</code> is True for a blank line.</li><li><b>Unpacking:</b> <code>port, status = line.split()</code> puts two words straight into two variables.</li></ul><p>The recipe you'll reuse over and over: 1. empty result list, 2. loop over <code>text.splitlines()</code>, 3. skip blanks and the header, 4. split into fields, 5. if it's interesting, append it.</p>",
+       "body": "<p>This is the heart of most network scripts. Real CLI output has a header line and blank lines you must skip.</p><ul><li><code>continue</code> skips the rest of this loop turn and moves to the next line.</li><li><code>if not line.strip():</code> is True for a blank line.</li><li><b>Unpacking:</b> <code>port, status = line.split()</code> puts two words straight into two variables.</li></ul><p>The recipe you'll reuse over and over: 1. empty result list, 2. loop over <code>text.splitlines()</code>, 3. skip blanks and the header, 4. split into fields, 5. if it's interesting, append it.</p>",
        "example": "text = \"\"\"Port   Status\nEt1    connected\n\nEt2    notconnect\"\"\"\nbad = []\nfor line in text.splitlines():\n    if not line.strip() or line.startswith(\"Port\"):\n        continue\n    port, status = line.split()\n    if status != \"connected\":\n        bad.append(port)\nprint(bad)\n",
        "type": "explain",
        "example_output": "['Et2']\n"
@@ -676,7 +676,7 @@
      "steps": [
       {
        "id": "dist-l02-explain",
-       "body": "<p>A <b>dictionary</b> (dict) maps a key to a value, exactly like a MAC table maps a MAC to a port. Curly braces, <code>key: value</code> pairs.</p><ul><li><code>table[\"aa:bb...\"]</code> looks a key up. If the key isn't there you get a <code>KeyError</code>.</li><li><code>table.get(key, \"unknown\")</code> looks it up safely, giving <code>\"unknown\"</code> when it's missing.</li><li><code>table[key] = value</code> adds or overwrites an entry.</li><li><code>for key, value in table.items():</code> loops over every pair.</li></ul><p>Tasks often ask for \"a list of dicts\", one per interface, like <code>{\"port\": \"Et3\", \"status\": \"notconnect\"}</code>. That's just a dict per row, appended to a list.</p>",
+       "body": "<p>A <b>dictionary</b> (dict) maps a key to a value, exactly like a MAC table maps a MAC to a port. Curly braces, <code>key: value</code> pairs.</p><ul><li><code>table[\"aa:bb...\"]</code> looks a key up. If the key isn't there you get a <code>KeyError</code>.</li><li><code>table.get(key, \"unknown\")</code> looks it up safely, giving <code>\"unknown\"</code> when it's missing.</li><li><code>table[key] = value</code> adds or overwrites an entry.</li><li><code>for key, value in table.items():</code> loops over every pair.</li></ul><p>Scripts often build \"a list of dicts\", one per interface, like <code>{\"port\": \"Et3\", \"status\": \"notconnect\"}</code>. That's just a dict per row, appended to a list.</p>",
        "example": "mac_table = {\"aa:bb:cc:00:00:01\": \"Et3\", \"aa:bb:cc:00:00:02\": \"Et5\"}\nprint(mac_table[\"aa:bb:cc:00:00:01\"])\nmac_table[\"aa:bb:cc:00:00:03\"] = \"Et7\"\nprint(len(mac_table))\nprint(mac_table.get(\"ff:ff:ff:ff:ff:ff\", \"unknown\"))\nfor mac, port in mac_table.items():\n    print(mac, \"is on\", port)\n",
        "type": "explain",
        "example_output": "Et3\n3\nunknown\naa:bb:cc:00:00:01 is on Et3\naa:bb:cc:00:00:02 is on Et5\naa:bb:cc:00:00:03 is on Et7\n"
@@ -775,7 +775,7 @@
      "steps": [
       {
        "id": "dist-l03-explain",
-       "body": "<p>\"Which interfaces flapped more than twice?\" is a counting question. Two ways:</p><ul><li><b>By hand with a dict:</b> <code>counts[x] = counts.get(x, 0) + 1</code>. Read it as \"take the count so far (0 if new), add one\".</li><li><b>Counter</b> does the same in one line: <code>from collections import Counter</code>, then <code>Counter(my_list)</code>. <code>.most_common(1)</code> gives the top one.</li></ul><p><code>sorted(my_list)</code> gives a sorted copy. Tests often expect sorted output so the answer doesn't depend on input order.</p>",
+       "body": "<p>\"Which interfaces flapped more than twice?\" is a counting question. Two ways:</p><ul><li><b>By hand with a dict:</b> <code>counts[x] = counts.get(x, 0) + 1</code>. Read it as \"take the count so far (0 if new), add one\".</li><li><b>Counter</b> does the same in one line: <code>from collections import Counter</code>, then <code>Counter(my_list)</code>. <code>.most_common(1)</code> gives the top one.</li></ul><p><code>sorted(my_list)</code> gives a sorted copy. Sort your output so two runs of a report are easy to compare, whatever order the input came in.</p>",
        "example": "statuses = [\"connected\", \"notconnect\", \"connected\", \"errdisabled\", \"connected\"]\ncounts = {}\nfor s in statuses:\n    counts[s] = counts.get(s, 0) + 1\nprint(counts)\nfrom collections import Counter\nc = Counter(statuses)\nprint(c[\"connected\"])\nprint(c.most_common(1))\nprint(sorted([\"Et9\", \"Et2\", \"Et5\"]))\n",
        "type": "explain",
        "example_output": "{'connected': 3, 'notconnect': 1, 'errdisabled': 1}\n3\n[('connected', 3)]\n['Et2', 'Et5', 'Et9']\n"
@@ -848,7 +848,7 @@
          "why": "This only records that each port appeared, so Et5 ends up 1, not 2."
         }
        ],
-       "when_to_use": "Counter is the quickest in real scripts. Know the .get(x, 0) + 1 version too: interviewers like to see it written out.",
+       "when_to_use": "Counter is the quickest in real scripts. Know the .get(x, 0) + 1 version too: you'll meet it in plenty of existing scripts.",
        "type": "another_way"
       },
       {
@@ -877,7 +877,7 @@
      "steps": [
       {
        "id": "dist-l04-explain",
-       "body": "<p>Every interview task says \"write a function\": <code>parse_status(text)</code>, <code>needs_attention(rows)</code>. A function is a named block of code that takes inputs and <b>returns</b> an answer.</p><ul><li><code>def name(inputs):</code> starts it, ending in a colon. The body is indented.</li><li><code>return value</code> hands the answer back and ends the function.</li><li>You call it by name: <code>is_bad(\"errdisabled\")</code>.</li></ul><p><b>Return vs print, the big one:</b> <code>print</code> only shows text to a human. Tests call your function and look at what it <i>returns</i>. A function that prints the right answer but returns nothing hands back <code>None</code> and fails.</p>",
+       "body": "<p>Useful scripts are built from small functions: <code>parse_status(text)</code>, <code>needs_attention(rows)</code>. A function is a named block of code that takes inputs and <b>returns</b> an answer.</p><ul><li><code>def name(inputs):</code> starts it, ending in a colon. The body is indented.</li><li><code>return value</code> hands the answer back and ends the function.</li><li>You call it by name: <code>is_bad(\"errdisabled\")</code>.</li></ul><p><b>Return vs print, the big one:</b> <code>print</code> only shows text to a human. The rest of your script can only use what the function <i>returns</i>. A function that prints the right answer but returns nothing hands back <code>None</code>, and the checks here will fail it.</p>",
        "example": "def is_bad(status):\n    return status in [\"notconnect\", \"errdisabled\"]\nprint(is_bad(\"connected\"))\nprint(is_bad(\"errdisabled\"))\ndef show_only(x):\n    print(\"I printed\", x)\nresult = show_only(5)\nprint(result)\n",
        "type": "explain",
        "example_output": "False\nTrue\nI printed 5\nNone\n"
@@ -975,7 +975,7 @@
      "steps": [
       {
        "id": "dist-l05-explain",
-       "body": "<p>In an interview pad the input is usually a file or a string already there. To read a file:</p><pre><code>with open(\"status.txt\") as f:\n    text = f.read()</code></pre><p>Now <code>text</code> is one big string and the core pattern applies. <code>with</code> closes the file for you when the block ends.</p><p><b>Bad values:</b> <code>int(\"routed\")</code> crashes with <code>ValueError</code>. A <code>try</code> / <code>except</code> catches the crash and lets you decide what to do instead. Interviewers love asking \"what if the input is bad?\", and this is the answer.</p>",
+       "body": "<p>Device output is often saved to a file first, so your script needs to read it back in:</p><pre><code>with open(\"status.txt\") as f:\n    text = f.read()</code></pre><p>Now <code>text</code> is one big string and the core pattern applies. <code>with</code> closes the file for you when the block ends.</p><p><b>Bad values:</b> <code>int(\"routed\")</code> crashes with <code>ValueError</code>. A <code>try</code> / <code>except</code> catches the crash and lets you decide what to do instead. Real device output is messy, so good scripts plan for it.</p>",
        "example": "def to_int(value):\n    try:\n        return int(value)\n    except ValueError:\n        return None\nprint(to_int(\"10\"))\nprint(to_int(\"routed\"))\n",
        "type": "explain",
        "example_output": "10\nNone\n"
@@ -1054,7 +1054,7 @@
      "steps": [
       {
        "id": "dist-l06-explain",
-       "body": "<p>Part of the test is debugging a broken script. Read a traceback <b>from the bottom up</b>: the last line names the error, the line above it shows the line number and the code that crashed.</p><ul><li><code>IndexError</code>: the list is shorter than you thought, often a blank line split into <code>[]</code>.</li><li><code>KeyError</code>: that key isn't in the dict. Use <code>.get()</code>.</li><li><code>TypeError</code>: mixing text and numbers, like <code>\"3\" + 1</code>.</li><li><code>NameError</code>: a typo in a variable name, or used before it was set.</li><li><code>ValueError</code>: converting bad text like <code>int(\"routed\")</code>, or unpacking the wrong number of words.</li><li><code>SyntaxError</code>: a missing colon, bracket or quote. Look at the line named <i>and the one above it</i>.</li></ul><p>The habit that finds most bugs: <code>print(repr(x))</code> just before the crash, then run again.</p>",
+       "body": "<p>Sooner or later you'll have to fix a broken script, yours or a teammate's. Read a traceback <b>from the bottom up</b>: the last line names the error, the line above it shows the line number and the code that crashed.</p><ul><li><code>IndexError</code>: the list is shorter than you thought, often a blank line split into <code>[]</code>.</li><li><code>KeyError</code>: that key isn't in the dict. Use <code>.get()</code>.</li><li><code>TypeError</code>: mixing text and numbers, like <code>\"3\" + 1</code>.</li><li><code>NameError</code>: a typo in a variable name, or used before it was set.</li><li><code>ValueError</code>: converting bad text like <code>int(\"routed\")</code>, or unpacking the wrong number of words.</li><li><code>SyntaxError</code>: a missing colon, bracket or quote. Look at the line named <i>and the one above it</i>.</li></ul><p>The habit that finds most bugs: <code>print(repr(x))</code> just before the crash, then run again.</p>",
        "example": "broken = [\n    'parts = \"Et1 connected\".split()\\nprint(parts[5])',\n    'row = {\"port\": \"Et1\"}\\nprint(row[\"status\"])',\n    'total = \"3\" + 1',\n    'print(hostnme)',\n    'int(\"routed\")',\n]\nfor code in broken:\n    try:\n        exec(code)\n    except Exception as e:\n        print(type(e).__name__ + \":\", e)\n",
        "type": "explain",
        "example_output": "IndexError: list index out of range\nKeyError: 'status'\nTypeError: can only concatenate str (not \"int\") to str\nNameError: name 'hostnme' is not defined\nValueError: invalid literal for int() with base 10: 'routed'\n"
@@ -1309,7 +1309,7 @@
      "steps": [
       {
        "id": "core-l02-explain",
-       "body": "<p>\"Check a configuration file for required settings and report discrepancies.\" The trick is to <b>loop over the requirements, not the lines</b>. For each requirement, ask \"is it there?\" and collect the ones that aren't.</p><ul><li><code>\"ntp server\" in config</code> is True if that text appears anywhere in the config.</li><li><code>not in</code> is the opposite: <code>if req not in config:</code></li></ul><p><b>Simple first, then improve.</b> <code>in</code> on the whole config also matches a comment like <code>! ntp server old</code>. The stricter version checks that some line actually <i>starts</i> with the requirement. Say that limit out loud even if you only write the simple version.</p>",
+       "body": "<p>Does this switch have every setting your standard requires? That's a config compliance check. The trick is to <b>loop over the requirements, not the lines</b>. For each requirement, ask \"is it there?\" and collect the ones that aren't.</p><ul><li><code>\"ntp server\" in config</code> is True if that text appears anywhere in the config.</li><li><code>not in</code> is the opposite: <code>if req not in config:</code></li></ul><p><b>Simple first, then improve.</b> <code>in</code> on the whole config also matches a comment like <code>! ntp server old</code>. The stricter version checks that some line actually <i>starts</i> with the requirement. If you ship the simple version, leave a comment noting that limit.</p>",
        "example": "config = \"\"\"hostname leaf1\nntp server 10.0.0.50\n! logging host was removed\"\"\"\nrequired = [\"ntp server\", \"logging host\"]\nfor req in required:\n    print(req, \"->\", req in config)\nlines = [l.strip() for l in config.splitlines()]\nfor req in required:\n    print(req, \"really set ->\", any(l.startswith(req) for l in lines))\n",
        "type": "explain",
        "example_output": "ntp server -> True\nlogging host -> True\nntp server really set -> True\nlogging host really set -> False\n"
@@ -1367,7 +1367,7 @@
          "why": "This loops over the config lines instead of the requirements, so it answers a different question."
         }
        ],
-       "when_to_use": "Loop over what's required. Start with the simple in check, then mention or write the startswith version.",
+       "when_to_use": "Loop over what's required. Start with the simple in check, then tighten it to the startswith version.",
        "type": "another_way"
       },
       {
@@ -1495,7 +1495,7 @@
      "steps": [
       {
        "id": "core-l04-explain",
-       "body": "<p>Almost every bug in this kind of code is one of five. Learn their <b>symptoms</b> so you can name them fast:</p><ul><li><b>Blank lines not skipped</b>, or <code>builtin_function_or_method</code> in an error: missing <code>()</code>, like <code>line.strip</code>.</li><li><b>Empty result, no error:</b> the skip check throws everything away. Often <code>text</code> where it should say <code>line</code>.</li><li><b>Only the first item comes back:</b> <code>return</code> is indented inside the loop.</li><li><b>Too many results:</b> <code>or</code> where you meant <code>and</code>.</li><li><b>Right lines, wrong values:</b> wrong index, <code>parts[1]</code> for <code>parts[0]</code>. <code>print(parts)</code> to check.</li></ul><p><b>The method:</b> run it, say what you expected versus what you got, add a <code>print</code> where you suspect the problem, fix <b>one</b> thing, run again.</p>",
+       "body": "<p>Almost every bug in this kind of code is one of five. Learn their <b>symptoms</b> so you can spot them fast:</p><ul><li><b>Blank lines not skipped</b>, or <code>builtin_function_or_method</code> in an error: missing <code>()</code>, like <code>line.strip</code>.</li><li><b>Empty result, no error:</b> the skip check throws everything away. Often <code>text</code> where it should say <code>line</code>.</li><li><b>Only the first item comes back:</b> <code>return</code> is indented inside the loop.</li><li><b>Too many results:</b> <code>or</code> where you meant <code>and</code>.</li><li><b>Right lines, wrong values:</b> wrong index, <code>parts[1]</code> for <code>parts[0]</code>. <code>print(parts)</code> to check.</li></ul><p><b>The method:</b> run it, say what you expected versus what you got, add a <code>print</code> where you suspect the problem, fix <b>one</b> thing, run again.</p>",
        "example": "text = \"Et1 up\\nEt2 down\"\n\ndef first_only(text):\n    results = []\n    for line in text.splitlines():\n        results.append(line.split()[0])\n        return results\n\ndef fixed(text):\n    results = []\n    for line in text.splitlines():\n        results.append(line.split()[0])\n    return results\n\nprint(\"buggy:\", first_only(text))\nprint(\"fixed:\", fixed(text))\n",
        "type": "explain",
        "example_output": "buggy: ['Et1']\nfixed: ['Et1', 'Et2']\n"
@@ -1956,7 +1956,7 @@
     {
      "id": "lab-debug",
      "title": "Debug: the utilization report is lying",
-     "prompt": "<p>A teammate wrote <code>hot_links(rows)</code>. It's supposed to return interfaces whose <code>max(in, out) / speed</code> is <strong>at or above 80%</strong>, as <code>(interface, percent)</code> tuples with percent rounded to 1 decimal, <strong>busiest first</strong>. Rows have no header. Rows with missing, non-numeric or extra/too few fields, or a speed of 0, should be skipped, not crash the script.</p>\n<p>It fails on almost every count. Run it, read the traceback, and fix it one bug at a time. Say each bug out loud as you find it, the way you would in the interview.</p>",
+     "prompt": "<p>A teammate wrote <code>hot_links(rows)</code>. It's supposed to return interfaces whose <code>max(in, out) / speed</code> is <strong>at or above 80%</strong>, as <code>(interface, percent)</code> tuples with percent rounded to 1 decimal, <strong>busiest first</strong>. Rows have no header. Rows with missing, non-numeric or extra/too few fields, or a speed of 0, should be skipped, not crash the script.</p>\n<p>It fails on almost every count. Run it, read the traceback, and fix it one bug at a time. Before you change each line, be sure you can explain what's wrong with it.</p>",
      "files": {
       "util.csv": "Ethernet1,85000,40000,100000\nEthernet2,79000,10,100000\nEthernet3,9500,9900,10000\nEthernet4,8000,100,10000\nEthernet5,N/A,100,10000\nEthernet6,100,100,0\nEthernet7,500,600\n Ethernet8 , 9000 , 1000 , 10000\n"
      },
@@ -2053,7 +2053,7 @@
     },
     {
      "id": "recall-01-l3",
-     "prompt": "<p><b>ports not connected</b>. Write <code>solve(text)</code>. Return a list of the ports whose Status is not connected.</p><p>Level 3: a blank function, just like the interview. The sample is in <code>TEXT</code>.</p>",
+     "prompt": "<p><b>ports not connected</b>. Write <code>solve(text)</code>. Return a list of the ports whose Status is not connected.</p><p>Level 3: a blank function. Write the whole recipe yourself. The sample is in <code>TEXT</code>.</p>",
      "starter": "def solve(text):\n    pass   # your code here\n",
      "solution": "def solve(text):\n    results = []\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Port\"):\n            continue\n        parts = line.split()\n        if parts[1] != \"connected\":\n            results.append(parts[0])\n    return results\n",
      "checks": "check(\"the sample TEXT\", solve(TEXT), ['Et2', 'Et4', 'Et5'])\n",
@@ -2083,7 +2083,7 @@
     },
     {
      "id": "recall-01-l5",
-     "prompt": "<p><b>JSON: interfaces that aren&#x27;t connected (eAPI style)</b>. Write <code>solve(text)</code>. text is JSON like Arista eAPI&#x27;s &#x27;show interfaces status | json&#x27;. Return a sorted list of interface names whose linkStatus is not connected.</p><p>Level 5: a CoreWeave-style task. The sample is in <code>TEXT</code>.</p>",
+     "prompt": "<p><b>JSON: interfaces that aren&#x27;t connected (eAPI style)</b>. Write <code>solve(text)</code>. text is JSON like Arista eAPI&#x27;s &#x27;show interfaces status | json&#x27;. Return a sorted list of interface names whose linkStatus is not connected.</p><p>Level 5: a real-world task that goes beyond the recipe. The sample is in <code>TEXT</code>.</p>",
      "starter": "def solve(text):\n    pass   # your code here\n",
      "solution": "import json\n\n\ndef solve(text):\n    data = json.loads(text)\n    results = []\n    for name, info in data[\"interfaceStatuses\"].items():\n        if info[\"linkStatus\"] != \"connected\":\n            results.append(name)\n    return sorted(results)\n",
      "checks": "check(\"the sample TEXT\", solve(TEXT), ['Ethernet2', 'Ethernet3'])\n",
@@ -2134,7 +2134,7 @@
     },
     {
      "id": "recall-02-l3",
-     "prompt": "<p><b>BGP peers not established</b>. Write <code>solve(text)</code>. Return a list of the neighbors whose State is not Estab.</p><p>Level 3: a blank function, just like the interview. The sample is in <code>TEXT</code>.</p>",
+     "prompt": "<p><b>BGP peers not established</b>. Write <code>solve(text)</code>. Return a list of the neighbors whose State is not Estab.</p><p>Level 3: a blank function. Write the whole recipe yourself. The sample is in <code>TEXT</code>.</p>",
      "starter": "def solve(text):\n    pass   # your code here\n",
      "solution": "def solve(text):\n    results = []\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Neighbor\"):\n            continue\n        parts = line.split()\n        if parts[2] != \"Estab\":\n            results.append(parts[0])\n    return results\n",
      "checks": "check(\"the sample TEXT\", solve(TEXT), ['10.0.0.2', '10.0.0.4'])\n",
@@ -2164,7 +2164,7 @@
     },
     {
      "id": "recall-02-l5",
-     "prompt": "<p><b>JSON: BGP peers that aren&#x27;t Established (nested)</b>. Write <code>solve(text)</code>. text is JSON like &#x27;show ip bgp summary | json&#x27;. Return a dict of peer IP -&gt; peerState for every peer that is not Established.</p><p>Level 5: a CoreWeave-style task. The sample is in <code>TEXT</code>.</p>",
+     "prompt": "<p><b>JSON: BGP peers that aren&#x27;t Established (nested)</b>. Write <code>solve(text)</code>. text is JSON like &#x27;show ip bgp summary | json&#x27;. Return a dict of peer IP -&gt; peerState for every peer that is not Established.</p><p>Level 5: a real-world task that goes beyond the recipe. The sample is in <code>TEXT</code>.</p>",
      "starter": "def solve(text):\n    pass   # your code here\n",
      "solution": "import json\n\n\ndef solve(text):\n    data = json.loads(text)\n    peers = data[\"vrfs\"][\"default\"][\"peers\"]\n    results = {}\n    for ip, info in peers.items():\n        if info[\"peerState\"] != \"Established\":\n            results[ip] = info[\"peerState\"]\n    return results\n",
      "checks": "check(\"the sample TEXT\", solve(TEXT), {'10.0.0.2': 'Active', '10.0.0.3': 'Idle'})\n",
@@ -2215,7 +2215,7 @@
     },
     {
      "id": "recall-03-l3",
-     "prompt": "<p><b>ports with input errors</b>. Write <code>solve(text)</code>. Return a list of the ports with more than 100 InErrors. (The numbers are text until you int() them.)</p><p>Level 3: a blank function, just like the interview. The sample is in <code>TEXT</code>.</p>",
+     "prompt": "<p><b>ports with input errors</b>. Write <code>solve(text)</code>. Return a list of the ports with more than 100 InErrors. (The numbers are text until you int() them.)</p><p>Level 3: a blank function. Write the whole recipe yourself. The sample is in <code>TEXT</code>.</p>",
      "starter": "def solve(text):\n    pass   # your code here\n",
      "solution": "def solve(text):\n    results = []\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Port\"):\n            continue\n        parts = line.split()\n        if int(parts[1]) > 100:\n            results.append(parts[0])\n    return results\n",
      "checks": "check(\"the sample TEXT\", solve(TEXT), ['Et2', 'Et4'])\n",
@@ -2245,7 +2245,7 @@
     },
     {
      "id": "recall-03-l5",
-     "prompt": "<p><b>JSON: leafs on the wrong software version</b>. Write <code>solve(text)</code>. text is a JSON list of devices. Return a list of hostnames of leaf switches NOT on version 4.32.2F. A device with no version listed counts as not compliant.</p><p>Level 5: a CoreWeave-style task. The sample is in <code>TEXT</code>.</p>",
+     "prompt": "<p><b>JSON: leafs on the wrong software version</b>. Write <code>solve(text)</code>. text is a JSON list of devices. Return a list of hostnames of leaf switches NOT on version 4.32.2F. A device with no version listed counts as not compliant.</p><p>Level 5: a real-world task that goes beyond the recipe. The sample is in <code>TEXT</code>.</p>",
      "starter": "def solve(text):\n    pass   # your code here\n",
      "solution": "import json\n\n\ndef solve(text):\n    data = json.loads(text)\n    results = []\n    for dev in data:\n        if dev[\"role\"] == \"leaf\" and dev.get(\"version\") != \"4.32.2F\":\n            results.append(dev[\"hostname\"])\n    return results\n",
      "checks": "check(\"the sample TEXT\", solve(TEXT), ['leaf2', 'leaf3'])\n",
@@ -2296,7 +2296,7 @@
     },
     {
      "id": "recall-04-l3",
-     "prompt": "<p><b>MTU mismatches</b>. Write <code>solve(text)</code>. Every fabric port should have MTU 9214. Return a list of the ports that don&#x27;t.</p><p>Level 3: a blank function, just like the interview. The sample is in <code>TEXT</code>.</p>",
+     "prompt": "<p><b>MTU mismatches</b>. Write <code>solve(text)</code>. Every fabric port should have MTU 9214. Return a list of the ports that don&#x27;t.</p><p>Level 3: a blank function. Write the whole recipe yourself. The sample is in <code>TEXT</code>.</p>",
      "starter": "def solve(text):\n    pass   # your code here\n",
      "solution": "def solve(text):\n    results = []\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Port\"):\n            continue\n        parts = line.split()\n        if int(parts[1]) != 9214:\n            results.append(parts[0])\n    return results\n",
      "checks": "check(\"the sample TEXT\", solve(TEXT), ['Et2', 'Et4'])\n",
@@ -2326,14 +2326,14 @@
     },
     {
      "id": "recall-04-l5",
-     "prompt": "<p><b>JSON: survive broken input</b>. Write <code>solve(text)</code>. Return a list of hostnames whose role is spine. If text isn&#x27;t valid JSON, print a clear message and return None. A device with no role is skipped. (The checker also feeds you broken input.)</p><p>Level 5: a CoreWeave-style task. The sample is in <code>TEXT</code>.</p>",
+     "prompt": "<p><b>JSON: survive broken input</b>. Write <code>solve(text)</code>. Return a list of hostnames whose role is spine. If text isn&#x27;t valid JSON, print a clear message and return None. A device with no role is skipped. (The checker also feeds you broken input.)</p><p>Level 5: a real-world task that goes beyond the recipe. The sample is in <code>TEXT</code>.</p>",
      "starter": "def solve(text):\n    pass   # your code here\n",
      "solution": "import json\n\n\ndef solve(text):\n    try:\n        data = json.loads(text)\n    except json.JSONDecodeError as e:\n        print(\"Could not read the inventory JSON:\", e)\n        return None\n    results = []\n    for dev in data[\"devices\"]:\n        if dev.get(\"role\") == \"spine\":\n            results.append(dev[\"hostname\"])\n    return results\n",
      "checks": "check(\"the sample TEXT\", solve(TEXT), ['spine1', 'spine2'])\ncheck('edge case \\'{\"devices\": [\\'', solve('{\"devices\": ['), None)\ncheck('edge case \\'{\"devices\": [{\"hostname\": \"x\"}]}\\'', solve('{\"devices\": [{\"hostname\": \"x\"}]}'), [])\n",
      "hints": [
-      "Bad JSON makes json.loads raise json.JSONDecodeError. Catch it with try/except, just like int() and ValueError in lesson 10.",
+      "Bad JSON makes json.loads raise json.JSONDecodeError. Catch it with try/except, just like int() and ValueError in the file-reading lesson.",
       "    try:\n        data = json.loads(text)\n    except json.JSONDecodeError as e:\n        print(\"Could not read the inventory JSON:\", e)\n        return None Then loop over data[\"devices\"]. oob1 has no role, so use dev.get(\"role\") instead of dev[\"role\"]. Step 5 code:\n        if dev.get(\"role\") == \"spine\":\n            results.append(dev[\"hostname\"])",
-      "Interview line: \"I print what went wrong and return None so the caller can decide, instead of crashing with a traceback.\""
+      "Why this way: printing what went wrong and returning None lets the caller decide what to do, instead of crashing with a traceback."
      ],
      "alternatives": [],
      "setup": "TEXT = '{\"devices\": [\\n  {\"hostname\": \"leaf1\", \"role\": \"leaf\"},\\n  {\"hostname\": \"spine1\", \"role\": \"spine\"},\\n  {\"hostname\": \"spine2\", \"role\": \"spine\"},\\n  {\"hostname\": \"oob1\"}\\n]}\\n'",
@@ -2377,7 +2377,7 @@
     },
     {
      "id": "recall-05-l3",
-     "prompt": "<p><b>ports facing spines</b>. Write <code>solve(text)</code>. From LLDP neighbors, return a list of the local ports whose neighbor name starts with spine.</p><p>Level 3: a blank function, just like the interview. The sample is in <code>TEXT</code>.</p>",
+     "prompt": "<p><b>ports facing spines</b>. Write <code>solve(text)</code>. From LLDP neighbors, return a list of the local ports whose neighbor name starts with spine.</p><p>Level 3: a blank function. Write the whole recipe yourself. The sample is in <code>TEXT</code>.</p>",
      "starter": "def solve(text):\n    pass   # your code here\n",
      "solution": "def solve(text):\n    results = []\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Local\"):\n            continue\n        parts = line.split()\n        if parts[1].startswith(\"spine\"):\n            results.append(parts[0])\n    return results\n",
      "checks": "check(\"the sample TEXT\", solve(TEXT), ['Et1', 'Et2'])\n",
@@ -2407,14 +2407,14 @@
     },
     {
      "id": "recall-05-l5",
-     "prompt": "<p><b>config: required settings that are missing</b>. Write <code>solve(text)</code>. Every switch must have these settings: ntp server, logging host, aaa authentication, snmp-server, spanning-tree mode. Return a list of the ones missing from this config, in that order.</p><p>Level 5: a CoreWeave-style task. The sample is in <code>TEXT</code>.</p>",
+     "prompt": "<p><b>config: required settings that are missing</b>. Write <code>solve(text)</code>. Every switch must have these settings: ntp server, logging host, aaa authentication, snmp-server, spanning-tree mode. Return a list of the ones missing from this config, in that order.</p><p>Level 5: a real-world task that goes beyond the recipe. The sample is in <code>TEXT</code>.</p>",
      "starter": "def solve(text):\n    pass   # your code here\n",
      "solution": "def solve(text):\n    required = [\"ntp server\", \"logging host\", \"aaa authentication\", \"snmp-server\", \"spanning-tree mode\"]\n    results = []\n    for req in required:\n        if req not in text:\n            results.append(req)\n    return results\n",
      "checks": "check(\"the sample TEXT\", solve(TEXT), ['snmp-server', 'spanning-tree mode'])\n",
      "hints": [
       "Start with the requirements as a list inside your function:\n    required = [\"ntp server\", \"logging host\", \"aaa authentication\", \"snmp-server\", \"spanning-tree mode\"]",
       "Simple first version: loop over the requirements (not the lines) and check each one against the whole config with  in. Step 5 code:\n    for req in required:\n        if req not in text:\n            results.append(req)",
-      "Say the limit out loud: \"req in text would also match a comment like '! ntp server' or 'no ntp server'. Next I'd check that some line actually starts with it.\" That's the 'simple solution, then improve' move they ask for."
+      "Know the limit: req in text would also match a comment like '! ntp server' or 'no ntp server'. A stricter version checks that some line actually starts with it. Get the simple version working first, then improve it."
      ],
      "alternatives": [],
      "setup": "TEXT = 'hostname leaf1\\nntp server 10.0.0.50\\nlogging host 10.0.0.60\\n!\\ninterface Ethernet1\\n   description uplink\\n!\\naaa authentication login default group tacacs+ local\\n'",
@@ -2458,7 +2458,7 @@
     },
     {
      "id": "recall-06-l3",
-     "prompt": "<p><b>count link-down events</b>. Write <code>solve(text)</code>. Return a dict counting how many times each port went down, like {&#x27;Et5&#x27;: 2}. Ignore up events.</p><p>Level 3: a blank function, just like the interview. The sample is in <code>TEXT</code>.</p>",
+     "prompt": "<p><b>count link-down events</b>. Write <code>solve(text)</code>. Return a dict counting how many times each port went down, like {&#x27;Et5&#x27;: 2}. Ignore up events.</p><p>Level 3: a blank function. Write the whole recipe yourself. The sample is in <code>TEXT</code>.</p>",
      "starter": "def solve(text):\n    pass   # your code here\n",
      "solution": "def solve(text):\n    results = {}\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"#\"):\n            continue\n        parts = line.split()\n        if parts[3] == \"down\":\n            results[parts[2]] = results.get(parts[2], 0) + 1\n    return results\n",
      "checks": "check(\"the sample TEXT\", solve(TEXT), {'Et5': 2, 'Et9': 1})\n",
@@ -2488,7 +2488,7 @@
     },
     {
      "id": "recall-06-l5",
-     "prompt": "<p><b>config: Ethernet ports without MTU 9214</b>. Write <code>solve(text)</code>. Every Ethernet interface needs &#x27;mtu 9214&#x27;. Return a dict of interface -&gt; what it has instead: the MTU it found, or &quot;missing&quot;. Ignore non-Ethernet interfaces.</p><p>Level 5: a CoreWeave-style task. The sample is in <code>TEXT</code>.</p>",
+     "prompt": "<p><b>config: Ethernet ports without MTU 9214</b>. Write <code>solve(text)</code>. Every Ethernet interface needs &#x27;mtu 9214&#x27;. Return a dict of interface -&gt; what it has instead: the MTU it found, or &quot;missing&quot;. Ignore non-Ethernet interfaces.</p><p>Level 5: a real-world task that goes beyond the recipe. The sample is in <code>TEXT</code>.</p>",
      "starter": "def solve(text):\n    pass   # your code here\n",
      "solution": "def solve(text):\n    mtus = {}\n    current = None\n    for line in text.splitlines():\n        if line.startswith(\"interface \"):\n            current = line.split()[1]\n            if current.startswith(\"Ethernet\"):\n                mtus[current] = \"missing\"\n        elif line.strip().startswith(\"mtu \") and current in mtus:\n            mtus[current] = line.split()[1]\n    results = {}\n    for name, mtu in mtus.items():\n        if mtu != \"9214\":\n            results[name] = mtu\n    return results\n",
      "checks": "check(\"the sample TEXT\", solve(TEXT), {'Ethernet2': '1500', 'Ethernet3': 'missing'})\n",
@@ -2539,7 +2539,7 @@
     },
     {
      "id": "recall-07-l3",
-     "prompt": "<p><b>count ports per VLAN</b>. Write <code>solve(text)</code>. Return a dict counting how many ports are in each VLAN, like {&#x27;10&#x27;: 2}. Keep the VLAN as text.</p><p>Level 3: a blank function, just like the interview. The sample is in <code>TEXT</code>.</p>",
+     "prompt": "<p><b>count ports per VLAN</b>. Write <code>solve(text)</code>. Return a dict counting how many ports are in each VLAN, like {&#x27;10&#x27;: 2}. Keep the VLAN as text.</p><p>Level 3: a blank function. Write the whole recipe yourself. The sample is in <code>TEXT</code>.</p>",
      "starter": "def solve(text):\n    pass   # your code here\n",
      "solution": "def solve(text):\n    results = {}\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Port\"):\n            continue\n        parts = line.split()\n        results[parts[2]] = results.get(parts[2], 0) + 1\n    return results\n",
      "checks": "check(\"the sample TEXT\", solve(TEXT), {'10': 3, '20': 1, '30': 1})\n",
@@ -2569,14 +2569,14 @@
     },
     {
      "id": "recall-07-l5",
-     "prompt": "<p><b>bad input: report lines you can&#x27;t read</b>. Write <code>solve(text)</code>. Return {&quot;mismatch&quot;: [...], &quot;malformed&quot;: [...]}: ports whose MTU isn&#x27;t 9214, and ports whose line is broken (MTU missing or not a number). Don&#x27;t crash.</p><p>Level 5: a CoreWeave-style task. The sample is in <code>TEXT</code>.</p>",
+     "prompt": "<p><b>bad input: report lines you can&#x27;t read</b>. Write <code>solve(text)</code>. Return {&quot;mismatch&quot;: [...], &quot;malformed&quot;: [...]}: ports whose MTU isn&#x27;t 9214, and ports whose line is broken (MTU missing or not a number). Don&#x27;t crash.</p><p>Level 5: a real-world task that goes beyond the recipe. The sample is in <code>TEXT</code>.</p>",
      "starter": "def solve(text):\n    pass   # your code here\n",
      "solution": "def solve(text):\n    results = {\"mismatch\": [], \"malformed\": []}\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Port\"):\n            continue\n        parts = line.split()\n        if len(parts) < 2:\n            results[\"malformed\"].append(parts[0])\n            continue\n        try:\n            mtu = int(parts[1])\n        except ValueError:\n            results[\"malformed\"].append(parts[0])\n            continue\n        if mtu != 9214:\n            results[\"mismatch\"].append(parts[0])\n    return results\n",
      "checks": "check(\"the sample TEXT\", solve(TEXT), {'mismatch': ['Et2'], 'malformed': ['Et3', 'Et4']})\n",
      "hints": [
       "Start with the answer shape:  results = {\"mismatch\": [], \"malformed\": []}  . Then the normal loop, skip blanks and the 'Port' header, split.",
       "Broken line 1, Et4: it has only one field. Check  if len(parts) < 2:  , append parts[0] to results[\"malformed\"], then continue. Broken line 2, Et3: int(\"jumbo\") raises ValueError. Wrap it:\n        try:\n            mtu = int(parts[1])\n        except ValueError:\n            results[\"malformed\"].append(parts[0])\n            continue Then the normal check:\n        if mtu != 9214:\n            results[\"mismatch\"].append(parts[0])",
-      "Interview line: \"A bad row shouldn't stop the whole report. I collect it so the operator can see what to fix.\""
+      "Why this way: one bad row shouldn't stop the whole report. Collecting it shows the operator what to fix."
      ],
      "alternatives": [],
      "setup": "TEXT = 'Port    MTU     Status\\nEt1     9214    up\\nEt2     1500    up\\nEt3     jumbo   up\\nEt4\\n\\nEt5     9214    up\\n'",
@@ -2620,7 +2620,7 @@
     },
     {
      "id": "recall-08-l3",
-     "prompt": "<p><b>count BGP states</b>. Write <code>solve(text)</code>. Return a dict counting peers in each State, like {&#x27;Estab&#x27;: 2}.</p><p>Level 3: a blank function, just like the interview. The sample is in <code>TEXT</code>.</p>",
+     "prompt": "<p><b>count BGP states</b>. Write <code>solve(text)</code>. Return a dict counting peers in each State, like {&#x27;Estab&#x27;: 2}.</p><p>Level 3: a blank function. Write the whole recipe yourself. The sample is in <code>TEXT</code>.</p>",
      "starter": "def solve(text):\n    pass   # your code here\n",
      "solution": "def solve(text):\n    results = {}\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Neighbor\"):\n            continue\n        parts = line.split()\n        results[parts[2]] = results.get(parts[2], 0) + 1\n    return results\n",
      "checks": "check(\"the sample TEXT\", solve(TEXT), {'Estab': 2, 'Active': 2, 'Idle': 1})\n",
@@ -2650,7 +2650,7 @@
     },
     {
      "id": "recall-08-l5",
-     "prompt": "<p><b>debug: flap counter with 4 bugs</b>. Write <code>solve(text)</code>. This script should return a dict counting down events per PORT (any capitalisation). It has 4 bugs. Don&#x27;t rewrite it: run it, read the result, fix one bug at a time.</p><p>Level 5: a CoreWeave-style task. The sample is in <code>TEXT</code>.</p>",
+     "prompt": "<p><b>debug: flap counter with 4 bugs</b>. Write <code>solve(text)</code>. This script should return a dict counting down events per PORT (any capitalisation). It has 4 bugs. Don&#x27;t rewrite it: run it, read the result, fix one bug at a time.</p><p>Level 5: a real-world task that goes beyond the recipe. The sample is in <code>TEXT</code>.</p>",
      "starter": "def solve(text):\n    counts = {}\n    for line in text.splitlines():\n        if not line.strip():\n            continue\n        parts = line.split()\n        if parts[3] == \"down\":\n            counts[parts[1]] = counts.get(parts[1], 0) + 1\n        return counts\n",
      "solution": "def solve(text):\n    counts = {}\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"#\"):\n            continue\n        parts = line.split()\n        if parts[3].lower() == \"down\":\n            counts[parts[2]] = counts.get(parts[2], 0) + 1\n    return counts\n",
      "checks": "check(\"the sample TEXT\", solve(TEXT), {'Et5': 2, 'Et9': 1})\n",
@@ -2701,7 +2701,7 @@
     },
     {
      "id": "recall-09-l3",
-     "prompt": "<p><b>ARP table to dict</b>. Write <code>solve(text)</code>. Return a dict mapping each IP address to its MAC address.</p><p>Level 3: a blank function, just like the interview. The sample is in <code>TEXT</code>.</p>",
+     "prompt": "<p><b>ARP table to dict</b>. Write <code>solve(text)</code>. Return a dict mapping each IP address to its MAC address.</p><p>Level 3: a blank function. Write the whole recipe yourself. The sample is in <code>TEXT</code>.</p>",
      "starter": "def solve(text):\n    pass   # your code here\n",
      "solution": "def solve(text):\n    results = {}\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Address\"):\n            continue\n        parts = line.split()\n        results[parts[0]] = parts[2]\n    return results\n",
      "checks": "check(\"the sample TEXT\", solve(TEXT), {'10.1.1.10': 'aabb.cc00.0001', '10.1.1.11': 'aabb.cc00.0002', '10.1.2.20': 'aabb.cc00.0003'})\n",
@@ -2731,7 +2731,7 @@
     },
     {
      "id": "recall-09-l5",
-     "prompt": "<p><b>debug: up/down interfaces with 3 bugs</b>. Write <code>solve(text)</code>. Return the interfaces whose Status is up but whose Protocol is down (the classic &#x27;cable is in but L2 is dead&#x27;). The script has 3 bugs. Fix them one at a time.</p><p>Level 5: a CoreWeave-style task. The sample is in <code>TEXT</code>.</p>",
+     "prompt": "<p><b>debug: up/down interfaces with 3 bugs</b>. Write <code>solve(text)</code>. Return the interfaces whose Status is up but whose Protocol is down (the classic &#x27;cable is in but L2 is dead&#x27;). The script has 3 bugs. Fix them one at a time.</p><p>Level 5: a real-world task that goes beyond the recipe. The sample is in <code>TEXT</code>.</p>",
      "starter": "def solve(text):\n    results = []\n    for line in text.splitlines():\n        if not text.strip() or text.startswith(\"Interface\"):\n            continue\n        parts = line.split()\n        if parts[2] == \"up\" or parts[3] == \"down\":\n            results.append(parts[1])\n    return results\n",
      "solution": "def solve(text):\n    results = []\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Interface\"):\n            continue\n        parts = line.split()\n        if parts[2] == \"up\" and parts[3] == \"down\":\n            results.append(parts[0])\n    return results\n",
      "checks": "check(\"the sample TEXT\", solve(TEXT), ['Ethernet2'])\n",
@@ -2782,7 +2782,7 @@
     },
     {
      "id": "recall-10-l3",
-     "prompt": "<p><b>LLDP to dict</b>. Write <code>solve(text)</code>. Return a dict mapping each local port to its neighbor name.</p><p>Level 3: a blank function, just like the interview. The sample is in <code>TEXT</code>.</p>",
+     "prompt": "<p><b>LLDP to dict</b>. Write <code>solve(text)</code>. Return a dict mapping each local port to its neighbor name.</p><p>Level 3: a blank function. Write the whole recipe yourself. The sample is in <code>TEXT</code>.</p>",
      "starter": "def solve(text):\n    pass   # your code here\n",
      "solution": "def solve(text):\n    results = {}\n    for line in text.splitlines():\n        if not line.strip() or line.startswith(\"Local\"):\n            continue\n        parts = line.split()\n        results[parts[0]] = parts[1]\n    return results\n",
      "checks": "check(\"the sample TEXT\", solve(TEXT), {'Et1': 'spine1', 'Et2': 'spine2', 'Et9': 'server-a'})\n",
@@ -2812,7 +2812,7 @@
     },
     {
      "id": "recall-10-l5",
-     "prompt": "<p><b>JSON: interfaces that aren&#x27;t connected (eAPI style)</b>. Write <code>solve(text)</code>. text is JSON like Arista eAPI&#x27;s &#x27;show interfaces status | json&#x27;. Return a sorted list of interface names whose linkStatus is not connected.</p><p>Level 5: a CoreWeave-style task. The sample is in <code>TEXT</code>.</p>",
+     "prompt": "<p><b>JSON: interfaces that aren&#x27;t connected (eAPI style)</b>. Write <code>solve(text)</code>. text is JSON like Arista eAPI&#x27;s &#x27;show interfaces status | json&#x27;. Return a sorted list of interface names whose linkStatus is not connected.</p><p>Level 5: a real-world task that goes beyond the recipe. The sample is in <code>TEXT</code>.</p>",
      "starter": "def solve(text):\n    pass   # your code here\n",
      "solution": "import json\n\n\ndef solve(text):\n    data = json.loads(text)\n    results = []\n    for name, info in data[\"interfaceStatuses\"].items():\n        if info[\"linkStatus\"] != \"connected\":\n            results.append(name)\n    return sorted(results)\n",
      "checks": "check(\"the sample TEXT\", solve(TEXT), ['Ethernet2', 'Ethernet3'])\n",

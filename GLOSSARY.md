@@ -3,7 +3,7 @@
 - **Unit**: a section of the course, drawn as one device on the skill map (Access, Distribution, Core, Automation).
 - **Lesson**: 3 to 8 minutes; a sequence of steps.
 - **Step**: one screen. Types: explain, tap-fill, reorder, predict-output, spot-bug, code.
-- **Lab**: a longer interview-sized coding challenge (from the old practice/ folder).
+- **Lab**: a longer, real-world coding challenge that works on whole files.
 - **Check**: one assertion on learner code, `check(name, got, expected)`.
 - **Event**: an append-only record of something the learner did; all progress is derived from events.
 - **Daily goal**: XP target per day (Casual, Regular, Serious).

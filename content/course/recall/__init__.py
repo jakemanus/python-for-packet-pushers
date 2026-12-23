@@ -2,7 +2,7 @@
 
 Each card is one core-recipe task that levels up through 5 levels as you get it right in review:
 1 the recipe with blanks, 2 only the step comments, 3 a blank function, 4 the recipe plus a twist,
-5 a CoreWeave-style task (JSON, config checks, bad input, debugging). Carried over from the
+5 a real-world task (JSON, config checks, bad input, debugging). Carried over from the
 CoreWeave prep kit. The Jinja drill waits for a Jinja unit, since Pyodide doesn't ship jinja2.
 """
 import contextlib
@@ -61,9 +61,9 @@ def _recipe_hints(task):
 LEVEL_NOTES = {
     1: "Level 1: fill in the blanks (____) in the recipe.",
     2: "Level 2: only the step comments are left. You write the code.",
-    3: "Level 3: a blank function, just like the interview.",
+    3: "Level 3: a blank function. Write the whole recipe yourself.",
     4: "Level 4: the recipe plus one twist. The hints explain the new piece.",
-    5: "Level 5: a CoreWeave-style task.",
+    5: "Level 5: a real-world task that goes beyond the recipe.",
 }
 
 

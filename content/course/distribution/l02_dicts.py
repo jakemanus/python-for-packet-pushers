@@ -15,7 +15,7 @@ LESSON = Lesson(
                 "<li><code>table.get(key, \"unknown\")</code> looks it up safely, giving <code>\"unknown\"</code> when it's missing.</li>"
                 "<li><code>table[key] = value</code> adds or overwrites an entry.</li>"
                 "<li><code>for key, value in table.items():</code> loops over every pair.</li></ul>"
-                "<p>Tasks often ask for \"a list of dicts\", one per interface, like <code>{\"port\": \"Et3\", \"status\": \"notconnect\"}</code>. "
+                "<p>Scripts often build \"a list of dicts\", one per interface, like <code>{\"port\": \"Et3\", \"status\": \"notconnect\"}</code>. "
                 "That's just a dict per row, appended to a list.</p>"
             ),
             example=(

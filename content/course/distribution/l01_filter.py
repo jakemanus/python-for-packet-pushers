@@ -9,7 +9,7 @@ LESSON = Lesson(
         Explain(
             id="dist-l01-explain",
             body=(
-                "<p>This is the heart of the interview. Real CLI output has a header line and blank lines you must skip.</p>"
+                "<p>This is the heart of most network scripts. Real CLI output has a header line and blank lines you must skip.</p>"
                 "<ul><li><code>continue</code> skips the rest of this loop turn and moves to the next line.</li>"
                 "<li><code>if not line.strip():</code> is True for a blank line.</li>"
                 "<li><b>Unpacking:</b> <code>port, status = line.split()</code> puts two words straight into two variables.</li></ul>"
