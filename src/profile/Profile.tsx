@@ -5,6 +5,7 @@ import type { Rank } from '../engine/engine'
 import { GoalPicker } from '../home/Today'
 import { AccountPanel } from '../account/AccountPanel'
 import { YourData } from '../account/YourData'
+import { InstallCard } from '../pwa/InstallCard'
 import './Profile.css'
 
 type Props = {
@@ -17,6 +18,8 @@ type Props = {
   today: string
   onPickGoal: (goal: number) => void
   onBack: () => void
+  /** Set while the browser can install the app. */
+  onInstall?: () => void
   /** null when accounts aren't available (tests, or no backend configured) */
   account?: React.ComponentProps<typeof AccountPanel> | null
   yourData?: React.ComponentProps<typeof YourData>
@@ -59,6 +62,7 @@ export function Profile(p: Props) {
       </section>
 
       {p.account && <AccountPanel {...p.account} />}
+      {p.onInstall && <InstallCard onInstall={p.onInstall} />}
 
       <ul className="profile__stats">
         <li>{p.daily.streak} day streak</li>

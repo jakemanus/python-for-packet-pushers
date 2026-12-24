@@ -13,6 +13,7 @@ npm install
 npm run dev        # http://localhost:5173
 npm test           # unit tests
 npm run test:e2e   # phone-sized end-to-end tests
+npm run test:e2e:supabase   # the sign-in journey; needs `npx supabase start` and its env (see CI)
 ```
 
 Merging to `main` deploys to GitHub Pages.

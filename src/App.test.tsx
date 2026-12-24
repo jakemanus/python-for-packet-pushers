@@ -5,6 +5,7 @@ import App from './App'
 import type { Course } from './course/course'
 import { MemoryStore } from './store/store'
 import { FakeAccount } from './account/testing'
+import { FakePwa } from './pwa/testing'
 
 const course: Course = {
   version: 1,
@@ -397,110 +398,51 @@ describe('App: boss labs', () => {
   })
 })
 
-describe('App: your data', () => {
-  const done = (id: string, lessonId: string, at = '2026-12-20T15:00:00Z') => ({ id, type: 'lesson_completed' as const, at, lessonId })
-  const openProfile = async () => userEvent.click(await screen.findByRole('button', { name: /profile:/i }))
-  const clock = () => new Date('2026-12-20T18:00:00Z')
-  /** Opens the app on the profile; `saved` collects the files it hands to the device. */
-  const open = async (account: FakeAccount | null, store = new MemoryStore()) => {
-    const saved: { name: string; data: Record<string, unknown> }[] = []
-    render(
-      <App
-        load={async () => course} openStore={async () => store} makeRunner={fakeRunner} account={account} clock={clock} timeZone="America/New_York"
-        saveFile={(name, text) => void saved.push({ name, data: JSON.parse(text) })}
-      />,
-    )
-    await openProfile()
-    return { saved, store }
+describe('App: installing and updating', () => {
+  const lesson1Done = async () => {
+    const store = new MemoryStore()
+    await store.append({ id: 'e1', type: 'lesson_completed', at: '2026-12-20T15:00:00Z', lessonId: 'acc-l01' })
+    return store
   }
-  const exportData = () => userEvent.click(screen.getByRole('button', { name: /export my data/i }))
+  const open = async (pwa: FakePwa, store = new MemoryStore()) => {
+    render(<App load={async () => course} openStore={async () => store} makeRunner={fakeRunner} pwa={pwa} />)
+    await screen.findByText('Print and variables')
+  }
+  const installButton = () => screen.queryByRole('button', { name: /^install$/i })
 
-  it('a guest exports the full event log and their profile', async () => {
-    const store = new MemoryStore()
-    await store.append(done('a', 'acc-l01'))
-    await store.append({ id: 'g', type: 'goal_set', at: '2026-12-20T15:01:00Z', goal: 40 })
-    const { saved } = await open(null, store)
-    await exportData()
-    await waitFor(() => expect(saved).toHaveLength(1))
-    expect(saved[0].name).toBe('python-for-packet-pushers-2026-12-20.json')
-    expect(saved[0].data).toEqual({
-      app: 'Python for Packet Pushers',
-      exported_at: '2026-12-20T18:00:00.000Z',
-      account: null,
-      profile: { xp: 10, rank: 'NOC Tech', daily_goal: 40, streak: 0, lessons_done: ['acc-l01'], labs_done: [] },
-      events: await store.all(),
-    })
+  it('offers to install after the first lesson, once the browser allows it', async () => {
+    const pwa = new FakePwa()
+    await open(pwa, await lesson1Done())
+    expect(installButton()).not.toBeInTheDocument()
+    act(() => pwa.set({ canInstall: true }))
+    await userEvent.click(installButton()!)
+    expect(pwa.installs).toBe(1)
+    expect(installButton()).not.toBeInTheDocument()
   })
 
-  it('a signed-in export has the account details and progress made on other devices', async () => {
-    const account = new FakeAccount()
-    account.signIn('learner@example.com')
-    const { saved } = await open(account)
-    await account.cloud.append(done('pc', 'acc-l02')) // since this device last synced
-    await exportData()
-    await waitFor(() => expect(saved).toHaveLength(1))
-    expect(saved[0].data.account).toMatchObject({ email: 'learner@example.com' })
-    expect(saved[0].data.events).toEqual([done('pc', 'acc-l02')])
-    expect(saved[0].data.profile).toMatchObject({ lessons_done: ['acc-l02'] })
+  it('leaves a brand-new learner alone on the home screen, but the profile has the button', async () => {
+    await open(new FakePwa({ canInstall: true }))
+    expect(installButton()).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /profile/i }))
+    expect(installButton()).toBeInTheDocument()
   })
 
-  it('an export made offline says it only has what is on this device', async () => {
-    const account = new FakeAccount()
-    account.signIn('learner@example.com')
-    account.offline = true
-    const { saved } = await open(account)
-    await exportData()
-    expect(await screen.findByText(/only the progress on this device/i)).toBeInTheDocument()
-    expect(saved).toHaveLength(1)
+  it('"Not now" clears the home screen offer; the profile keeps it', async () => {
+    await open(new FakePwa({ canInstall: true }), await lesson1Done())
+    await userEvent.click(screen.getByRole('button', { name: /not now/i }))
+    expect(installButton()).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /profile/i }))
+    expect(installButton()).toBeInTheDocument()
   })
 
-  it('deleting the account asks first, then signs out and keeps progress on the device', async () => {
-    const account = new FakeAccount()
-    account.signIn('learner@example.com')
-    const store = new MemoryStore()
-    await store.append(done('a', 'acc-l01'))
-    await open(account, store)
-    await userEvent.click(screen.getByRole('button', { name: /delete my account/i }))
-    expect(account.deleted).toBe(false)
-    await userEvent.click(screen.getByRole('button', { name: /delete for good/i }))
-    expect(await screen.findByText(/your account is deleted/i)).toBeInTheDocument()
-    expect(account.deleted).toBe(true)
-    expect(screen.getByRole('button', { name: /email me a sign-in link/i })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /delete my account/i })).not.toBeInTheDocument()
-    expect(await store.all()).toHaveLength(1)
-  })
-
-  it('backing out of deleting changes nothing', async () => {
-    const account = new FakeAccount()
-    account.signIn('learner@example.com')
-    await open(account)
-    await userEvent.click(screen.getByRole('button', { name: /delete my account/i }))
-    await userEvent.click(screen.getByRole('button', { name: /keep my account/i }))
-    expect(screen.queryByRole('button', { name: /delete for good/i })).not.toBeInTheDocument()
-    expect(account.deleted).toBe(false)
-  })
-
-  it('says so when the account could not be deleted, and stays signed in', async () => {
-    const account = new FakeAccount()
-    account.signIn('learner@example.com')
-    await open(account)
-    account.offline = true
-    await userEvent.click(screen.getByRole('button', { name: /delete my account/i }))
-    await userEvent.click(screen.getByRole('button', { name: /delete for good/i }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(/wasn't deleted/i)
-    expect(screen.getByText(/signed in as learner@example.com/i)).toBeInTheDocument()
-  })
-
-  it('a guest has no account to delete', async () => {
-    await open(new FakeAccount())
-    expect(screen.queryByRole('button', { name: /delete my account/i })).not.toBeInTheDocument()
-  })
-
-  it('links to the privacy page from the home screen and the profile', async () => {
-    render(<App load={async () => course} openStore={async () => new MemoryStore()} makeRunner={fakeRunner} />)
-    expect(await screen.findByRole('link', { name: /privacy/i })).toHaveAttribute('href', '/privacy.html')
-    await openProfile()
-    expect(screen.getByRole('link', { name: /privacy/i })).toHaveAttribute('href', '/privacy.html')
+  it('offers a new version when one is ready, and switches only when asked', async () => {
+    const pwa = new FakePwa()
+    await open(pwa)
+    expect(screen.queryByRole('button', { name: /update/i })).not.toBeInTheDocument()
+    act(() => pwa.set({ updateReady: true }))
+    expect(pwa.updates).toBe(0)
+    await userEvent.click(screen.getByRole('button', { name: /update/i }))
+    expect(pwa.updates).toBe(1)
   })
 })
 

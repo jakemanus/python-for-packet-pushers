@@ -6,8 +6,8 @@ import { indentOnInput, indentUnit } from '@codemirror/language'
 import type { EditorState, Extension, Transaction } from '@codemirror/state'
 import { keymap } from '@codemirror/view'
 
-/** The key bar above the phone keyboard, in order (spec #12). */
-export const KEYS = ['Tab', ':', '(', ')', '[', ']', '{', '}', '"', '.', '_', '=', '#', 'Undo'] as const
+/** The key bar above the phone keyboard, in order (spec #12; \ and + are for regex, #23). */
+export const KEYS = ['Tab', ':', '(', ')', '[', ']', '{', '}', '"', '.', '_', '=', '\\', '+', '#', 'Undo'] as const
 
 const INDENT = '    '
 
