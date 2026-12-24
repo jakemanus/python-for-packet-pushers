@@ -5,6 +5,7 @@ import App from './App'
 import type { Course } from './course/course'
 import { MemoryStore } from './store/store'
 import { FakeAccount } from './account/testing'
+import { FakePwa } from './pwa/testing'
 
 const course: Course = {
   version: 1,
@@ -412,6 +413,54 @@ describe('App: boss labs', () => {
     expect((await store.all()).at(-1)).toMatchObject({ type: 'lab_completed', labId: 'lab-a' })
     expect(screen.getByRole('listitem', { name: /interface status, cleared/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /boss lab: bgp summary/i })).toBeInTheDocument()
+  })
+})
+
+describe('App: installing and updating', () => {
+  const lesson1Done = async () => {
+    const store = new MemoryStore()
+    await store.append({ id: 'e1', type: 'lesson_completed', at: '2026-12-20T15:00:00Z', lessonId: 'acc-l01' })
+    return store
+  }
+  const open = async (pwa: FakePwa, store = new MemoryStore()) => {
+    render(<App load={async () => course} openStore={async () => store} makeRunner={fakeRunner} pwa={pwa} />)
+    await screen.findByText('Print and variables')
+  }
+  const installButton = () => screen.queryByRole('button', { name: /^install$/i })
+
+  it('offers to install after the first lesson, once the browser allows it', async () => {
+    const pwa = new FakePwa()
+    await open(pwa, await lesson1Done())
+    expect(installButton()).not.toBeInTheDocument()
+    act(() => pwa.set({ canInstall: true }))
+    await userEvent.click(installButton()!)
+    expect(pwa.installs).toBe(1)
+    expect(installButton()).not.toBeInTheDocument()
+  })
+
+  it('leaves a brand-new learner alone on the home screen, but the profile has the button', async () => {
+    await open(new FakePwa({ canInstall: true }))
+    expect(installButton()).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /profile/i }))
+    expect(installButton()).toBeInTheDocument()
+  })
+
+  it('"Not now" clears the home screen offer; the profile keeps it', async () => {
+    await open(new FakePwa({ canInstall: true }), await lesson1Done())
+    await userEvent.click(screen.getByRole('button', { name: /not now/i }))
+    expect(installButton()).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /profile/i }))
+    expect(installButton()).toBeInTheDocument()
+  })
+
+  it('offers a new version when one is ready, and switches only when asked', async () => {
+    const pwa = new FakePwa()
+    await open(pwa)
+    expect(screen.queryByRole('button', { name: /update/i })).not.toBeInTheDocument()
+    act(() => pwa.set({ updateReady: true }))
+    expect(pwa.updates).toBe(0)
+    await userEvent.click(screen.getByRole('button', { name: /update/i }))
+    expect(pwa.updates).toBe(1)
   })
 })
 

@@ -4,6 +4,7 @@ const base = process.env.BASE_PATH ?? '/'
 
 export default defineConfig({
   testDir: './e2e',
+  testIgnore: '**/*.supabase.spec.ts', // these need a local Supabase: see playwright.supabase.config.ts
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? 'github' : 'list',
