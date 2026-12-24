@@ -1,7 +1,6 @@
 // The learner's profile: streak, XP, rank badges, lessons done, active-days calendar, weekly totals.
-import { RANKS } from '../engine/config'
 import { type Daily, addDays, followedStreak, weekOf, weeklyTotals } from '../engine/daily'
-import type { Rank, StreakMode } from '../engine/engine'
+import { type Rank, type StreakMode, ranksIn } from '../engine/engine'
 import { GoalPicker } from '../home/Today'
 import { AccountPanel } from '../account/AccountPanel'
 import { YourData } from '../account/YourData'
@@ -33,9 +32,9 @@ const WEEKS = 5
 const fmt = (day: string) =>
   new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
 
-function nextRankNeeds(p: Props): string | null {
+function nextRankNeeds(p: Props): string {
   const next = p.rank.next
-  if (!next) return null
+  if (!next) return 'The top rank for now. New units bring new ranks.'
   const parts: string[] = []
   if (p.xp < next.xp) parts.push(`${next.xp - p.xp} more XP`)
   const unit = p.units.find((u) => u.id === next.unit)
@@ -45,7 +44,8 @@ function nextRankNeeds(p: Props): string | null {
 }
 
 export function Profile(p: Props) {
-  const earnedIndex = RANKS.findIndex((r) => r.name === p.rank.name)
+  const ranks = ranksIn(p.units)
+  const earnedIndex = ranks.findIndex((r) => r.name === p.rank.name)
   const { per, streak } = followedStreak(p.daily)
   const goalDays = new Set(p.daily.goalDays)
   const start = addDays(weekOf(p.today), -7 * (WEEKS - 1))
@@ -63,7 +63,7 @@ export function Profile(p: Props) {
       <section className="profile__rank">
         <p className="profile__label">Rank</p>
         <h1>{p.rank.name}</h1>
-        {nextRankNeeds(p) && <p className="profile__next">{nextRankNeeds(p)}</p>}
+        <p className="profile__next">{nextRankNeeds(p)}</p>
       </section>
 
       {p.account && <AccountPanel {...p.account} />}
@@ -76,7 +76,7 @@ export function Profile(p: Props) {
       </ul>
 
       <ol className="badges" aria-label="Ranks">
-        {RANKS.map((r, i) => {
+        {ranks.map((r, i) => {
           const earned = i <= earnedIndex
           return (
             <li key={r.name} className={earned ? 'is-earned' : undefined} aria-label={`${r.name}, ${earned ? 'earned' : 'not yet'}`}>

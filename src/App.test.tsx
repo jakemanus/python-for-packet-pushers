@@ -240,7 +240,8 @@ describe('App: celebrations and profile', () => {
     await finishNext() // finishes Access and passes 500 XP
     await userEvent.click(within(await screen.findByRole('dialog', { name: /lesson complete/i })).getByRole('button', { name: /continue/i }))
     await userEvent.click(within(screen.getByRole('dialog', { name: /daily goal hit/i })).getByRole('button', { name: /continue/i }))
-    expect(screen.getByRole('dialog', { name: /promoted to network engineer/i })).toBeInTheDocument()
+    const promoted = screen.getByRole('dialog', { name: /promoted to network engineer/i })
+    expect(promoted).toHaveTextContent('Next up: Senior Network Engineer.')
   })
 
   it('opens the profile from home and comes back', async () => {

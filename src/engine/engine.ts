@@ -41,6 +41,7 @@ export type Progress = {
   rank: Rank
 }
 
+/** `next` is what the next rank asks for; its unit is '' once that unit is finished. */
 export type Rank = { name: string; next: { name: string; xp: number; unit: string; labs: number } | null }
 
 function stepXp(e: StepAnswered): number {
@@ -118,16 +119,24 @@ export function progress(course: CourseOutline, events: ProgressEvent[]): Progre
   }
   if (nextLesson) nextLab = null
 
-  return { xp, completedLessons, units, nextLesson, nextLab, needsReview, labsDone, rank: rankFor(xp, units, labsDone.size) }
+  return { xp, completedLessons, units, nextLesson, nextLab, needsReview, labsDone, rank: rankFor(ranksIn(course.units), xp, units, labsDone.size) }
 }
 
-function rankFor(xp: number, units: Record<string, UnitStatus>, labs: number): Rank {
+/** The ranks a course offers: up to the first one whose unit it doesn't have yet. */
+export function ranksIn(units: { id: string }[]) {
+  const missing = RANKS.findIndex((r) => r.unit && !units.some((u) => u.id === r.unit))
+  return missing < 0 ? RANKS : RANKS.slice(0, missing)
+}
+
+function rankFor(ranks: ReturnType<typeof ranksIn>, xp: number, units: Record<string, UnitStatus>, labs: number): Rank {
   let i = 0
-  while (i + 1 < RANKS.length) {
-    const r = RANKS[i + 1]
+  while (i + 1 < ranks.length) {
+    const r = ranks[i + 1]
     if (xp < r.xp || (r.unit && units[r.unit] !== 'done') || labs < r.labs) break
     i++
   }
-  const next = RANKS[i + 1]
-  return { name: RANKS[i].name, next: next ? { name: next.name, xp: next.xp, unit: next.unit ?? '', labs: next.labs } : null }
+  const next = ranks[i + 1]
+  if (!next) return { name: ranks[i].name, next: null }
+  const unit = next.unit && units[next.unit] !== 'done' ? next.unit : ''
+  return { name: ranks[i].name, next: { name: next.name, xp: next.xp, unit, labs: next.labs } }
 }

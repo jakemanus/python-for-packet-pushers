@@ -8,7 +8,7 @@ export type Moment =
   | { kind: 'lab'; title: string; xp: number }
   | { kind: 'incident'; title: string; xp: number }
   | { kind: 'goal'; per: 'day' | 'week'; goal: number; streak: number }
-  | { kind: 'rank'; name: string }
+  | { kind: 'rank'; name: string; next: string | null }
   | { kind: 'quiz'; unit: string; right: number; total: number; passed: boolean; xp: number }
 
 function heading(m: Moment): string {
@@ -75,7 +75,11 @@ export function Celebration({ moment, onContinue }: { moment: Moment; onContinue
             {moment.xp > 0 && <strong>+{moment.xp} XP</strong>}
           </p>
         )}
-        {moment.kind === 'rank' && <p className="celebrate__detail">A new rank on your profile. Next stop: the next device up the map.</p>}
+        {moment.kind === 'rank' && (
+          <p className="celebrate__detail">
+            A new rank on your profile. {moment.next ? `Next up: ${moment.next}.` : "It's the top rank for now: new units bring new ranks."}
+          </p>
+        )}
       </div>
       <footer className="dock">
         <button ref={button} type="button" className="primary" onClick={onContinue}>

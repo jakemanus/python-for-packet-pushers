@@ -21,12 +21,19 @@ export const STREAK = {
   weeklyGoalDays: 5, // the weekly goal is this many daily goals, so a week has two days of slack
 } as const
 
-/** Ranks in order (spec S3). Each needs XP, a finished unit and labs, plus the rank before it. */
+/**
+ * Ranks in order (spec S4, #28). Each needs XP, a finished unit and labs, plus the rank before it.
+ * A rank stays hidden until its unit is in the course, so new units bring new ranks with them.
+ */
 export const RANKS = [
   { name: 'NOC Tech', xp: 0, unit: null, labs: 0 },
   { name: 'Network Engineer', xp: 500, unit: 'access', labs: 0 },
   { name: 'Senior Network Engineer', xp: 1500, unit: 'distribution', labs: 0 },
   { name: 'Automation Engineer', xp: 3500, unit: 'core', labs: 4 },
+  // units open in order, so from here a finished unit already covers every lab below it
+  { name: 'Senior Automation Engineer', xp: 5500, unit: 'ipaddress', labs: 0 },
+  { name: 'Principal Network Engineer', xp: 8000, unit: 'netmiko', labs: 0 },
+  { name: 'Network Automation Architect', xp: 11000, unit: 'apis', labs: 0 },
 ] as const
 
 /** Spaced review (spec S5): Leitner boxes 1-5; right moves up, wrong resets to box 1, past box 5 is mastered. */
