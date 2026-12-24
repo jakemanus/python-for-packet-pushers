@@ -98,7 +98,7 @@ def solve(text):
 '''),
     dict(
         name="JSON: survive broken input",
-        ask="Return a list of hostnames whose role is spine. If text isn't valid JSON, print a clear message and return None. A device with no role is skipped. (The checker also feeds you broken input.)",
+        ask="text should be JSON holding a list of devices under the key devices. Return a list of hostnames whose role is spine. If text isn't valid JSON, print a clear message and return None. A device with no role is skipped. (The checker also feeds you broken input.)",
         text="""{"devices": [
   {"hostname": "leaf1", "role": "leaf"},
   {"hostname": "spine1", "role": "spine"},
@@ -201,7 +201,7 @@ interface Loopback0
     # ------------------------------------------------------------- malformed input
     dict(
         name="bad input: report lines you can't read",
-        ask="Return {\"mismatch\": [...], \"malformed\": [...]}: ports whose MTU isn't 9214, and ports whose line is broken (MTU missing or not a number). Don't crash.",
+        ask="Return {\"mismatch\": [...], \"malformed\": [...]}, two lists of port names: ports whose MTU isn't 9214, and ports whose line is broken (MTU missing or not a number). Don't crash.",
         text="""Port    MTU     Status
 Et1     9214    up
 Et2     1500    up
@@ -239,7 +239,7 @@ Et5     9214    up
     # ------------------------------------------------------------- debugging
     dict(
         name="debug: flap counter with 4 bugs",
-        ask="This script should return a dict counting down events per PORT (any capitalisation). It has 4 bugs. Don't rewrite it: run it, read the result, fix one bug at a time.",
+        ask="This script should return a dict counting how many times each port went down, like {'Et5': 2}. DOWN in capitals counts too, and the header line should be skipped. It has 4 bugs. Don't rewrite it: run it, read the result, fix one bug at a time.",
         text="""# time   device  port  event
 10:01    leaf1   Et5   down
 10:02    leaf1   Et5   up

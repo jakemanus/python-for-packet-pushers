@@ -39,6 +39,12 @@
 
 /* Tap steps */
 .prompt { font-size: 18px; line-height: 1.45; margin: 0; }
+.terminal--table pre { white-space: pre; overflow-wrap: normal; overflow-x: auto; }
+.note { border-left: 3px solid var(--signal); padding: 2px 0 2px 12px; }
+.note__head { margin: 0 0 4px; font-size: 13px; font-weight: 700; color: var(--signal); }
+.note .prose { font-size: 16px; }
+.note .prose > :last-child { margin-bottom: 0; }
+.variants__rule { margin: 0; font-size: 15px; color: var(--muted); }
 .codeblock { margin: 0; padding: 12px 14px; font: 16px/1.7 var(--mono); background: #0a1522; border: 1px solid var(--line); border-radius: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .options, .tokens, .pool { display: flex; flex-direction: column; gap: 10px; }
 .tokens { flex-direction: row; flex-wrap: wrap; }

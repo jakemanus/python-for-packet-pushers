@@ -30,21 +30,27 @@ LESSON = Lesson(
         ),
         Predict(
             id="dist-l04-predict",
-            prompt="What does the last line print?",
+            prompt="What does this whole program show on screen, from start to finish?",
+            note="<p>A function hands a value back only with <code>return</code>. A function without one gives back <code>None</code>. <code>print</code> only shows text on screen. <code>line.split()[1]</code> is the second word.</p>",
             code='def vlan_of(line):\n    print(line.split()[1])\n\nv = vlan_of("Et1 10")\nprint(v)',
             options=["10\nNone", "10\n10", "None"],
             answer=0,
         ),
         TapFill(
             id="dist-l04-tap",
-            prompt="Fill the blanks so the function gives back True for errdisabled",
+            prompt="Fill the blanks so the function hands back True for errdisabled, and ok ends up as True",
+            note=(
+                "<ul><li><code>def name(inputs):</code> starts a function. Python has no <code>func</code> keyword.</li>"
+                "<li><code>return</code> hands a value back to whoever called the function. <code>print</code> only shows it on screen.</li></ul>"
+            ),
             code='{0} is_bad(status):\n    {1} status == "errdisabled"\n\nok = is_bad("errdisabled")',
             tokens=["def", "return", "print", "func", "if"],
             answer=["def", "return"],
         ),
         SpotBug(
             id="dist-l04-bug",
-            prompt="The test calls count_bad and gets None, even though the right number shows on screen. Tap the broken line.",
+            prompt="n should end up as 1, the number of ports that aren't connected. The function shows 1 on screen, but n ends up as None. Tap the broken line.",
+            note="<p><code>print</code> shows a value on screen but hands nothing back. <code>return</code> hands it back to the line that called the function. A function without <code>return</code> gives <code>None</code>.</p>",
             code='def count_bad(statuses):\n    total = 0\n    for s in statuses:\n        if s != "connected":\n            total = total + 1\n    print(total)\n\nn = count_bad(["connected", "notconnect"])',
             bug_line=5,
             fixed_line="    return total",
@@ -52,7 +58,12 @@ LESSON = Lesson(
         ),
         AnotherWay(
             id="dist-l04-another",
-            prompt="Same function body, different shapes. Which ones give the same name?",
+            prompt="The same function written in different ways. Which ones give the same name?",
+            note=(
+                "<ul><li><code>return</code> ends the function straight away, so nothing after it runs.</li>"
+                "<li><code>text[8:]</code> is everything from position 8 on, counting from 0. The word <code>Ethernet</code> is 8 letters, at positions 0 to 7.</li>"
+                "<li><code>text.replace(\"a\", \"b\")</code> swaps every <code>a</code> for <code>b</code>.</li></ul>"
+            ),
             setup='port = "Ethernet12"',
             target="name",
             reference='def short_name(port):\n    if port.startswith("Ethernet"):\n        return "Et" + port[8:]\n    return port\nname = short_name(port)',

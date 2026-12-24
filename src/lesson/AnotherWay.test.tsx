@@ -55,6 +55,30 @@ describe('another way', () => {
   })
 })
 
+describe('nothing a question relies on is hidden', () => {
+  const given = { 'Already set for you': 'device = "spine2"\nasn = 65001' }
+  const note = '<p>No quotes makes a <b>number</b>.</p>'
+
+  it('another way shows the starting values, the rules and what the reference gives', () => {
+    play([{ ...another, given, note, result: "msg = 'spine2 uses AS65001'" }, code])
+    expect(screen.getByRole('figure', { name: 'Already set for you' })).toHaveTextContent('asn = 65001')
+    expect(screen.getByRole('complementary', { name: 'Good to know' })).toHaveTextContent('No quotes makes a number.')
+    expect(screen.getByText("msg = 'spine2 uses AS65001'")).toBeInTheDocument()
+  })
+
+  it.each<Step>([
+    { id: 'p', type: 'predict', prompt: 'P', code: 'print(asn)', options: ['1', '2'], answer: 0 },
+    { id: 't', type: 'tap_fill', prompt: 'T', code: '{0}(asn)', tokens: ['print'], answer: ['print'] },
+    { id: 'r', type: 'reorder', prompt: 'R', lines: ['a = asn', 'print(a)'] },
+    { id: 's', type: 'spot_bug', prompt: 'S', code: 'print(asm)', bug_line: 0, fixed_line: 'print(asn)', explanation: 'typo' },
+    code,
+  ])('$type shows them too', (step) => {
+    play([{ ...step, given, note } as Step])
+    expect(screen.getByRole('figure', { name: 'Already set for you' })).toHaveTextContent('asn = 65001')
+    expect(screen.getByRole('complementary', { name: 'Good to know' })).toBeInTheDocument()
+  })
+})
+
 describe('other solutions card', () => {
   it('after a code step passes, shows your answer next to other correct ones', async () => {
     play([code])

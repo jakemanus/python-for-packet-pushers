@@ -175,3 +175,28 @@ def test_predict_options_must_look_different_on_screen():
     step = Predict(id="p1", prompt="?", code='print("ok")', options=["ok", "  ok "], answer=0)
     with pytest.raises(ContentError, match="look the same"):
         validate(course_with(step, code_step()))
+
+
+def test_a_blank_that_a_second_token_also_fits_is_rejected():
+    step = TapFill(id="t9", prompt="p", code='for w in ["1", "x"]:\n    try:\n        print(int(w))\n    except ValueError:\n        {0}',
+                   tokens=["continue", "break"], answer=["continue"])
+    with pytest.raises(ContentError, match="works too"):
+        validate(course_with(step, code_step()))
+
+
+def test_blanks_are_numbered_in_reading_order():
+    step = TapFill(id="t9", prompt="p", code="x = 2\n{1} x {0} 1:\n    print(x)", tokens=["!=", "if"], answer=["!=", "if"])
+    with pytest.raises(ContentError, match="order they appear"):
+        validate(course_with(step, code_step()))
+
+
+def test_a_reorder_that_prints_nothing_is_rejected():
+    with pytest.raises(ContentError, match="must print"):
+        validate(course_with(Reorder(id="r9", prompt="p", lines=["a = 1", "b = a"]), code_step()))
+
+
+def test_setup_with_helper_code_must_say_what_the_learner_sees():
+    setup = "def open(name):\n    return None\n"
+    with pytest.raises(ContentError, match="given"):
+        validate(course_with(code_step(setup=setup)))
+    validate(course_with(code_step(setup=setup, given={"a.txt": "hello"})))

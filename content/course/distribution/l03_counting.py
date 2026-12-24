@@ -32,20 +32,27 @@ LESSON = Lesson(
         Predict(
             id="dist-l03-predict",
             prompt="What does this print?",
+            note="<p><code>counts.get(p, 0)</code> gives the count so far, or 0 when <code>p</code> isn't in the dict yet. So the line in the loop adds one to that port's count.</p>",
             code='counts = {}\nfor p in ["Et5", "Et9", "Et5"]:\n    counts[p] = counts.get(p, 0) + 1\nprint(counts["Et5"])',
             options=["2", "1", "3", "KeyError"],
             answer=0,
         ),
         TapFill(
             id="dist-l03-tap",
-            prompt="Fill the blanks to count each status, starting new ones at 0",
+            prompt="Fill the blanks so counts ends up as {'up': 2, 'down': 1}. A status seen for the first time has a count of 0 before you add one.",
+            note="<p><code>d.get(key, x)</code> gives the value for the key, or <code>x</code> when the key isn't there yet. <code>.items()</code> gives all the pairs. <code>None</code> means \"nothing\", and you can't add 1 to it.</p>",
             code='counts = {}\nfor s in ["up", "down", "up"]:\n    counts[s] = counts.{0}(s, {1}) + 1',
             tokens=["get", "items", "0", "1", "None"],
             answer=["get", "0"],
         ),
         Reorder(
             id="dist-l03-reorder",
-            prompt="Put the lines in order so it prints the flappers, sorted.",
+            prompt="counts says how often each port went down. Put the lines in order so it prints the ports that went down 2 or more times, sorted: ['Et5', 'Et9']",
+            note=(
+                "<ul><li><code>.items()</code> gives each port with its count, here as <code>port</code> and <code>n</code>.</li>"
+                "<li><code>&gt;=</code> means \"at least\".</li>"
+                "<li><code>sorted()</code> gives a list in alphabetical order.</li></ul>"
+            ),
             lines=[
                 "flappers = []",
                 "for port, n in counts.items():",
@@ -57,7 +64,12 @@ LESSON = Lesson(
         ),
         AnotherWay(
             id="dist-l03-another",
-            prompt="Counting by hand or with Counter. Which ones build the same counts?",
+            prompt="Counting by hand or with Counter. Which ones end up with the same counts?",
+            note=(
+                "<ul><li><code>counts.get(port, 0)</code> gives the count so far, or 0 for a new port.</li>"
+                "<li><code>Counter(my_list)</code> counts how often each item appears. It's a kind of dict, and Python says it equals (<code>==</code>) a normal dict with the same counts, so treat that as the same.</li>"
+                "<li><code>x += 1</code> means <code>x = x + 1</code>.</li></ul>"
+            ),
             setup='downs = ["Et5", "Et9", "Et5", "Et2"]',
             target="counts",
             reference="counts = {}\nfor port in downs:\n    counts[port] = counts.get(port, 0) + 1",
