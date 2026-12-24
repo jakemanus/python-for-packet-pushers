@@ -177,6 +177,25 @@ def test_predict_options_must_look_different_on_screen():
         validate(course_with(step, code_step()))
 
 
+def test_a_broken_incident_ticket_is_rejected():
+    def with_ticket(unlock="access", **kw):
+        base = dict(id="inc-x", title="T", prompt="P", files={}, starter="x = 0\n", solution="x = 1\n", checks='check("x", x, 1)\n')
+        course = course_with(code_step())
+        course.incidents = [Lab(**{**base, **kw})]
+        course.incidents_unlock_after = unlock
+        return course
+
+    validate(with_ticket())
+    with pytest.raises(ContentError, match="inc-x.*solution"):
+        validate(with_ticket(solution="x = 2\n"))
+    with pytest.raises(ContentError, match="starter"):
+        validate(with_ticket(starter="x = 1\n"))
+    with pytest.raises(ContentError, match="unlock"):
+        validate(with_ticket(unlock="nope"))
+    with pytest.raises(ContentError, match="duplicate id"):
+        validate(with_ticket(id="c1"))
+
+
 def test_a_blank_that_a_second_token_also_fits_is_rejected():
     step = TapFill(id="t9", prompt="p", code='for w in ["1", "x"]:\n    try:\n        print(int(w))\n    except ValueError:\n        {0}',
                    tokens=["continue", "break"], answer=["continue"])

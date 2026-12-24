@@ -135,6 +135,19 @@ test('a guest finishes lesson 1 by tapping and writing real Python', async ({ pa
   while (await page.getByRole('dialog').count()) await page.getByRole('dialog').getByRole('button', { name: /continue/i }).click()
   await expect(page.getByRole('button', { name: /review:/i })).toHaveCount(0)
 
+  // The daily ticket opened too. Which one depends on today's date, so solve it from its own shown answer.
+  const ticket = page.getByRole('region', { name: /incident ticket/i })
+  await ticket.getByRole('button', { name: /open ticket/i }).click()
+  await page.getByRole('button', { name: /run checks/i }).click()
+  await page.getByRole('button', { name: /show answer/i }).click({ timeout: 60_000 })
+  await replaceCode(page, (await page.locator('.help__answer pre').textContent()) ?? '')
+  await page.getByRole('button', { name: /run checks/i }).click()
+  await expect(page.getByText(/ticket closed/i)).toBeVisible({ timeout: 60_000 })
+  await page.getByRole('button', { name: /back to the map/i }).click()
+  await expect(page.getByRole('dialog', { name: /ticket closed/i })).toContainText('+12 XP')
+  while (await page.getByRole('dialog').count()) await page.getByRole('dialog').getByRole('button', { name: /continue/i }).click()
+  await expect(ticket).toContainText(/next one opens at midnight/i)
+
   // Progress survives a reload (stored on the device).
   await page.reload()
   await expect(page.getByRole('button', { name: /access, done/i })).toBeVisible()

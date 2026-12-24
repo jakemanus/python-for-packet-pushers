@@ -59,6 +59,15 @@ def test_the_course_speaks_to_any_network_engineer_not_an_interview_candidate():
         assert phrase not in text, phrase
 
 
+def test_incident_tickets_ship_and_open_after_access():
+    data = json.loads(export(COURSE))
+    assert data["incidents_unlock_after"] == "access"
+    assert len(data["incidents"]) >= 14
+    for ticket in data["incidents"]:
+        assert "Your job:" in ticket["prompt"] and "The file:" in ticket["prompt"], ticket["id"]
+        assert ticket["hints"], ticket["id"]
+
+
 def _questions(data):
     for unit in data["units"]:
         for lesson in unit["lessons"]:
