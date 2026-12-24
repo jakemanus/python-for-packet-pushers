@@ -34,6 +34,10 @@ export function createSupabaseAccount(): Account {
       const { error } = await client.auth.signInWithOtp({ email, options: { emailRedirectTo: back() } })
       if (error) throw new Error(error.message)
     },
+    async signInWithCode(email, code) {
+      const { error } = await client.auth.verifyOtp({ email, token: code, type: 'email' })
+      if (error) throw new Error(error.message)
+    },
     async googleAvailable() {
       // Supabase reports which providers are switched on; the button only shows once Google is set up
       const res = await fetch(`${URL}/auth/v1/settings`, { headers: { apikey: KEY } })

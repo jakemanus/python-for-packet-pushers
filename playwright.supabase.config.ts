@@ -14,6 +14,7 @@ export default defineConfig({
   ...base,
   testIgnore: [],
   testMatch: '**/*.supabase.spec.ts',
+  projects: base.projects!.slice(0, 1), // the phone only: the iPhone project is for lesson.spec.ts
   use: { ...base.use, baseURL: url },
   webServer: {
     // a separate build, so it never mixes with the one that talks to the real project

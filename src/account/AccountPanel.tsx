@@ -6,6 +6,8 @@ import './AccountPanel.css'
 type Props = {
   state: AccountState
   onSendLink: (email: string) => Promise<void>
+  /** Set in the installed iPhone app: emailed links open Safari there, so the learner types the code instead. */
+  onCode?: (email: string, code: string) => Promise<void>
   onSignOut: () => void
   googleAvailable: () => Promise<boolean>
   onGoogle: () => Promise<void>
@@ -21,7 +23,7 @@ const GoogleG = () => (
   </svg>
 )
 
-export function AccountPanel({ state, onSendLink, onSignOut, googleAvailable, onGoogle }: Props) {
+export function AccountPanel({ state, onSendLink, onCode, onSignOut, googleAvailable, onGoogle }: Props) {
   const [google, setGoogle] = useState(false)
   useEffect(() => {
     let live = true
@@ -55,7 +57,7 @@ export function AccountPanel({ state, onSendLink, onSignOut, googleAvailable, on
       await onSendLink(email.trim())
       setSentTo(email.trim())
     } catch (err) {
-      setError(`The link didn't send. Check the address and try again. (${err instanceof Error ? err.message : String(err)})`)
+      setError(`The ${onCode ? 'code' : 'link'} didn't send. Check the address and try again. (${err instanceof Error ? err.message : String(err)})`)
     } finally {
       setSending(false)
     }
@@ -75,10 +77,12 @@ export function AccountPanel({ state, onSendLink, onSignOut, googleAvailable, on
             <GoogleG />
             Continue with Google
           </button>
-          <p className="account__or">or get a link by email</p>
+          <p className="account__or">or get a {onCode ? 'code' : 'link'} by email</p>
         </>
       )}
-      {sentTo ? (
+      {sentTo && onCode ? (
+        <CodeForm email={sentTo} onCode={onCode} />
+      ) : sentTo ? (
         <p role="status" className="account__sent">
           Check your email at {sentTo} and open the link. Everything you've done here comes with you.
         </p>
@@ -95,11 +99,44 @@ export function AccountPanel({ state, onSendLink, onSignOut, googleAvailable, on
             onChange={(e) => setEmail(e.target.value)}
           />
           <button type="submit" className="primary" disabled={sending || !email.trim()}>
-            Email me a sign-in link
+            Email me a sign-in {onCode ? 'code' : 'link'}
           </button>
           {error && <p role="alert" className="account__error">{error}</p>}
         </form>
       )}
     </section>
+  )
+}
+
+function CodeForm({ email, onCode }: { email: string; onCode: (email: string, code: string) => Promise<void> }) {
+  const [code, setCode] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [checking, setChecking] = useState(false)
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setChecking(true)
+    setError(null)
+    try {
+      await onCode(email, code.replace(/\s/g, ''))
+    } catch (err) {
+      setError(`That code didn't work. Check it, or go back and send a new one. (${err instanceof Error ? err.message : String(err)})`)
+    } finally {
+      setChecking(false)
+    }
+  }
+  return (
+    <form className="account__form" onSubmit={submit}>
+      <p role="status" className="account__sent">
+        Check your email at {email} and type the code here. Everything you've done here comes with you.
+      </p>
+      <label htmlFor="account-code">Code from the email</label>
+      <input
+        id="account-code" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)}
+      />
+      <button type="submit" className="primary" disabled={checking || !code.trim()}>
+        Sign in
+      </button>
+      {error && <p role="alert" className="account__error">{error}</p>}
+    </form>
   )
 }

@@ -44,3 +44,22 @@ describe('key bar', () => {
     expect(press('Undo').text).toBe('x')
   })
 })
+
+describe('typographer quotes', () => {
+  // iPhones turn typed quotes into curly ones, and so do chat apps and Word on any device: Python rejects them
+  const insert = (text: string, userEvent: string) => {
+    const state = EditorState.create({ doc: '', extensions: editorExtensions() })
+    return state.update({ changes: { from: 0, insert: text }, selection: { anchor: text.length }, userEvent }).state
+  }
+
+  it('become plain ones as you type or paste, with the cursor where it was', () => {
+    expect(insert('“', 'input.type').doc.toString()).toBe('"')
+    const pasted = insert('name = “spine1”\nother = ‘leaf1’', 'input.paste')
+    expect(pasted.doc.toString()).toBe('name = "spine1"\nother = \'leaf1\'')
+    expect(pasted.selection.main.head).toBe(pasted.doc.length)
+  })
+
+  it('leaves everything else you paste alone', () => {
+    expect(insert('x = "Zürich – 1"', 'input.paste').doc.toString()).toBe('x = "Zürich – 1"')
+  })
+})

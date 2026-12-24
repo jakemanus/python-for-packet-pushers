@@ -11,7 +11,8 @@ h1 { font-size: 26px; line-height: 1.1; font-weight: 800; margin: 0; letter-spac
 .lessons li { display: flex; justify-content: space-between; gap: 12px; padding: 14px; background: var(--panel); border-top: 1px solid var(--line); }
 .lessons li:first-child { border-top: 0; }
 .lessons__meta { font-family: var(--mono); font-size: 13px; color: var(--muted); white-space: nowrap; }
-.dock { position: sticky; bottom: 0; padding: 16px 0 max(env(safe-area-inset-bottom), 20px); background: linear-gradient(transparent, var(--bg) 30%); }
+/* --keyboard: how much of the page an iPhone's keyboard covers (src/pwa/keyboard.ts) */
+.dock { position: sticky; bottom: var(--keyboard, 0px); padding: 16px 0 max(env(safe-area-inset-bottom), 20px); background: linear-gradient(transparent, var(--bg) 30%); }
 .primary {
   width: 100%; min-height: 56px; border: 0; border-radius: 12px; background: var(--signal);
   color: var(--bg); font: 800 18px/1 var(--sans); cursor: pointer;

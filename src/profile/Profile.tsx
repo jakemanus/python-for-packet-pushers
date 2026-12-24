@@ -19,8 +19,8 @@ type Props = {
   onPickGoal: (goal: number) => void
   onPickMode: (mode: StreakMode) => void
   onBack: () => void
-  /** Set while the browser can install the app. */
-  onInstall?: () => void
+  /** Set while the app can be installed from here. */
+  install?: React.ComponentProps<typeof InstallCard>
   /** null when accounts aren't available (tests, or no backend configured) */
   account?: React.ComponentProps<typeof AccountPanel> | null
   /** null for a guest, or until it's known whether one is set. */
@@ -67,7 +67,7 @@ export function Profile(p: Props) {
       </section>
 
       {p.account && <AccountPanel {...p.account} />}
-      {p.onInstall && <InstallCard onInstall={p.onInstall} />}
+      {p.install && <InstallCard {...p.install} />}
 
       <ul className="profile__stats">
         <li>{streak} {per} streak</li>

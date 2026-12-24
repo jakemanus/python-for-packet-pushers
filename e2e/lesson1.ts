@@ -12,14 +12,25 @@ export async function expectPass(page: Page) {
   }
 }
 
+/** Empty the editor the way a person would: select all, delete. */
+export async function clearEditor(page: Page) {
+  const editor = page.getByRole('textbox', { name: /your code/i })
+  await editor.click()
+  if (await page.evaluate(() => navigator.userAgent.includes('iPhone'))) {
+    // Playwright's WebKit doesn't select all from the keyboard as an iPhone; there you'd use the touch menu anyway
+    await editor.fill('')
+  } else {
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('Delete')
+  }
+  await expect(editor.locator('.cm-line')).toHaveCount(1)
+  await expect(editor).toHaveText('')
+}
+
 /** Replace everything in the editor. fill() alone can leave the starter behind on CI's Chromium. */
 export async function replaceCode(page: Page, text: string) {
   const editor = page.getByRole('textbox', { name: /your code/i })
-  await editor.click()
-  await page.keyboard.press('ControlOrMeta+a')
-  await page.keyboard.press('Delete')
-  await expect(editor.locator('.cm-line')).toHaveCount(1)
-  await expect(editor).toHaveText('')
+  await clearEditor(page)
   await editor.fill(text)
   await expect(editor.locator('.cm-line')).toHaveCount(text.split('\n').length)
 }

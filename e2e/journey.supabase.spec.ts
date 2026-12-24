@@ -1,15 +1,19 @@
-import { type APIRequestContext, expect, test } from '@playwright/test'
+import { type APIRequestContext, devices, expect, test } from '@playwright/test'
 import { finishLesson1 } from './lesson1'
 
 const MAILBOX = 'http://127.0.0.1:54324/api/v1' // Mailpit, which catches the local Supabase's emails
 
-async function signInLink(request: APIRequestContext, email: string): Promise<string> {
+async function emailTo(request: APIRequestContext, email: string): Promise<string> {
   let id = ''
   await expect(async () => {
     const found = await (await request.get(`${MAILBOX}/search`, { params: { query: `to:"${email}"` } })).json()
     id = found.messages[0].ID
   }).toPass({ timeout: 15_000 })
-  const { HTML } = await (await request.get(`${MAILBOX}/message/${id}`)).json()
+  return (await (await request.get(`${MAILBOX}/message/${id}`)).json()).HTML
+}
+
+async function signInLink(request: APIRequestContext, email: string): Promise<string> {
+  const HTML = await emailTo(request, email)
   return /href="([^"]+)"/.exec(HTML)![1].replaceAll('&amp;', '&')
 }
 
@@ -49,4 +53,22 @@ test('a guest finishes lesson 1, signs in by email, and keeps their progress', a
   await pc.goto(page.url())
   await expectProgress(pc)
   await other.close()
+})
+
+test('in the installed iPhone app, the emailed code signs in', async ({ browser, request }) => {
+  const { defaultBrowserType: _webkit, ...iphone } = devices['iPhone 15']
+  const context = await browser.newContext(iphone)
+  await context.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true })) // opened from the home screen
+  const page = await context.newPage()
+  await page.goto('./')
+  const email = `iphone-${Date.now()}@example.com`
+  await page.getByRole('button', { name: /^profile:/i }).click()
+  await page.getByRole('textbox', { name: /email/i }).fill(email)
+  await page.getByRole('button', { name: /email me a sign-in code/i }).click()
+  const code = page.getByRole('textbox', { name: /code/i })
+  await expect(code).toBeVisible()
+  await code.fill(/<strong>(\d{6})<\/strong>/.exec(await emailTo(request, email))![1])
+  await page.getByRole('button', { name: /^sign in$/i }).click()
+  await expect(page.getByText(`Signed in as ${email}`)).toBeVisible()
+  await context.close()
 })
