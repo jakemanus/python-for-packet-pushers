@@ -43,8 +43,8 @@ export default defineConfig({
       },
       manifest: {
         id: base, // permanent: it's how a phone knows an installed copy is this app
-        name: 'Python for Packet Pushers',
-        short_name: 'Packet Pushers',
+        name: 'Pythernet',
+        short_name: 'Pythernet',
         description: 'Learn Python through real network engineering tasks.',
         theme_color: '#0e1b2c',
         background_color: '#0e1b2c',

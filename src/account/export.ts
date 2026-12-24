@@ -9,7 +9,7 @@ type Parts = { at: Date; account: AccountDetails | null; progress: Progress; dai
 export function exportJson({ at, account, progress, daily, events, reminders }: Parts): string {
   return JSON.stringify(
     {
-      app: 'Python for Packet Pushers',
+      app: 'Pythernet',
       exported_at: at.toISOString(),
       account,
       profile: {

@@ -1,4 +1,4 @@
-# Python for Packet Pushers
+# Pythernet
 
 Learn Python by parsing the output you already read every day: `show interfaces status`, BGP summaries, configs, eAPI JSON. A free, installable app for your phone and your PC, with XP, streaks and a skill map drawn as a network.
 

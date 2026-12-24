@@ -27,7 +27,7 @@ const fakeRunner = () => ({ run: async () => ({ ok: true, stdout: '', error: nul
 describe('App', () => {
   it('shows the app name', async () => {
     render(<App load={async () => course} openStore={async () => new MemoryStore()} makeRunner={fakeRunner} />)
-    expect(screen.getByRole('heading', { name: /python for packet pushers/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /pythernet/i })).toBeInTheDocument()
   })
 
   it('draws every unit from the course as a device on the skill map', async () => {

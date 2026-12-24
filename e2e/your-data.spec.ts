@@ -8,7 +8,7 @@ test('export my data downloads a JSON file', async ({ page }) => {
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: /export my data/i }).click()
   const file = await download
-  expect(file.suggestedFilename()).toMatch(/^python-for-packet-pushers-\d{4}-\d\d-\d\d\.json$/)
+  expect(file.suggestedFilename()).toMatch(/^pythernet-\d{4}-\d\d-\d\d\.json$/)
   const data = JSON.parse(await readFile(await file.path(), 'utf8'))
   expect(data.events.map((e: { type: string }) => e.type)).toEqual(['goal_set'])
 })

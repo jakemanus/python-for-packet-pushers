@@ -21,6 +21,7 @@ export class MemoryStore implements ProgressStore {
   }
 }
 
+// The app's first name. Never change it: saved progress on every device lives under this name.
 const DB_NAME = 'packet-pushers'
 const EVENTS = 'events'
 
