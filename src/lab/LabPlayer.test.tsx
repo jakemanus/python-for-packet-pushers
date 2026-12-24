@@ -17,13 +17,13 @@ const lab: Lab = {
 const pass: RunResult = { ok: true, stdout: '', error: null, checks: [] }
 const fail: RunResult = { ok: false, stdout: '', error: null, checks: [{ name: 'peers', passed: false, got: '{}', expected: "{'10.1.1.4': 'Active'}" }] }
 
-function setup(results: RunResult[]) {
+function setup(results: RunResult[], ticketDay?: string) {
   const events: ProgressEvent[] = []
   const inputs: RunInput[] = []
   const onDone = vi.fn()
   const runner = { run: vi.fn(async (input: RunInput) => (inputs.push(input), results.shift()!)) }
   render(
-    <LabPlayer lab={lab} runner={runner} record={(e) => { events.push(e) }} onDone={onDone} onExit={() => {}} clock={() => new Date('2026-12-21T15:00:00Z')} />,
+    <LabPlayer lab={lab} ticketDay={ticketDay} runner={runner} record={(e) => { events.push(e) }} onDone={onDone} onExit={() => {}} clock={() => new Date('2026-12-21T15:00:00Z')} />,
   )
   return { events, inputs, onDone }
 }
@@ -68,5 +68,15 @@ describe('a boss lab', () => {
     expect(screen.getByText(/return \{"10\.1\.1\.4": "Active"\}/, { selector: 'pre' })).toBeInTheDocument()
     await click(/run checks/i)
     expect(events).toEqual([expect.objectContaining({ type: 'lab_completed', help: 'answer' })])
+  })
+})
+
+describe('the daily incident ticket', () => {
+  it('plays like a lab but is recorded against its day', async () => {
+    const { events } = setup([pass], '2026-12-24')
+    expect(screen.getByText('Incident ticket')).toBeInTheDocument()
+    await click(/run checks/i)
+    expect(screen.getByText(/ticket closed/i)).toBeInTheDocument()
+    expect(events).toEqual([expect.objectContaining({ type: 'incident_completed', incidentId: 'lab-bgp', day: '2026-12-24' })])
   })
 })

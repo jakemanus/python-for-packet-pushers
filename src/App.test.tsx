@@ -396,3 +396,48 @@ describe('App: boss labs', () => {
     expect(screen.getByRole('button', { name: /boss lab: bgp summary/i })).toBeInTheDocument()
   })
 })
+
+describe('App: daily incident ticket', () => {
+  const ticket = (id: string, title: string) => ({
+    id, title, prompt: `<p>Do ${title}</p>`, files: {}, starter: 'x = 0', solution: 'x = 1', checks: '', hints: [],
+  })
+  const withTickets: Course = { ...course, incidents: [ticket('inc-a', 'Ports down'), ticket('inc-b', 'Fan failure')], incidents_unlock_after: 'access' }
+  const tz = 'America/Chicago'
+  const show = (store: MemoryStore, clock: () => Date) =>
+    render(<App load={async () => withTickets} openStore={async () => store} makeRunner={fakeRunner} clock={clock} timeZone={tz} />)
+  const accessDone = async (store: MemoryStore) => {
+    for (const l of ['acc-l01', 'acc-l02']) await store.append({ id: l, type: 'lesson_completed', at: '2026-12-20T15:00:00Z', lessonId: l })
+    await store.append({ id: 'g', type: 'goal_set', at: '2026-12-20T15:10:00Z', goal: 80 })
+  }
+
+  it('says what opens it while it is locked', async () => {
+    show(new MemoryStore(), () => new Date('2026-12-24T18:00:00Z'))
+    const card = await screen.findByRole('region', { name: /incident ticket/i })
+    expect(card).toHaveTextContent(/finish access/i)
+    expect(within(card).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('closing it pays 25 XP, and a different ticket opens the next day', async () => {
+    const store = new MemoryStore()
+    await accessDone(store)
+    const first = show(store, () => new Date('2026-12-24T18:00:00Z'))
+    const card = await screen.findByRole('region', { name: /incident ticket/i })
+    const title = within(card).getByRole('heading').textContent
+    await userEvent.click(within(card).getByRole('button', { name: /open ticket/i }))
+    await userEvent.click(screen.getByRole('button', { name: /run checks/i }))
+    await userEvent.click(await screen.findByRole('button', { name: /back to the map/i }))
+    const dialog = screen.getByRole('dialog', { name: /ticket closed/i })
+    expect(dialog).toHaveTextContent('+25 XP')
+    await userEvent.click(within(dialog).getByRole('button', { name: /continue/i }))
+    const closed = screen.getByRole('region', { name: /incident ticket/i })
+    expect(closed).toHaveTextContent(/closed/i)
+    expect(within(closed).queryByRole('button')).not.toBeInTheDocument()
+    expect(await store.all()).toContainEqual(expect.objectContaining({ type: 'incident_completed', day: '2026-12-24' }))
+    first.unmount()
+
+    show(store, () => new Date('2026-12-25T18:00:00Z'))
+    const tomorrow = await screen.findByRole('region', { name: /incident ticket/i })
+    expect(within(tomorrow).getByRole('heading').textContent).not.toBe(title)
+    expect(within(tomorrow).getByRole('button', { name: /open ticket/i })).toBeInTheDocument()
+  })
+})
