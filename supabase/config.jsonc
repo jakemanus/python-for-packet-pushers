@@ -449,6 +449,15 @@
     }
   },
 
+  // Listed here so the GitHub integration deploys them on merge to main; an unlisted function is skipped.
+  "functions": {
+    "streak-reminders": {
+      // called by the database's schedule, which sends its own secret instead of a learner's sign-in
+      "verify_jwt": false,
+      "entrypoint": "./functions/streak-reminders/index.ts"
+    }
+  },
+
   "edge_runtime": {
     "enabled": true,
     // Supported request policies: `oneshot`, `per_worker`.

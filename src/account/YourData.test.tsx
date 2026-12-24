@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import App from '../App'
 import type { Course } from '../course/course'
 import { MemoryStore } from '../store/store'
+import { FakeReminders } from '../reminders/testing'
 import { FakeAccount } from './testing'
 
 const course: Course = {
@@ -69,6 +70,16 @@ describe('App: your data', () => {
     expect(saved[0].data.account).toMatchObject({ email: 'learner@example.com' })
     expect(saved[0].data.events).toEqual([done('pc', 'acc-l02')])
     expect(saved[0].data.profile).toMatchObject({ lessons_done: ['acc-l02'] })
+  })
+
+  it('a signed-in export has the reminders set on all their devices', async () => {
+    const account = new FakeAccount()
+    account.remindersHere = new FakeReminders({ status: 'on', at: '19:00' })
+    account.signIn('learner@example.com')
+    const { saved } = await open(account)
+    await exportData()
+    await waitFor(() => expect(saved).toHaveLength(1))
+    expect(saved[0].data.reminders).toEqual([{ at: '19:00', time_zone: 'America/Chicago' }])
   })
 
   it('an export made offline says it only has what is on this device', async () => {
