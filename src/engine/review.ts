@@ -7,8 +7,12 @@ export type ReviewOutline = {
   units: { id: string; lessons: { id: string }[] }[]
   drills: { id: string }[]
   drillsUnlockAfter: string
+  rewrites?: { id: string; of: string }[] // other ways to write a code step's answer
 }
-export type Card = { id: string; kind: 'step' } | { id: string; kind: 'drill'; level: number }
+export type Card =
+  | { id: string; kind: 'step' }
+  | { id: string; kind: 'drill'; level: number }
+  | { id: string; kind: 'rewrite'; rewriteId: string } // id is the original step, so its box carries on
 export type Review = {
   due: Card[] // today's session, at most REVIEW.sessionSize
   boxes: Record<string, { box: number; due: string }>
@@ -45,8 +49,13 @@ export function review(course: ReviewOutline, events: ProgressEvent[], now: Date
     }
   }
 
-  const cardFor = (id: string): Card =>
-    drillIds.has(id) ? { id, kind: 'drill', level: boxes[id]?.box ?? 1 } : { id, kind: 'step' }
+  const cardFor = (id: string): Card => {
+    const box = boxes[id]?.box ?? 1
+    if (drillIds.has(id)) return { id, kind: 'drill', level: box }
+    const turn = REVIEW.rewriteBoxes.findIndex((b) => b === box)
+    const rewrites = turn < 0 ? [] : (course.rewrites ?? []).filter((r) => r.of === id)
+    return rewrites.length ? { id, kind: 'rewrite', rewriteId: rewrites[turn % rewrites.length].id } : { id, kind: 'step' }
+  }
   const due = Object.entries(boxes)
     .filter(([, b]) => b.due <= today)
     .sort(([a, x], [b, y]) => (x.due === y.due ? a.localeCompare(b) : x.due.localeCompare(y.due)))

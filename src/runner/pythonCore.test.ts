@@ -48,6 +48,17 @@ describe('real Python via Pyodide', () => {
     expect((await core.run('open("status.txt")', '')).error?.type).toBe('FileNotFoundError')
   })
 
+  it('every rewrite card starts from a working answer in the old style, and its answer passes', async () => {
+    expect(course.rewrites.length).toBeGreaterThan(0)
+    for (const r of course.rewrites) {
+      expect((await core.run(r.solution, r.checks, r.setup)).ok, r.id).toBe(true)
+      const before = await core.run(r.starter, r.checks, r.setup)
+      expect(before.error, r.id).toBeNull()
+      expect(before.checks.filter((c) => !c.passed).every((c) => /^(Uses|Doesn't use) /.test(c.name)), r.id).toBe(true)
+      expect(before.ok, r.id).toBe(false)
+    }
+  })
+
   it('every boss lab answer passes its checks in the browser\'s Python, and no starter does', async () => {
     const labs = course.units.flatMap((u) => u.labs)
     expect(labs.length).toBe(8)

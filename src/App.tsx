@@ -125,7 +125,7 @@ export default function App({
 
   const reviewToday = course
     ? review(
-        { units: course.units, drills: course.drills ?? [], drillsUnlockAfter: course.drills_unlock_after ?? '' },
+        { units: course.units, drills: course.drills ?? [], drillsUnlockAfter: course.drills_unlock_after ?? '', rewrites: course.rewrites },
         events, clock(), timeZone,
       )
     : null

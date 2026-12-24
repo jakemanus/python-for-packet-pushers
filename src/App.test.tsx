@@ -233,6 +233,24 @@ describe('App: daily review', () => {
   })
 })
 
+describe('App: rewrite cards in review', () => {
+  it('asks for a rewrite once the original has been answered right in review', async () => {
+    const code = { type: 'code' as const, starter: 'x = 0', solution: '', checks: '', hints: [], alternatives: [] }
+    const withRewrite: Course = {
+      version: 1, harness: '',
+      units: [{ id: 'access', title: 'Access', host: 'acc-01', labs: [], lessons: [{ id: 'acc-l01', title: 'Print', minutes: 5, steps: [{ ...code, id: 'c1', prompt: 'Original task' }] }] }],
+      rewrites: [{ ...code, id: 'rw-c1', of: 'c1', prompt: 'Rewrite it with an f-string', when_to_use: 'Mostly f-strings.' }],
+    }
+    const store = new MemoryStore()
+    await store.append({ id: 'g', type: 'goal_set', at: '2026-12-10T18:00:00Z', goal: 20 })
+    await store.append({ id: 'a', type: 'step_answered', at: '2026-12-10T18:00:00Z', lessonId: 'acc-l01', stepId: 'c1', kind: 'code', correct: true, firstTry: true })
+    await store.append({ id: 'r', type: 'review_answered', at: '2026-12-11T18:00:00Z', cardId: 'c1', correct: true })
+    render(<App load={async () => withRewrite} openStore={async () => store} makeRunner={fakeRunner} clock={() => new Date('2026-12-20T18:00:00Z')} timeZone="America/Chicago" />)
+    await userEvent.click(await screen.findByRole('button', { name: /review: 1 card/i }))
+    expect(screen.getByText('Rewrite it with an f-string')).toBeInTheDocument()
+  })
+})
+
 describe('App: test-out quiz', () => {
   const q = (id: string) => ({ id, type: 'predict' as const, prompt: `Question ${id}`, code: 'print(1)', options: ['1', '2'], answer: 0 })
   const withQuiz: Course = {

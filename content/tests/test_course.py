@@ -66,6 +66,7 @@ def _questions(data):
         yield from unit["quiz"]
     for drill in data["drills"]:
         yield from drill["levels"]
+    yield from data["rewrites"]
 
 
 def test_every_question_shows_the_values_it_starts_from():
@@ -89,3 +90,17 @@ def test_recall_drills_show_the_sample_and_the_answer_it_should_give():
     for drill in json.loads(export(COURSE))["drills"]:
         for level in drill["levels"]:
             assert set(level["given"]) == {"TEXT", "solve(TEXT) should return"}, level["id"]
+
+
+def test_rewrite_cards_ship_for_every_unit_and_tell_the_learner_what_the_style_looks_like():
+    data = json.loads(export(COURSE))
+    units_covered = {
+        u["id"] for u in data["units"] for s in [s for l in u["lessons"] for s in l["steps"]] + u["quiz"]
+        if s["id"] in {r["of"] for r in data["rewrites"]}
+    }
+    assert units_covered == {u["id"] for u in data["units"] if u["lessons"]}
+    for r in data["rewrites"]:
+        assert r["type"] == "code"
+        assert "<pre>" in r["note"], r["id"]  # an example of the style, so nothing is assumed
+        assert r["when_to_use"], r["id"]
+        assert r["hints"], r["id"]

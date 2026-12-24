@@ -24,7 +24,11 @@ export type AnotherWayStep = Shown & {
 export type CodeStep = Shown & {
   id: string; type: 'code'; prompt: string; starter: string; solution: string; checks: string
   hints: string[]; alternatives: string[]; setup?: string
+  /** rewrite cards only: which style to pick when, shown after passing */
+  when_to_use?: string
 }
+/** A review card: the old answer to code step `of` as the starter, to write again in another style. */
+export type Rewrite = CodeStep & { of: string; when_to_use: string }
 export type Step = ExplainStep | TapFillStep | ReorderStep | PredictStep | SpotBugStep | AnotherWayStep | CodeStep
 
 export type Lesson = { id: string; title: string; minutes: number; steps: Step[] }
@@ -34,7 +38,7 @@ export type Lab = {
 }
 export type Unit = { id: string; title: string; host: string; lessons: Lesson[]; labs: Lab[]; quiz?: Step[] }
 export type Drill = { id: string; title: string; levels: CodeStep[] }
-export type Course = { version: number; harness: string; units: Unit[]; drills?: Drill[]; drills_unlock_after?: string }
+export type Course = { version: number; harness: string; units: Unit[]; drills?: Drill[]; drills_unlock_after?: string; rewrites?: Rewrite[] }
 
 function fail(why: string): never {
   throw new Error(`course.json: ${why}`)

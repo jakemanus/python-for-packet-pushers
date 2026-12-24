@@ -15,7 +15,7 @@ import warnings
 from dataclasses import dataclass, field
 from typing import Union
 
-from pfpp.harness import run
+from pfpp.harness import STYLES, run
 
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 BLANK_RE = re.compile(r"\{(\d+)\}")
@@ -165,6 +165,32 @@ class Drill:
     levels: list[Code]
 
 
+@dataclass
+class Rewrite:
+    """A review card: an old code step's answer, already working, to write again in another style."""
+    id: str
+    of: str  # the code step it belongs to
+    prompt: str
+    starter: str  # an answer that works, in the old style
+    solution: str
+    checks: str  # what the code must do; the style is checked on top
+    when_to_use: str  # shown after passing
+    uses: list[str] = field(default_factory=list)  # names from harness.STYLES
+    avoids: list[str] = field(default_factory=list)
+    hints: list[str] = field(default_factory=list)
+    setup: str = ""
+    note: str = ""
+    given: dict[str, str] = field(default_factory=dict)
+
+    def step(self) -> Code:
+        """The code step the learner plays."""
+        checks = self.checks.rstrip("\n") + f"\ncheck_style(uses={self.uses!r}, avoids={self.avoids!r})\n"
+        return Code(
+            id=self.id, prompt=self.prompt, starter=self.starter, solution=self.solution, checks=checks,
+            hints=self.hints, setup=self.setup, note=self.note, given=self.given,
+        )
+
+
 DRILL_LEVELS = 5
 QUIZ_MIN_STEPS = 4
 
@@ -175,6 +201,7 @@ class Course:
     units: list[Unit]
     drills: list[Drill] = field(default_factory=list)
     drills_unlock_after: str = ""  # unit id: drills join review once this unit is finished
+    rewrites: list[Rewrite] = field(default_factory=list)
 
 
 # ------------------------------------------------------------------ validation
@@ -349,3 +376,18 @@ def validate(course: Course) -> None:
         for level in d.levels:
             claim(level.id)
             _validate_step(level)
+
+    code_steps = {
+        s.id for u in course.units for s in [*(s for l in u.lessons for s in l.steps), *u.quiz] if isinstance(s, Code)
+    }
+    for r in course.rewrites:
+        claim(r.id)
+        if r.of not in code_steps:
+            _fail(r.id, f"rewrites {r.of!r}, which is not a code step in a lesson or quiz")
+        if not r.uses and not r.avoids:
+            _fail(r.id, "say which style it asks for (uses or avoids)")
+        unknown = [s for s in r.uses + r.avoids if s not in STYLES]
+        if unknown:
+            _fail(r.id, f"unknown style {unknown}")
+        _check_runnable(r.id, "starter (it should be a working answer)", r.starter, r.checks, setup=r.setup)
+        _validate_step(r.step())

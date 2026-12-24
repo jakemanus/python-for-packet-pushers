@@ -33,6 +33,7 @@ export const REVIEW = {
   intervals: [1, 3, 7, 14, 30], // days until a card in box 1..5 is due again
   sessionSize: 10,
   newDrillsPerDay: 1,
+  rewriteBoxes: [2, 4], // in these boxes an old code answer is asked as "write it another way", if it has a rewrite
 } as const
 
 /** Test-out quizzes (spec 20d): the share of questions to get right, first try and without help. */

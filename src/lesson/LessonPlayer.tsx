@@ -269,6 +269,20 @@ function Code({ step, lessonId, runner, record, onNext, last, finishLabel, now, 
           ))}
         </section>
       )}
+      {passed && step.when_to_use && (
+        <section className="alts" aria-labelledby={`${step.id}-alts`}>
+          <h2 id={`${step.id}-alts`}>Before and after</h2>
+          <figure className="terminal" aria-label="Before">
+            <figcaption>Before</figcaption>
+            <pre className="terminal__code">{step.starter.trim()}</pre>
+          </figure>
+          <figure className="terminal" aria-label="Yours">
+            <figcaption>Yours</figcaption>
+            <pre className="terminal__code">{code.trim()}</pre>
+          </figure>
+          <p className="feedback__when">{step.when_to_use}</p>
+        </section>
+      )}
       {passed ? (
         <Dock onClick={onNext}>{last ? finishLabel : 'Continue'}</Dock>
       ) : (

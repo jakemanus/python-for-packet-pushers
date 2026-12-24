@@ -12,11 +12,17 @@ export function reviewLesson(course: Course, cards: Card[]): { lesson: Lesson; c
     for (const s of u.quiz ?? []) steps.set(s.id, s)
   }
   const drills = new Map((course.drills ?? []).map((d) => [d.id, d]))
+  const rewrites = new Map((course.rewrites ?? []).map((r) => [r.id, r]))
+  const stepFor = (card: Card): Step | undefined => {
+    if (card.kind === 'drill') return drills.get(card.id)?.levels[card.level - 1]
+    if (card.kind === 'rewrite') return rewrites.get(card.rewriteId)
+    return steps.get(card.id)
+  }
   const cardOf = new Map<string, string>()
   const out: Step[] = []
   for (const card of cards) {
     // a step removed from the course just drops out of review
-    const step = card.kind === 'drill' ? drills.get(card.id)?.levels[card.level - 1] : steps.get(card.id)
+    const step = stepFor(card)
     if (!step || step.type === 'explain') continue
     cardOf.set(step.id, card.id)
     out.push(step)
