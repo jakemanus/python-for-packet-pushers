@@ -39,13 +39,19 @@ LESSON = Lesson(
         Predict(
             id="core-l06-predict",
             prompt="What does this print?",
+            note="<p>Read the square brackets left to right. Each one looks up a key in what the one before it gave you. A key that doesn't exist raises a <code>KeyError</code>.</p>",
             code='data = {"vrfs": {"default": {"peers": {"10.0.0.1": {"peerState": "Active"}}}}}\nprint(data["vrfs"]["default"]["peers"]["10.0.0.1"]["peerState"])',
             options=["Active", "10.0.0.1", "default", "KeyError"],
             answer=0,
         ),
         Reorder(
             id="core-l06-reorder",
-            prompt="Put the lines in order to list the BGP peers that aren't Established.",
+            prompt="Put the lines in order so it prints the BGP peers that aren't Established: ['10.0.0.2']",
+            note=(
+                "<ul><li>Each pair of square brackets goes one level deeper into the data.</li>"
+                "<li><code>.items()</code> gives each peer's IP and its details, here as <code>ip</code> and <code>info</code>.</li>"
+                "<li>A variable has to be set before a line can use it.</li></ul>"
+            ),
             setup='data = {"vrfs": {"default": {"peers": {"10.0.0.1": {"peerState": "Established"}, "10.0.0.2": {"peerState": "Active"}}}}}',
             lines=[
                 'peers = data["vrfs"]["default"]["peers"]',
@@ -53,11 +59,18 @@ LESSON = Lesson(
                 "for ip, info in peers.items():",
                 '    if info["peerState"] != "Established":',
                 "        stuck.append(ip)",
+                "print(stuck)",
             ],
         ),
         AnotherWay(
             id="core-l06-another",
-            prompt="Three ways to count prefixes from every peer. Which ones give the same total?",
+            prompt="Different ways to add up the prefixes from every peer. Which ones give the same total?",
+            note=(
+                "<ul><li><code>.items()</code> gives keys and values. <code>.values()</code> gives only the values, here each peer's details.</li>"
+                "<li><code>sum(...)</code> adds up a series of numbers.</li>"
+                "<li><code>x += n</code> means <code>x = x + n</code>.</li>"
+                "<li><code>len(d)</code> counts the keys in a dict.</li></ul>"
+            ),
             setup='peers = {"10.0.0.1": {"prefixReceived": 120}, "10.0.0.2": {"prefixReceived": 30}}',
             target="total",
             reference="total = 0\nfor ip, info in peers.items():\n    total = total + info[\"prefixReceived\"]",
@@ -73,7 +86,7 @@ LESSON = Lesson(
         ),
         Code(
             id="core-l06-code",
-            prompt="Build <code>down</code>, the list of interface names whose status is down, and set <code>eth1_mtu</code> to Ethernet1's MTU.",
+            prompt="Build <code>down</code>, the list of interface names whose status is down, in order, and set <code>eth1_mtu</code> to Ethernet1's MTU (a number). <code>data</code> already holds the JSON as nested dicts.",
             starter="import json\n\n" + TEXT + "\ndown = []\neth1_mtu = None\n# your code here\n\nprint(down, eth1_mtu)\n",
             solution="import json\n\n" + TEXT + '\ndown = []\nfor name, info in data["interfaces"].items():\n    if info["status"] == "down":\n        down.append(name)\neth1_mtu = data["interfaces"]["Ethernet1"]["mtu"]\n\nprint(down, eth1_mtu)\n',
             checks='check("down", down, ["Ethernet2", "Ethernet3"])\ncheck("eth1_mtu", eth1_mtu, 9214)\n',

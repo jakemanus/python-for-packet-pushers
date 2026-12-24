@@ -29,20 +29,31 @@ LESSON = Lesson(
         Predict(
             id="core-l05-predict",
             prompt="What does this print?",
+            note="<p><code>json.loads(text)</code> turns JSON text into Python values. A number without quotes in the JSON becomes a real number, and one in quotes stays text.</p>",
             code="import json\ndata = json.loads('{\"ports\": 48}')\nprint(data[\"ports\"] + 2)",
             options=["50", "482", "TypeError", "48 2"],
             answer=0,
         ),
         TapFill(
             id="core-l05-tap",
-            prompt="Fill the blanks to read the hostname out of JSON text",
+            prompt="Fill the blanks so it reads the JSON in text and prints spine1",
+            note=(
+                "<ul><li><code>json.loads(text)</code> reads JSON from a string. <code>json.load(file)</code> reads it from an open file. <code>json.dumps(data)</code> goes the other way, from Python to text.</li>"
+                "<li>A dict key that is text needs quotes. Without quotes, Python looks for a variable with that name.</li></ul>"
+            ),
             code="import json\ntext = '{\"hostname\": \"spine1\"}'\ndata = json.{0}(text)\nprint(data[{1}])",
             tokens=["loads", "load", "dumps", '"hostname"', "hostname"],
             answer=["loads", '"hostname"'],
         ),
         AnotherWay(
             id="core-l05-another",
-            prompt="The same switch, read two ways. Which ones give the same ports?",
+            prompt="The same switch, as JSON (text) and as plain output (show). Which ones give the same ports?",
+            note=(
+                "<ul><li><code>json.loads(text)</code> gives a dict. JSON numbers without quotes become real numbers.</li>"
+                "<li><code>data.get(key)</code> looks a key up, like <code>data[key]</code>.</li>"
+                "<li><code>show.splitlines()[1]</code> is the second line, and <code>.split()[1]</code> its second word. Splitting always gives text.</li>"
+                "<li><code>int()</code> turns text into a number. The text <code>\"64\"</code> and the number <code>64</code> are not the same.</li></ul>"
+            ),
             setup="import json\ntext = '{\"hostname\": \"spine1\", \"ports\": 64}'\nshow = 'Hostname: spine1\\nPorts: 64'",
             target="ports",
             reference='ports = json.loads(text)["ports"]',

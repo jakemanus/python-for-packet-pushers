@@ -29,21 +29,28 @@ LESSON = Lesson(
         ),
         Predict(
             id="acc-l02-predict",
-            prompt="What does this print? repr() shows the quotes, so you can see any spaces.",
+            prompt="What does this print?",
+            note="<p><code>.strip()</code> removes spaces from both ends. <code>.lower()</code> makes every letter lowercase. Chained methods run left to right. <code>repr()</code> shows the quotes, so you can see any spaces.</p>",
             code='status = "  Connected "\nprint(repr(status.strip().lower()))',
             options=["'connected'", "'  connected '", "'Connected'", "'CONNECTED'"],
             answer=0,
         ),
         TapFill(
             id="acc-l02-tap",
-            prompt="Fill the blanks so words is ['Et1', 'connected']",
+            prompt="Fill the blanks so words is ['Et1', 'connected'] and ok is True",
+            note=(
+                "<ul><li><code>.split()</code> chops a string into a list of words, ignoring extra spaces.</li>"
+                "<li><code>.strip()</code> removes the outer spaces and gives back one string.</li>"
+                "<li><code>a in b</code> is True when text <code>a</code> appears anywhere inside <code>b</code>. <code>a == b</code> is True only when they are identical.</li></ul>"
+            ),
             code='line = "  Et1   connected  "\nwords = line.{0}()\nok = "connected" {1} line',
             tokens=["split", "strip", "in", "==", "lower"],
             answer=["split", "in"],
         ),
         SpotBug(
             id="acc-l02-bug",
-            prompt="This should print et5 with no spaces, but it prints the raw text. Tap the broken line.",
+            prompt="This should print et5, lowercase with no spaces around it. Instead it prints the original text, spaces and all. Tap the broken line.",
+            note="<p><code>.strip()</code> removes outer spaces and <code>.lower()</code> makes text lowercase. Neither changes the original string. They hand back a <b>new</b> one, which is lost unless you store it with <code>=</code>.</p>",
             code='raw = "  ET5  "\nraw.strip().lower()\nprint(raw)',
             bug_line=1,
             fixed_line="raw = raw.strip().lower()",
@@ -52,6 +59,11 @@ LESSON = Lesson(
         AnotherWay(
             id="acc-l02-another",
             prompt="Chained or one step at a time? Which of these build the same fields?",
+            note=(
+                "<ul><li><code>.strip()</code> removes spaces from both ends.</li>"
+                "<li><code>.split()</code> with nothing in the brackets chops on any run of spaces, and ignores spaces at the ends.</li>"
+                "<li><code>.split(\" \")</code> chops at every single space, so two spaces in a row leave an empty string <code>''</code> between them.</li></ul>"
+            ),
             setup='line = "  Et3   server-a   notconnect  "',
             target="fields",
             reference="fields = line.strip().split()",

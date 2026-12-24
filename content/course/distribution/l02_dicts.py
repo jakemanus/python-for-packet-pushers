@@ -31,20 +31,27 @@ LESSON = Lesson(
         Predict(
             id="dist-l02-predict",
             prompt="What does this print?",
+            note="<p><code>d[key] = value</code> adds the key if it's new, or replaces its value if it's already there. <code>len(d)</code> counts the keys.</p>",
             code='vlans = {"Et1": 10, "Et2": 20}\nvlans["Et1"] = 30\nprint(vlans["Et1"], len(vlans))',
             options=["30 2", "10 2", "30 3", "10 3"],
             answer=0,
         ),
         TapFill(
             id="dist-l02-tap",
-            prompt="Fill the blanks to loop over every port and VLAN in the dict",
+            prompt="Fill the blanks so it prints each port with its VLAN: Et1 10, then Et2 20",
+            note=(
+                "<ul><li><code>.items()</code> gives each key with its value.</li>"
+                "<li><code>.keys()</code> gives only the keys.</li>"
+                "<li><code>.get(key)</code> looks up one key.</li></ul>"
+            ),
             code='port_vlan = {"Et1": "10", "Et2": "20"}\nfor port, vlan in port_vlan.{0}():\n    print(port, {1})',
             tokens=["items", "keys", "vlan", "port_vlan", "get"],
             answer=["items", "vlan"],
         ),
         SpotBug(
             id="dist-l02-bug",
-            prompt="This crashes with KeyError for a MAC that isn't learned yet. It should print unknown. Tap the broken line.",
+            prompt="The MAC looked up here isn't in the table. This should print unknown, but it crashes with a KeyError. Tap the broken line.",
+            note="<p><code>d[key]</code> raises a <code>KeyError</code> when the key isn't in the dict. <code>d.get(key, default)</code> gives back the default instead.</p>",
             code='mac_table = {"aa:bb:cc:00:00:01": "Et3"}\nport = mac_table["ff:ff:ff:ff:ff:ff"]\nprint(port)',
             bug_line=1,
             fixed_line='port = mac_table.get("ff:ff:ff:ff:ff:ff", "unknown")',
@@ -52,7 +59,12 @@ LESSON = Lesson(
         ),
         AnotherWay(
             id="dist-l02-another",
-            prompt="Three ways to look up a port that might be missing. Which ones give the same port?",
+            prompt="Different ways to look up a MAC that might be missing. Which ones give the same port?",
+            note=(
+                "<ul><li><code>d.get(key, x)</code> gives <code>x</code> when the key is missing. <code>d.get(key)</code> with no second value gives <code>None</code>.</li>"
+                "<li><code>key in d</code> is True when the dict has that key.</li>"
+                "<li><code>d[key]</code> raises a <code>KeyError</code> when the key is missing, and <code>except KeyError</code> catches it.</li></ul>"
+            ),
             setup='mac_table = {"aa:bb:cc:00:00:01": "Et3"}\nmac = "ff:ff:ff:ff:ff:ff"',
             target="port",
             reference='port = mac_table.get(mac, "unknown")',
@@ -69,7 +81,7 @@ LESSON = Lesson(
         Code(
             id="dist-l02-code",
             prompt=(
-                "Build the dict <code>port_vlan</code> mapping each port to its VLAN (keep the VLAN as text). "
+                "Each line of <code>text</code> is a port, then its VLAN. Build the dict <code>port_vlan</code> mapping each port to its VLAN (keep the VLAN as text). "
                 "Then set <code>vlan_of_et2</code> by looking Et2 up in your dict."
             ),
             starter='text = """Et1 10\nEt2 20\nEt3 10"""\n\nport_vlan = {}\n# loop and fill the dict\n\nvlan_of_et2 = None\n\nprint(port_vlan)\nprint(vlan_of_et2)\n',

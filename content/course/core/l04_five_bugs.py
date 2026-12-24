@@ -70,14 +70,16 @@ LESSON = Lesson(
         ),
         Predict(
             id="core-l04-predict",
-            prompt="Only one port comes back. What does this print?",
+            prompt="What does this print?",
+            note="<p><code>return</code> ends the function straight away, even in the middle of a loop. Its indentation decides whether it's inside the loop. <code>line.split()[0]</code> is the first word of the line.</p>",
             code='def ports(text):\n    out = []\n    for line in text.splitlines():\n        out.append(line.split()[0])\n        return out\n\nprint(ports("Et1 up\\nEt2 up\\nEt3 down"))',
             options=["['Et1']", "['Et1', 'Et2', 'Et3']", "[]", "None"],
             answer=0,
         ),
         SpotBug(
             id="core-l04-bug-or",
-            prompt="This should keep only ports that are down AND in VLAN 10, but it keeps too many. Tap the broken line.",
+            prompt="This should keep only ports that are down AND in VLAN 10, so hits should be ['Et2']. It ends up with all three ports. Tap the broken line.",
+            note="<p><code>A or B</code> is True when at least one side is True. <code>A and B</code> is True only when both are. Each row holds a port, a VLAN and a status, in that order.</p>",
             code='rows = [("Et1", "10", "up"), ("Et2", "10", "down"), ("Et3", "20", "down")]\nhits = []\nfor port, vlan, status in rows:\n    if vlan == "10" or status == "down":\n        hits.append(port)',
             bug_line=3,
             fixed_line='    if vlan == "10" and status == "down":',
@@ -85,7 +87,12 @@ LESSON = Lesson(
         ),
         SpotBug(
             id="core-l04-bug-text",
-            prompt="This returns an empty list with no error. Tap the broken line.",
+            prompt="This should skip the header and leave ports as ['Et1', 'Et2']. It ends up empty, with no error. Tap the broken line.",
+            note=(
+                "<ul><li><code>text</code> is the whole printout. <code>line</code> is one line of it. <code>\\n</code> is a line break.</li>"
+                "<li><code>.startswith(\"Port\")</code> is True when a string begins with Port.</li>"
+                "<li><code>continue</code> skips the rest of the loop for that line.</li></ul>"
+            ),
             code='text = "Port Status\\nEt1 up\\nEt2 down"\nports = []\nfor line in text.splitlines():\n    if text.startswith("Port"):\n        continue\n    ports.append(line.split()[0])',
             bug_line=3,
             fixed_line='    if line.startswith("Port"):',
@@ -93,7 +100,7 @@ LESSON = Lesson(
         ),
         Code(
             id="core-l04-code",
-            prompt="<code>active_vlans</code> should return the VLAN IDs whose status is active. It has <b>three</b> of the five bugs. Fix them one at a time.",
+            prompt="<code>active_vlans</code> should return the VLAN IDs (first column, as text) whose Status is active: <code>['10', '30']</code>. It has <b>three</b> bugs. Fix them one at a time.",
             starter=STARTER,
             solution=SOLUTION,
             checks='check("active_vlans", active_vlans(vlans), ["10", "30"])\n',

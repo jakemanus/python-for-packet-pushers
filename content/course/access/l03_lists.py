@@ -27,13 +27,19 @@ LESSON = Lesson(
         Predict(
             id="acc-l03-predict",
             prompt="What does this print?",
+            note="<p><code>.split()</code> gives a list of the words. Positions count from <b>0</b>, so <code>parts[0]</code> is the first word.</p>",
             code='parts = "10.1.1.2 4 65101 Estab 120".split()\nprint(parts[3])',
             options=["Estab", "65101", "120", "4"],
             answer=0,
         ),
         TapFill(
             id="acc-l03-tap",
-            prompt="Fill the blanks so last is the number 120",
+            prompt="Fill the blanks so last is the number 120, not the text \"120\"",
+            note=(
+                "<ul><li><code>.split()</code> gives a list of strings, so the 120 in it is text.</li>"
+                "<li><code>int(x)</code> turns text into a number, <code>str(x)</code> turns a number into text, <code>len(x)</code> counts the characters or items.</li>"
+                "<li>Positions count from 0. <code>-1</code> means the last item.</li></ul>"
+            ),
             code='parts = "Et3 notconnect 120".split()\nlast = {0}(parts[{1}])',
             tokens=["int", "str", "-1", "3", "len"],
             answer=["int", "-1"],
@@ -41,11 +47,13 @@ LESSON = Lesson(
         Reorder(
             id="acc-l03-reorder",
             prompt="Put the lines in order so it prints ['Et1', 'Et2'].",
+            note="<p><code>[]</code> is an empty list, and <code>.append(x)</code> adds <code>x</code> to the end. The list has to exist before you can add to it.</p>",
             lines=["ports = []", 'ports.append("Et1")', 'ports.append("Et2")', "print(ports)"],
         ),
         SpotBug(
             id="acc-l03-bug",
-            prompt="This should print the total prefixes, 220. Tap the broken line.",
+            prompt="a and b are prefix counts copied out of CLI output, so they arrive as text. This should print the total, 220, but it prints 120100. Tap the line that needs fixing.",
+            note="<p>Quotes make a string, even around digits, just like values split out of CLI text. <code>+</code> glues two strings together, but adds two numbers. <code>int(x)</code> turns text into a number.</p>",
             code='a = "120"\nb = "100"\ntotal = a + b\nprint(total)',
             bug_line=2,
             fixed_line="total = int(a) + int(b)",

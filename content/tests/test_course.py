@@ -57,3 +57,35 @@ def test_the_course_speaks_to_any_network_engineer_not_an_interview_candidate():
     text = export(COURSE).lower()
     for phrase in ("interview", "coreweave", "coderpad", "out loud", "part of the test"):
         assert phrase not in text, phrase
+
+
+def _questions(data):
+    for unit in data["units"]:
+        for lesson in unit["lessons"]:
+            yield from (s for s in lesson["steps"] if s["type"] != "explain")
+        yield from unit["quiz"]
+    for drill in data["drills"]:
+        yield from drill["levels"]
+
+
+def test_every_question_shows_the_values_it_starts_from():
+    for q in _questions(json.loads(export(COURSE))):
+        assert bool(q["given"]) == bool(q["setup"]), q["id"]
+
+
+def test_every_tap_question_explains_the_python_it_relies_on():
+    for q in _questions(json.loads(export(COURSE))):
+        if q["type"] != "code":
+            assert q["note"].strip(), q["id"]
+
+
+def test_the_msg_question_shows_that_asn_is_a_number():
+    q = next(q for q in _questions(json.loads(export(COURSE))) if q["id"] == "acc-l01-another")
+    assert "asn = 65001" in "".join(q["given"].values())
+    assert q["result"] == "msg = 'spine2 uses AS65001'"
+
+
+def test_recall_drills_show_the_sample_and_the_answer_it_should_give():
+    for drill in json.loads(export(COURSE))["drills"]:
+        for level in drill["levels"]:
+            assert set(level["given"]) == {"TEXT", "solve(TEXT) should return"}, level["id"]

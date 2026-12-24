@@ -26,6 +26,7 @@ LESSON = Lesson(
         Predict(
             id="acc-l04-predict",
             prompt="What does this print?",
+            note="<p>A <code>for</code> loop runs its indented lines once for every item in the list. The first line that isn't indented runs once, after the loop.</p>",
             code='count = 0\nfor p in ["Et1", "Et2", "Et3"]:\n    count = count + 1\nprint(count)',
             options=["3", "1", "0"],
             answer=0,
@@ -33,11 +34,21 @@ LESSON = Lesson(
         Reorder(
             id="acc-l04-reorder",
             prompt="Put the lines in order so it prints [10, 20].",
+            note=(
+                "<ul><li><code>\\n</code> inside quotes is a line break, and <code>.splitlines()</code> gives a list of the lines.</li>"
+                "<li>An indented line belongs to the <code>for</code> above it.</li>"
+                "<li><code>line.split()[1]</code> is the second word, and <code>int()</code> makes it a number.</li></ul>"
+            ),
             lines=["vlans = []", 'for line in "Et1 10\\nEt2 20".splitlines():', "    vlans.append(int(line.split()[1]))", "print(vlans)"],
         ),
         SpotBug(
             id="acc-l04-bug",
-            prompt="This should print all three port names in one list. It prints only Et3. Tap the broken line.",
+            prompt="This should print ['Et1', 'Et2', 'Et3'], but it prints only Et3. Tap the broken line.",
+            note=(
+                "<ul><li><code>\\n</code> inside quotes is a line break, so <code>text</code> has three lines.</li>"
+                "<li><code>line.split()[0]</code> is the first word of the line.</li>"
+                "<li><code>x = value</code> replaces whatever was in <code>x</code>. <code>x.append(value)</code> adds to a list.</li></ul>"
+            ),
             code='text = "Et1 up\\nEt2 up\\nEt3 down"\nnames = []\nfor line in text.splitlines():\n    names = line.split()[0]\nprint(names)',
             bug_line=3,
             fixed_line="    names.append(line.split()[0])",
@@ -45,7 +56,13 @@ LESSON = Lesson(
         ),
         AnotherWay(
             id="acc-l04-another",
-            prompt="Three ways to build the same list. Which ones match?",
+            prompt="Different ways to build a list. Which ones end up with the same vlans?",
+            note=(
+                "<ul><li><code>\\n</code> is a line break, so <code>text</code> has three lines.</li>"
+                "<li><code>[f(x) for x in items]</code> is a list comprehension: it does <code>f(x)</code> for every item and collects the answers in a list.</li>"
+                "<li><code>range(len(lines))</code> counts through the positions: 0, 1, 2.</li>"
+                "<li><code>for i, line in enumerate(lines)</code> gives two things each turn: the position in <code>i</code> (0, 1, 2) and the item in <code>line</code>.</li></ul>"
+            ),
             setup='text = "Et1 10\\nEt2 20\\nEt3 10"',
             target="vlans",
             reference="vlans = []\nfor line in text.splitlines():\n    vlans.append(int(line.split()[1]))",
@@ -61,7 +78,7 @@ LESSON = Lesson(
         ),
         Code(
             id="acc-l04-code",
-            prompt="Build the list <code>vlans</code> holding the VLAN (second word) of each line, <b>as numbers</b>, in order. Use a loop and <code>append</code>.",
+            prompt="Build the list <code>vlans</code> holding the VLAN (second word) of each line, <b>as numbers</b>, in order: <code>[10, 20, 10, 30]</code>. Use a loop and <code>append</code>.",
             starter='text = """Et1 10\nEt2 20\nEt3 10\nEt4 30"""\n\nvlans = []\n# loop over the lines here\n\nprint(vlans)\n',
             solution='text = """Et1 10\nEt2 20\nEt3 10\nEt4 30"""\n\nvlans = []\nfor line in text.splitlines():\n    parts = line.split()\n    vlans.append(int(parts[1]))\n\nprint(vlans)\n',
             checks='check("vlans", vlans, [10, 20, 10, 30])\n',
