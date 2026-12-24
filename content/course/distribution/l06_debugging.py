@@ -36,21 +36,35 @@ LESSON = Lesson(
         ),
         Predict(
             id="dist-l06-predict",
-            prompt="Which error does this raise?",
+            prompt="This catches an error and prints its name. Which one?",
+            note=(
+                "<ul><li><code>IndexError</code>: a list position that doesn't exist.</li>"
+                "<li><code>KeyError</code>: a dict key that doesn't exist.</li>"
+                "<li><code>ValueError</code>: the right type but a value that can't be used, such as text that isn't a number given to <code>int()</code>.</li>"
+                "<li><code>TypeError</code>: types that don't work together, such as text plus a number.</li>"
+                "<li><code>\"\".split()</code> gives an empty list, <code>[]</code>.</li></ul>"
+            ),
             code='try:\n    parts = "".split()\n    print(parts[1])\nexcept Exception as e:\n    print(type(e).__name__)',
             options=["IndexError", "KeyError", "ValueError", "TypeError"],
             answer=0,
         ),
         Predict(
             id="dist-l06-predict-2",
-            prompt="Which error does this raise?",
+            prompt="This catches an error and prints its name. Which one?",
+            note=(
+                "<ul><li><code>ValueError</code>: the right type but a value that can't be used, such as text that isn't a number given to <code>int()</code>.</li>"
+                "<li><code>TypeError</code>: types that don't work together, such as text plus a number.</li>"
+                "<li><code>NameError</code>: a variable that was never set.</li>"
+                "<li><code>SyntaxError</code>: code Python can't read at all, such as a missing bracket.</li></ul>"
+            ),
             code='try:\n    total = "3" + 1\nexcept Exception as e:\n    print(type(e).__name__)',
             options=["TypeError", "ValueError", "NameError", "SyntaxError"],
             answer=0,
         ),
         SpotBug(
             id="dist-l06-bug",
-            prompt="NameError: name 'hostnme' is not defined. Tap the broken line.",
+            prompt="This crashes with: NameError: name 'hostnme' is not defined. Tap the broken line.",
+            note="<p>A <code>NameError</code> means the code uses a name that was never set. Check the spelling against the line that set it.</p>",
             code='hostname = "leaf1"\nmgmt = "10.0.0.1"\nprint(hostnme, mgmt)',
             bug_line=2,
             fixed_line="print(hostname, mgmt)",
@@ -59,7 +73,7 @@ LESSON = Lesson(
         Code(
             id="dist-l06-code",
             prompt=(
-                "<code>count_down</code> should count lines whose second word is down, in any case. It has <b>three</b> bugs. "
+                "<code>count_down</code> should count the lines whose second word is down, in capitals or not, and skip blank lines. For this <code>log</code> the answer is the number 2. It has <b>three</b> bugs. "
                 "Run it, read the error, fix one bug, run again. Repeat until the check passes."
             ),
             starter='def count_down(text):\n    total = "0"\n    for line in text.splitlines():\n        parts = line.split()\n        if parts[1] == "down":\n            total = total + 1\n    return total\n\n\nlog = """Et5 down\n\nEt9 up\nEt2 DOWN"""\n\nprint(count_down(log))\n',

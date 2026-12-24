@@ -41,13 +41,18 @@ LESSON = Lesson(
         Predict(
             id="core-l07-predict",
             prompt="What does this print?",
+            note=(
+                "<ul><li><code>json.loads</code> turns this text into a list of two dicts. <code>devs[0]</code> is the first.</li>"
+                "<li><code>d.get(key, x)</code> gives the value for the key, or <code>x</code> when the key is missing.</li></ul>"
+            ),
             code='import json\ndevs = json.loads(\'[{"hostname": "leaf1"}, {"hostname": "oob1", "site": "dc9"}]\')\nprint(devs[0].get("site", "unknown"))',
             options=["unknown", "dc9", "None", "KeyError"],
             answer=0,
         ),
         SpotBug(
             id="core-l07-bug",
-            prompt="This crashes on the oob1 device. Tap the broken line.",
+            prompt="oob1 really has no site, and the data is correct. where should end up as {'leaf1': 'dc1', 'oob1': 'unknown'}, but this crashes with a KeyError. Tap the line that needs fixing.",
+            note="<p><code>dev[\"site\"]</code> raises a <code>KeyError</code> when a dict has no <code>site</code> key. <code>dev.get(\"site\", x)</code> gives <code>x</code> instead.</p>",
             code='devs = [{"hostname": "leaf1", "site": "dc1"}, {"hostname": "oob1"}]\nwhere = {}\nfor dev in devs:\n    where[dev["hostname"]] = dev["site"]',
             bug_line=3,
             fixed_line='    where[dev["hostname"]] = dev.get("site", "unknown")',
@@ -55,7 +60,12 @@ LESSON = Lesson(
         ),
         AnotherWay(
             id="core-l07-another",
-            prompt="Three ways to build hostname to site. Which ones give the same where?",
+            prompt="Different ways to map each hostname to its site. Which ones end up with the same where?",
+            note=(
+                "<ul><li><code>{key: value for x in items}</code> is a dict comprehension: it adds one key and value per item.</li>"
+                "<li><code>d.get(k, x)</code> gives <code>x</code> when the key is missing. <code>d.get(k)</code> with no second value gives <code>None</code>.</li>"
+                "<li><code>\"site\" in dev</code> is True when the dict has that key.</li></ul>"
+            ),
             setup='devs = [{"hostname": "leaf1", "site": "dc1"}, {"hostname": "oob1"}]',
             target="where",
             reference='where = {}\nfor dev in devs:\n    where[dev["hostname"]] = dev.get("site", "unknown")',

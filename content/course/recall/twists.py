@@ -115,7 +115,7 @@ Et5     12         0
 '''),
     dict(
         name="duplicate IPs in a CSV",
-        ask="Return a sorted list of the IP addresses used by more than one host.",
+        ask="text is CSV, with commas between the fields. Return a sorted list of the IP addresses used by more than one host.",
         text="""hostname,ip,site
 leaf1,10.0.0.1,dc1
 leaf2,10.0.0.2,dc1

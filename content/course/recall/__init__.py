@@ -70,11 +70,12 @@ LEVEL_NOTES = {
 def _step(card, level, task, starter, hints):
     prompt = (
         f"<p><b>{html.escape(task['name'])}</b>. Write <code>solve(text)</code>. {html.escape(task['ask'])}</p>"
-        f"<p>{LEVEL_NOTES[level]} The sample is in <code>TEXT</code>.</p>"
+        f"<p>{LEVEL_NOTES[level]} The checks call <code>solve(TEXT)</code> with the sample below.</p>"
     )
     return Code(
         id=f"{card}-l{level}", prompt=prompt, starter=starter, solution=task["solution"],
         checks=_checks(task), hints=_three(hints), setup=f"TEXT = {task['text']!r}",
+        given={"TEXT": task["text"], "solve(TEXT) should return": repr(_expected(task))},
     )
 
 

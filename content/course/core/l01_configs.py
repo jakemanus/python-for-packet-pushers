@@ -33,6 +33,11 @@ LESSON = Lesson(
         Predict(
             id="core-l01-predict",
             prompt="What does this print?",
+            note=(
+                "<ul><li><code>\\n</code> in the config is a line break. The lines under an interface start with spaces.</li>"
+                "<li><code>line.split()[1]</code> is the second word, so <code>current</code> holds the interface from the latest <code>interface</code> line.</li>"
+                "<li><code>.strip()</code> removes the spaces around a line.</li></ul>"
+            ),
             code=(
                 f"config = {CONFIG!r}\n"
                 "current = None\n"
@@ -47,7 +52,13 @@ LESSON = Lesson(
         ),
         SpotBug(
             id="core-l01-bug",
-            prompt="This should find Ethernet2, but it finds nothing. Tap the broken line.",
+            prompt="shut should end up as ['Ethernet2'], the interface with a shutdown line. It ends up empty. Tap the broken line.",
+            note=(
+                "<ul><li><code>\\n</code> in the config is a line break. The lines under an interface start with spaces.</li>"
+                "<li><code>line.split()[1]</code> is the second word, so <code>current</code> holds the interface from the latest <code>interface</code> line.</li>"
+                "<li><code>.strip()</code> removes the spaces around a line.</li>"
+                "<li><code>==</code> is True only when two strings are identical, spaces included.</li></ul>"
+            ),
             code=(
                 f"config = {CONFIG!r}\n"
                 "shut = []\n"
@@ -64,7 +75,13 @@ LESSON = Lesson(
         ),
         Reorder(
             id="core-l01-reorder",
-            prompt="Put the lines in order so it collects each interface's description.",
+            prompt="Put the lines in order so it prints each interface's description: {'Ethernet1': 'spine1', 'Ethernet2': 'spine2'}",
+            note=(
+                "<ul><li><code>\\n</code> in the config is a line break. The lines under an interface start with spaces.</li>"
+                "<li><code>line.split()[1]</code> is the second word, so <code>current</code> holds the interface from the latest <code>interface</code> line.</li>"
+                "<li><code>.strip()</code> removes the spaces around a line.</li>"
+                "<li><code>desc[key] = value</code> stores a value in the dict.</li></ul>"
+            ),
             setup="config = 'interface Ethernet1\\n   description spine1\\ninterface Ethernet2\\n   description spine2'",
             lines=[
                 "desc = {}",
@@ -74,11 +91,17 @@ LESSON = Lesson(
                 "        current = line.split()[1]",
                 '    elif line.strip().startswith("description "):',
                 "        desc[current] = line.split()[1]",
+                "print(desc)",
             ],
         ),
         AnotherWay(
             id="core-l01-another",
-            prompt="Two ways to read the interface name. Which ones give the same current?",
+            prompt="Different ways to pull the interface name out of the line. Which ones give the same current?",
+            note=(
+                "<ul><li><code>line.split()</code> gives a list of the words, with positions counted from 0.</li>"
+                "<li><code>line.replace(\"a\", \"\")</code> removes every <code>a</code>.</li>"
+                "<li><code>line[n:]</code> is everything from position <code>n</code> on. <code>len(\"interface \")</code> is the number of characters in that word plus its space.</li></ul>"
+            ),
             setup='line = "interface Ethernet7"',
             target="current",
             reference="current = line.split()[1]",
@@ -94,7 +117,7 @@ LESSON = Lesson(
         ),
         Code(
             id="core-l01-code",
-            prompt="Build the list <code>shut</code> of interfaces that have a <code>shutdown</code> line, in order.",
+            prompt="Build the list <code>shut</code> of interfaces that have a <code>shutdown</code> line under them, in order. For this config that's Ethernet2 and Ethernet4.",
             starter='config = """interface Ethernet1\n   description spine1\n!\ninterface Ethernet2\n   shutdown\n!\ninterface Ethernet3\n   mtu 9214\n!\ninterface Ethernet4\n   shutdown\n!"""\n\nshut = []\ncurrent = None\n# your loop here\n\nprint(shut)\n',
             solution='config = """interface Ethernet1\n   description spine1\n!\ninterface Ethernet2\n   shutdown\n!\ninterface Ethernet3\n   mtu 9214\n!\ninterface Ethernet4\n   shutdown\n!"""\n\nshut = []\ncurrent = None\nfor line in config.splitlines():\n    if line.startswith("interface "):\n        current = line.split()[1]\n    elif line.strip() == "shutdown":\n        shut.append(current)\n\nprint(shut)\n',
             checks='check("shut", shut, ["Ethernet2", "Ethernet4"])\n',

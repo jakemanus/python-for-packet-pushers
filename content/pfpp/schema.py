@@ -6,9 +6,12 @@ is stored against it, so never rename or reuse one.
 from __future__ import annotations
 
 import contextlib
+import io
+import itertools
 import os
 import re
 import tempfile
+import warnings
 from dataclasses import dataclass, field
 from typing import Union
 
@@ -40,6 +43,8 @@ class TapFill:
     tokens: list[str]
     answer: list[str]
     setup: str = ""
+    note: str = ""  # the Python rules the question relies on (small HTML), shown above it
+    given: dict[str, str] = field(default_factory=dict)  # label -> text shown instead of the raw setup
     type: str = field(default="tap_fill", init=False)
 
 
@@ -49,6 +54,8 @@ class Reorder:
     prompt: str
     lines: list[str]  # in the correct order; the app shuffles them
     setup: str = ""
+    note: str = ""  # the Python rules the question relies on (small HTML), shown above it
+    given: dict[str, str] = field(default_factory=dict)  # label -> text shown instead of the raw setup
     type: str = field(default="reorder", init=False)
 
 
@@ -60,6 +67,8 @@ class Predict:
     options: list[str]
     answer: int
     setup: str = ""
+    note: str = ""  # the Python rules the question relies on (small HTML), shown above it
+    given: dict[str, str] = field(default_factory=dict)  # label -> text shown instead of the raw setup
     type: str = field(default="predict", init=False)
 
 
@@ -72,6 +81,8 @@ class SpotBug:
     fixed_line: str
     explanation: str
     setup: str = ""
+    note: str = ""  # the Python rules the question relies on (small HTML), shown above it
+    given: dict[str, str] = field(default_factory=dict)  # label -> text shown instead of the raw setup
     type: str = field(default="spot_bug", init=False)
 
 
@@ -91,6 +102,8 @@ class AnotherWay:
     reference: str
     variants: list[Variant]
     when_to_use: str
+    note: str = ""  # the Python rules the question relies on (small HTML), shown above it
+    given: dict[str, str] = field(default_factory=dict)  # label -> text shown instead of the raw setup
     type: str = field(default="another_way", init=False)
 
 
@@ -104,6 +117,8 @@ class Code:
     hints: list[str] = field(default_factory=list)
     alternatives: list[str] = field(default_factory=list)  # other correct answers, shown after passing
     setup: str = ""
+    note: str = ""  # the Python rules the question relies on (small HTML), shown above it
+    given: dict[str, str] = field(default_factory=dict)  # label -> text shown instead of the raw setup
     type: str = field(default="code", init=False)
 
 
@@ -184,7 +199,7 @@ def _in_dir_with(files):
             os.chdir(old)
 
 
-def _value_of(setup, code, target):
+def value_of(setup, code, target):
     ns: dict = {}
     try:
         exec(setup, ns)
@@ -203,8 +218,34 @@ def _check_runnable(item_id, what, code, checks, setup="", files=None):
     return result
 
 
+def _outcome(code, setup):
+    """What a learner can tell apart: the printed output, or the final variables when nothing is printed."""
+    ns: dict = {}
+    out = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out), warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            exec(setup, ns)
+            exec(code, ns)
+    except Exception:
+        return None
+    return out.getvalue() or repr({k: v for k, v in ns.items() if k != "__builtins__" and not callable(v)})
+
+
+def _check_only_one_answer(step):
+    def fill(tokens):
+        return BLANK_RE.sub(lambda m: tokens[int(m.group(1))], step.code)
+
+    wanted = _outcome(fill(step.answer), step.setup)
+    for tokens in itertools.permutations(step.tokens, len(step.answer)):
+        if list(tokens) != step.answer and _outcome(fill(tokens), step.setup) == wanted:
+            _fail(step.id, f"{list(tokens)} works too, but would be marked wrong")
+
+
 def _validate_step(step):
     sid = step.id
+    if getattr(step, "setup", "") and not step.given and re.search(r"^\s*(def|class) ", step.setup, re.M):
+        _fail(sid, "setup has helper code in it: use given to say what the learner should see instead")
     if isinstance(step, Explain):
         if not step.body.strip():
             _fail(sid, "explain step needs a body")
@@ -217,12 +258,17 @@ def _validate_step(step):
         for a in step.answer:
             if a not in step.tokens:
                 _fail(sid, f"answer {a!r} is not one of the tokens")
+        if [int(n) for n in BLANK_RE.findall(step.code)] != blanks:
+            _fail(sid, "number the blanks in the order they appear: the app fills them in that order")
         filled = BLANK_RE.sub(lambda m: step.answer[int(m.group(1))], step.code)
         _check_runnable(sid, "code with answers filled in", filled, "", setup=step.setup)
+        _check_only_one_answer(step)
     elif isinstance(step, Reorder):
         if len(step.lines) < 2:
             _fail(sid, "reorder needs at least two lines")
-        _check_runnable(sid, "lines in order", "\n".join(step.lines), "", setup=step.setup)
+        result = _check_runnable(sid, "lines in order", "\n".join(step.lines), "", setup=step.setup)
+        if not result["stdout"].strip():
+            _fail(sid, "reorder must print something: the app grades other orders by their output")
     elif isinstance(step, Predict):
         if not 0 <= step.answer < len(step.options):
             _fail(sid, "answer index out of range")
@@ -240,11 +286,11 @@ def _validate_step(step):
         fixed[step.bug_line] = step.fixed_line
         _check_runnable(sid, "fixed code", "\n".join(fixed), "", setup=step.setup)
     elif isinstance(step, AnotherWay):
-        ok, ref = _value_of(step.setup, step.reference, step.target)
+        ok, ref = value_of(step.setup, step.reference, step.target)
         if not ok:
             _fail(sid, f"reference raises {ref}")
         for v in step.variants:
-            ran, val = _value_of(step.setup, v.code, step.target)
+            ran, val = value_of(step.setup, v.code, step.target)
             matches = ran and val == ref
             if matches != v.same:
                 _fail(sid, f"variant {v.code!r} is marked same={v.same} but it {'matches' if matches else 'differs'}")

@@ -71,20 +71,31 @@ LESSON = Lesson(
         Predict(
             id="core-l03-predict",
             prompt="What does this print?",
+            note="<p><code>.split()</code> gives a list of the words. <code>len()</code> counts them. A comparison like <code>&lt;</code> gives <code>True</code> or <code>False</code>.</p>",
             code='parts = "Et4".split()\nprint(len(parts) < 2)',
             options=["True", "False"],
             answer=0,
         ),
         TapFill(
             id="core-l03-tap",
-            prompt="Fill the blanks so a word instead of a number is skipped",
-            code='for word in ["9214", "jumbo"]:\n    try:\n        mtu = int(word)\n    except {0}:\n        {1}\n    print(mtu)',
+            prompt="Fill the blanks so it skips the word that isn't a number and prints the other two: 9214, then 1500",
+            note=(
+                "<ul><li><code>int(\"jumbo\")</code> raises a <code>ValueError</code>. A missing dict key raises a <code>KeyError</code>.</li>"
+                "<li><code>continue</code> skips to the next item in the loop. <code>break</code> stops the whole loop.</li>"
+                "<li><code>return</code> only works inside a function.</li></ul>"
+            ),
+            code='for word in ["9214", "jumbo", "1500"]:\n    try:\n        mtu = int(word)\n    except {0}:\n        {1}\n    print(mtu)',
             tokens=["ValueError", "KeyError", "continue", "break", "return"],
             answer=["ValueError", "continue"],
         ),
         Reorder(
             id="core-l03-reorder",
-            prompt="Put the guards in order so short lines are skipped before anything reads parts[1].",
+            prompt="Put the lines in order so it skips lines that are too short and prints the speeds: [100]",
+            note=(
+                "<ul><li><code>\\n</code> is a line break. The second line, <code>Et2</code>, has only one word.</li>"
+                "<li><code>parts[1]</code> crashes when there's no second word.</li>"
+                "<li><code>len(parts)</code> counts the words, and <code>continue</code> skips to the next line.</li></ul>"
+            ),
             setup='text = "Et1 100\\nEt2"',
             lines=[
                 "speeds = []",
@@ -93,11 +104,18 @@ LESSON = Lesson(
                 "    if len(parts) < 2:",
                 "        continue",
                 "    speeds.append(int(parts[1]))",
+                "print(speeds)",
             ],
         ),
         AnotherWay(
             id="core-l03-another",
-            prompt="Three ways to check a speed is readable. Which ones collect the same ok list?",
+            prompt="Different ways to keep only the readable speeds. Which ones give the same ok list?",
+            note=(
+                "<ul><li><code>int(w)</code> turns text into a number, and raises a <code>ValueError</code> if it can't.</li>"
+                "<li><code>w.isdigit()</code> is True when every character is a digit. It doesn't change <code>w</code>.</li>"
+                "<li><code>[f(w) for w in words if test]</code> keeps the items that pass, and does <code>f</code> to each one.</li>"
+                "<li>The text <code>\"100\"</code> and the number <code>100</code> are not the same.</li></ul>"
+            ),
             setup='words = ["100", "fast", "400"]',
             target="ok",
             reference="ok = []\nfor w in words:\n    try:\n        ok.append(int(w))\n    except ValueError:\n        continue",
@@ -113,7 +131,7 @@ LESSON = Lesson(
         ),
         Code(
             id="core-l03-code",
-            prompt="Fill <code>total</code> with the sum of every readable speed, and <code>bad</code> with the ports whose line can't be read. Don't crash.",
+            prompt="Each line should be a port, then a speed. Set <code>total</code> to the sum of the speeds that are numbers. Put a port in <code>bad</code> when its speed is missing or isn't a number (here Et3 and Et4). Don't crash.",
             starter=STARTER,
             solution=SOLUTION,
             checks='check("total", total, 600)\ncheck("bad", bad, ["Et3", "Et4"])\n',

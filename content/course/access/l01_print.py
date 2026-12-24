@@ -25,25 +25,35 @@ LESSON = Lesson(
         Predict(
             id="acc-l01-predict",
             prompt="What does this print?",
+            note="<p>An <b>f-string</b> has an <code>f</code> before the quotes. Each <code>{name}</code> inside it is swapped for that variable's value. Without the <code>f</code>, the braces print as they are.</p>",
             code='device = "spine1"\nprint(f"{device} is up")',
             options=["spine1 is up", "{device} is up", "device is up"],
             answer=0,
         ),
         TapFill(
             id="acc-l01-tap",
-            prompt="Fill the blanks so it prints: leaf2 uses VLAN 20",
+            prompt="Fill the blanks so it prints: leaf2 uses VLAN 20. Take both values from the variables, don't type them in.",
+            note="<p>With an <code>f</code> before the quotes, <code>{name}</code> is swapped for the value stored in <code>name</code>. Without the braces, a word prints as plain text. An <code>r</code> before the quotes leaves braces alone.</p>",
             code='name = "leaf2"\nvlan = 20\nprint({0}"{name} uses VLAN {1}")',
-            tokens=["f", "{vlan}", "vlan", "r", "{20}"],
+            tokens=["f", "{vlan}", "vlan", "r", "{name}"],
             answer=["f", "{vlan}"],
         ),
         Reorder(
             id="acc-l01-reorder",
-            prompt="Put the lines in order so the program runs.",
+            prompt="Put the lines in order so it prints: neighbor 10.1.1.2 remote-as 65001",
+            note="<p>Python runs lines from top to bottom. A variable has to be set before a line can use it.</p>",
             lines=['asn = 65001', 'peer = "10.1.1.2"', 'print(f"neighbor {peer} remote-as {asn}")'],
         ),
         AnotherWay(
             id="acc-l01-another",
             prompt="Same result, different style. Which ones build the same msg?",
+            note=(
+                "<ul><li>Quotes make a string (text). No quotes makes a number: <code>asn = 65001</code> is an <b>integer</b>, <code>asn = \"65001\"</code> would be a string.</li>"
+                "<li>An f-string turns every value into text for you.</li>"
+                "<li><code>+</code> joins a string to another string only. A string <code>+</code> a number crashes with a TypeError.</li>"
+                "<li><code>str(x)</code> turns a number into a string.</li>"
+                "<li><code>\"{} and {}\".format(a, b)</code> puts <code>a</code> in the first <code>{}</code> and <code>b</code> in the second, numbers included.</li></ul>"
+            ),
             setup='device = "spine2"\nasn = 65001',
             target="msg",
             reference='msg = f"{device} uses AS{asn}"',
@@ -59,7 +69,8 @@ LESSON = Lesson(
         ),
         SpotBug(
             id="acc-l01-bug",
-            prompt="This should print: Et1 is in VLAN 10. Tap the broken line.",
+            prompt="This should print: Et1 is in VLAN 10. Instead it prints: {port} is in VLAN {vlan}. Tap the broken line.",
+            note="<p><code>{name}</code> is only swapped for the variable's value inside an f-string, which has an <code>f</code> before the quotes.</p>",
             code='port = "Et1"\nvlan = 10\nprint("{port} is in VLAN {vlan}")',
             bug_line=2,
             fixed_line='print(f"{port} is in VLAN {vlan}")',
