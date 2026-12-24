@@ -174,7 +174,7 @@ export default function App({
     const json = exportJson({
       at, account: account?.details() ?? null, progress: progress(course, all), daily: dailyStatus(all, at, timeZone), events: all, reminders,
     })
-    saveFile(`python-for-packet-pushers-${localDay(at, timeZone)}.json`, json)
+    saveFile(`pythernet-${localDay(at, timeZone)}.json`, json)
     return { complete }
   }
 
@@ -334,7 +334,7 @@ export default function App({
     <main className="shell">
       <header className="masthead">
         <div className="masthead__row">
-          <h1>Python for Packet Pushers</h1>
+          <h1>Pythernet</h1>
           {state && (
             <button type="button" className="xp" onClick={() => setView('profile')} aria-label={`Profile: ${state.rank.name}, ${state.xp} XP`}>
               {state.xp} XP

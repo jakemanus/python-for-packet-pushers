@@ -1,4 +1,4 @@
-# Python for Packet Pushers
+# Pythernet
 
 A phone-first, gamified app that teaches Python through network engineering. Read `docs/SPEC.md` (also issue #1) and `GLOSSARY.md` before working, and the ADRs in `docs/adr/`.
 

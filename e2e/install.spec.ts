@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 test('home screen shows the real course on a phone', async ({ page }) => {
   await page.goto('./')
-  await expect(page.getByRole('heading', { name: /python for packet pushers/i })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /pythernet/i })).toBeVisible()
   await expect(page.getByRole('list', { name: /skill map/i }).getByRole('button', { name: /access/i })).toBeVisible()
   await expect(page.getByRole('button', { name: /start: print and variables/i })).toBeVisible()
 })
@@ -17,7 +17,7 @@ test('Chrome agrees the app can be installed, with icons that are what they say'
 
   const href = await page.locator('link[rel="manifest"]').getAttribute('href')
   const manifest = await (await page.request.get(new URL(href!, page.url()).href)).json()
-  expect(manifest).toMatchObject({ name: 'Python for Packet Pushers', display: 'standalone', id: new URL(baseURL!).pathname })
+  expect(manifest).toMatchObject({ name: 'Pythernet', display: 'standalone', id: new URL(baseURL!).pathname })
   expect(manifest.icons.map((i: { purpose?: string }) => i.purpose ?? 'any')).toEqual(['any', 'any', 'maskable'])
   for (const icon of manifest.icons as { src: string; sizes: string }[]) {
     const size = await page.evaluate(async (src) => {

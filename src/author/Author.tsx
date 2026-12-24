@@ -20,6 +20,7 @@ type Props = {
 
 // Edits go here on every keystroke, and into the event log when the author leaves the lesson, so the log
 // gets a few saves rather than thousands and a crash still loses nothing.
+// Keeps the app's first name, so a lesson left unsaved before the rename is still found.
 const UNSAVED = 'packet-pushers-unsaved-lesson'
 const unsaved = {
   get(): { lesson: LessonDraft; at: string } | null {

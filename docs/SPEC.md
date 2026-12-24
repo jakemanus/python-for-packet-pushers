@@ -1,4 +1,4 @@
-# Spec: Python for Packet Pushers (v1)
+# Spec: Pythernet (v1)
 
 Status: approved by Jake, 2026-12-19. Built from three grilling rounds (Q1 to Q18) and a one-question-at-a-time spec grilling (S1 to S10).
 
@@ -8,7 +8,7 @@ I'm a network engineer learning Python. Apps like Mimo and Brilliant are fun and
 
 ## Solution
 
-**Python for Packet Pushers** is a free, installable app (a PWA) I open from my Android home screen or my PC browser. It teaches Python entirely through network engineering: parsing `show` output, BGP tables, config audits, JSON from eAPI, Jinja templates. Short lessons mix tap-based exercises that work one-handed on a phone with a real code editor that runs real Python on the device. XP, a daily goal, streaks, ranks and a skill map drawn as a network topology keep me motivated. I sign in with Google and my progress follows me between phone and PC. It's built so other people can use it too, but launches for me first.
+**Pythernet** is a free, installable app (a PWA) I open from my Android home screen or my PC browser. It teaches Python entirely through network engineering: parsing `show` output, BGP tables, config audits, JSON from eAPI, Jinja templates. Short lessons mix tap-based exercises that work one-handed on a phone with a real code editor that runs real Python on the device. XP, a daily goal, streaks, ranks and a skill map drawn as a network topology keep me motivated. I sign in with Google and my progress follows me between phone and PC. It's built so other people can use it too, but launches for me first.
 
 ## User Stories
 
@@ -113,5 +113,5 @@ I'm a network engineer learning Python. Apps like Mimo and Brilliant are fun and
 
 ## Further Notes
 
-- "Packet Pushers" is also the name of a well-known networking podcast network. Fine for personal use; worth a rename check before inviting the public.
+- The app was first called "Python for Packet Pushers". It was renamed Pythernet on 2026-12-24 because Packet Pushers is an active networking media brand (#31). The repository, web address and on-device database keep the old name so installed copies and saved progress carry on.
 - Existing CoreWeave-Prep files stay untouched; the new repo copies and migrates content from them.

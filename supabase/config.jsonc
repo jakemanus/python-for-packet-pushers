@@ -285,8 +285,8 @@
       // A first sign-in sends "confirmation", later ones "magic_link". Both carry a link and a code.
       // The live project's copies are set by hand: see README.md.
       "template": {
-        "confirmation": { "subject": "Sign in to Python for Packet Pushers", "content_path": "./supabase/templates/sign_in.html" },
-        "magic_link": { "subject": "Sign in to Python for Packet Pushers", "content_path": "./supabase/templates/sign_in.html" }
+        "confirmation": { "subject": "Sign in to Pythernet", "content_path": "./supabase/templates/sign_in.html" },
+        "magic_link": { "subject": "Sign in to Pythernet", "content_path": "./supabase/templates/sign_in.html" }
       },
 
       // Uncomment to customize notification email template

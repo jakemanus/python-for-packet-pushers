@@ -50,9 +50,9 @@ describe('App: your data', () => {
     const { saved } = await open(null, store)
     await exportData()
     await waitFor(() => expect(saved).toHaveLength(1))
-    expect(saved[0].name).toBe('python-for-packet-pushers-2026-12-20.json')
+    expect(saved[0].name).toBe('pythernet-2026-12-20.json')
     expect(saved[0].data).toEqual({
-      app: 'Python for Packet Pushers',
+      app: 'Pythernet',
       exported_at: '2026-12-20T18:00:00.000Z',
       account: null,
       profile: { xp: 10, rank: 'NOC Tech', daily_goal: 40, streak: 0, streak_counts: 'days', lessons_done: ['acc-l01'], labs_done: [] },
