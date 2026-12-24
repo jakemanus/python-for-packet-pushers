@@ -8,9 +8,15 @@ import '@fontsource/atkinson-hyperlegible-mono/latin-600.css'
 import './index.css'
 import App from './App.tsx'
 import { createSupabaseAccount } from './account/supabaseAccount'
+import { createBrowserPwa } from './pwa/browserPwa'
+import { watchServiceWorker } from './pwa/serviceWorker'
+
+const pwa = createBrowserPwa(watchServiceWorker)
+// Python used to be kept in its own cache; it's now saved with the rest of the app.
+void globalThis.caches?.delete('pyodide')
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App account={createSupabaseAccount()} />
+    <App account={createSupabaseAccount()} pwa={pwa} />
   </StrictMode>,
 )

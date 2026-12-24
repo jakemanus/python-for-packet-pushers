@@ -14,6 +14,7 @@ A phone-first, gamified app that teaches Python through network engineering. Rea
 - `npm run dev`: local dev server
 - `npm test`: unit tests (Vitest)
 - `npm run test:e2e`: end-to-end tests (Playwright, Pixel 7 viewport). Set `PW_CHROMIUM_PATH` to use a preinstalled Chromium.
+- `npm run test:e2e:supabase`: lesson, email sign-in and reload against a local Supabase (`npx supabase start`, then export `npx supabase status -o env`)
 - `npm run lint`, `npm run typecheck`
 
 ## How we work

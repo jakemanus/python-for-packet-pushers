@@ -14,7 +14,8 @@
     "typecheck": "tsc -b --noEmit",
     "content": "cd content && python -m pfpp.build",
     "test:content": "cd content && python -m pytest -q && python -m pfpp.build --check",
-    "test:supabase": "vitest run -c vitest.supabase.config.ts"
+    "test:supabase": "vitest run -c vitest.supabase.config.ts",
+    "test:e2e:supabase": "playwright test -c playwright.supabase.config.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

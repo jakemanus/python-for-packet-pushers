@@ -19,6 +19,8 @@ import { createBrowserRunner } from './runner/browser'
 import { type ProgressStore, openDeviceStore } from './store/store'
 import { syncLogs } from './store/sync'
 import type { Account, AccountState } from './account/account'
+import { InstallCard } from './pwa/InstallCard'
+import type { Pwa } from './pwa/pwa'
 
 const newEventId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`
 
@@ -30,16 +32,20 @@ type Props = {
   timeZone?: string
   /** Sign-in and cloud sync; without one the app is guest-only. */
   account?: Account | null
+  /** Installing and updating the app; without one neither is offered. */
+  pwa?: Pwa | null
 }
 
 const deviceTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
 export default function App({
   load = fetchCourse, openStore = openDeviceStore, makeRunner = createBrowserRunner, clock = () => new Date(), timeZone = deviceTimeZone(),
-  account = null,
+  account = null, pwa = null,
 }: Props) {
   const [accountState, setAccountState] = useState<AccountState>(() => account?.state() ?? { status: 'guest' })
   useEffect(() => account?.subscribe(setAccountState), [account])
+  const [pwaState, setPwaState] = useState(() => pwa?.state() ?? null)
+  useEffect(() => pwa?.subscribe(setPwaState), [pwa])
   const [course, setCourse] = useState<Course | null>(null)
   const [store, setStore] = useState<ProgressStore | null>(null)
   const [runner, setRunner] = useState<PythonRunner | null>(null)
@@ -215,6 +221,7 @@ export default function App({
         today={localDay(clock(), timeZone)}
         onPickGoal={pickGoal}
         onBack={() => setView('home')}
+        onInstall={pwaState?.canInstall ? () => void pwa?.install() : undefined}
         account={
           account && {
             state: accountState,
@@ -245,6 +252,14 @@ export default function App({
       </header>
 
       <section className="map-area">
+        {pwaState?.updateReady && (
+          <button type="button" className="secondary secondary--wide" onClick={() => pwa?.update()}>
+            Update ready: restart the app
+          </button>
+        )}
+        {started && pwaState?.canInstall && !pwaState.installDismissed && (
+          <InstallCard onInstall={() => void pwa?.install()} onDismiss={() => pwa?.dismissInstall()} />
+        )}
         {error && (
           <p role="alert" className="notice">
             Couldn't load the lessons. Check your connection and reopen the app. ({error})
