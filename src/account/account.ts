@@ -3,6 +3,9 @@ import type { AccountStore } from '../store/supabaseStore'
 
 export type AccountState = { status: 'guest' } | { status: 'signed_in'; email: string }
 
+/** What the account itself holds about the learner, for their data export. */
+export type AccountDetails = { id: string; email: string; created_at: string; name?: string; picture?: string }
+
 export interface Account {
   state(): AccountState
   /** Called whenever the state changes (sign-in from an emailed link, sign-out). Returns an unsubscribe. */
@@ -14,6 +17,10 @@ export interface Account {
   /** Leave for Google's sign-in page; it comes back to the app signed in. */
   signInWithGoogle(): Promise<void>
   signOut(): Promise<void>
+  /** null for a guest. */
+  details(): AccountDetails | null
+  /** Remove the account and everything stored for it on the server, then sign out. Throws if nothing was removed. */
+  deleteAccount(): Promise<void>
   /** The signed-in learner's event log in the cloud, or null for a guest. */
   store(): AccountStore | null
 }

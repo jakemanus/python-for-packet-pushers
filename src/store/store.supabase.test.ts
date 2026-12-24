@@ -83,3 +83,34 @@ describe('Supabase row-level security', () => {
     expect(data).toEqual([{ id: alice.id }])
   })
 })
+
+describe('Deleting an account', () => {
+  const rowsFor = async (table: string, column: string, id: string) => (await admin.from(table).select(column).eq(column, id)).data
+
+  it("removes the caller's sign-in, profile and events, and nobody else's", async () => {
+    const [alice, bob] = [await newUser(), await newUser()]
+    await supabaseStore(alice.client).append(ev('alice-1'))
+    await supabaseStore(bob.client).append(ev('bob-1'))
+
+    const { error } = await alice.client.rpc('delete_account')
+
+    expect(error).toBeNull()
+    expect((await admin.auth.admin.getUserById(alice.id)).data.user).toBeNull()
+    expect(await rowsFor('events', 'user_id', alice.id)).toEqual([])
+    expect(await rowsFor('profiles', 'id', alice.id)).toEqual([])
+    expect((await admin.auth.admin.getUserById(bob.id)).data.user?.id).toBe(bob.id)
+    expect((await supabaseStore(bob.client).all()).map((e) => e.id)).toEqual(['bob-1'])
+  })
+
+  it('another device still holding the old sign-in cannot put progress back', async () => {
+    const alice = await newUser()
+    expect((await alice.client.rpc('delete_account')).error).toBeNull()
+    await expect(supabaseStore(alice.client).append(ev('late'))).rejects.toThrow()
+    expect(await rowsFor('events', 'user_id', alice.id)).toEqual([])
+  })
+
+  it('a signed-out visitor cannot call it', async () => {
+    const { error } = await createClient(URL, PUBLISHABLE, options).rpc('delete_account')
+    expect(error?.code).toBe('42501') // permission denied, not "no such function"
+  })
+})

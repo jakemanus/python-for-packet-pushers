@@ -11,3 +11,9 @@
 .account__google { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 52px; font: 600 17px/1 var(--sans, inherit); color: #1f1f1f; background: #fff; border: 1px solid #747775; border-radius: 10px; cursor: pointer; }
 .account__google:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 .account__or { text-align: center; font-size: 14px; }
+.account h3 { margin: 0; font-size: 17px; }
+.account__confirm { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--amber); border-radius: 10px; }
+.account__choices { display: flex; flex-wrap: wrap; gap: 10px; }
+.account__delete { color: var(--amber); border-color: var(--amber); }
+.privacy-link { align-self: flex-start; padding: 10px 0; color: var(--muted); font-size: 15px; }
+.privacy-link:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
