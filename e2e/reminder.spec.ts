@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test'
 
+// The full browser: Playwright's default headless shell is a smaller build that never shows notifications.
+test.use({ channel: 'chromium' })
+
 test('a push from the server shows as a notification', async ({ page, context, baseURL }) => {
   await context.grantPermissions(['notifications'])
   await page.goto('./')
