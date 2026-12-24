@@ -6,6 +6,9 @@
 .ring__fill.is-met { stroke: var(--signal); }
 .today__nums { position: relative; font: 13px/1 var(--mono); color: var(--muted); }
 .today__nums strong { color: var(--ink); font-size: 15px; }
+/* three-digit numbers don't fit the ring side by side */
+.today__nums--stacked { text-align: center; font-size: 12px; }
+.today__nums--stacked strong { display: block; }
 .today__streak { display: flex; flex-direction: column; gap: 2px; }
 .today__days { font-weight: 800; font-size: 17px; }
 .today__freezes { font-size: 14px; color: var(--muted); }
@@ -14,7 +17,10 @@
 .goal-picker h2 { margin: 0; font-size: 18px; }
 .goal-picker__note { margin: 0; color: var(--muted); font-size: 15px; }
 .goal-picker__options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.goal-picker h3 { margin: 6px 0 0; font-size: 15px; }
+.goal-picker__modes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .goal-option { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px; min-height: 88px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); text-align: left; cursor: pointer; font: inherit; }
+.goal-option--mode { min-height: 64px; }
 .goal-option.is-current { border-color: var(--signal); }
 .goal-option__name { font-weight: 800; }
 .goal-option__xp { font: 600 15px/1 var(--mono); color: var(--signal); }

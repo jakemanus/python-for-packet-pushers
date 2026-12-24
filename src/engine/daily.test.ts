@@ -138,3 +138,55 @@ describe('weekly totals', () => {
     ])
   })
 })
+
+describe('weekly streak', () => {
+  // Dec 1 2026 is a Tuesday. Weeks: Nov 30-Dec 6, Dec 7-13, Dec 14-20. The 20 XP daily goal makes 100 a week.
+  const mode = (at: string, m: 'daily' | 'weekly'): ProgressEvent => ({ id: `m${n++}`, type: 'streak_mode_set', at, mode: m })
+  /** XP on given December days, with a 20 XP goal. */
+  const on = (xps: Record<number, number>, extra: ProgressEvent[] = []) => [
+    goal('2026-11-30T18:00:00Z', 20), ...Object.entries(xps).flatMap(([d, x]) => xpAt(day(Number(d)), x)), ...extra,
+  ]
+  const week = (events: ProgressEvent[], d: number) => daily(events, now(d), TZ).week
+
+  it('is off until you choose it, and you can switch back', () => {
+    expect(daily([], now(1), TZ).mode).toBe('daily')
+    expect(daily([mode(day(1), 'weekly')], now(1), TZ).mode).toBe('weekly')
+    expect(daily([mode(day(1), 'weekly'), mode(day(2), 'daily')], now(2), TZ).mode).toBe('daily')
+  })
+
+  it('the weekly goal is five daily goals, and a floor, not a cap', () => {
+    expect(week(on({ 1: 60, 5: 75 }), 5)).toEqual({ xp: 135, goal: 100, met: true, streak: 1 })
+  })
+
+  it('counts weeks in a row, however the days fall', () => {
+    expect(week(on({ 5: 100, 7: 50, 13: 50, 16: 100 }), 16).streak).toBe(3)
+  })
+
+  it("this week not done yet doesn't break the streak", () => {
+    expect(week(on({ 5: 100, 8: 100, 14: 20 }), 14)).toEqual({ xp: 20, goal: 100, met: false, streak: 2 })
+  })
+
+  it('a finished week under the goal resets it, and so does an empty one', () => {
+    expect(week(on({ 5: 100, 8: 95, 14: 100 }), 14).streak).toBe(1)
+    expect(week(on({ 5: 100, 14: 100 }), 14).streak).toBe(1)
+    expect(week(on({ 5: 100 }), 14).streak).toBe(0)
+  })
+
+  it('a week runs from Monday to Sunday midnight in your time zone', () => {
+    // 05:30 UTC on Monday Dec 7 is still Sunday in Chicago
+    const events = [goal('2026-11-30T18:00:00Z', 20), ...xpAt('2026-12-07T05:30:00Z', 100)]
+    expect(daily(events, new Date('2026-12-07T05:45:00Z'), TZ).week.met).toBe(true)
+    expect(daily(events, new Date('2026-12-07T18:00:00Z'), TZ).week).toEqual({ xp: 0, goal: 100, met: false, streak: 1 })
+  })
+
+  it('changing the goal leaves the weeks before it alone', () => {
+    expect(week(on({ 5: 100, 8: 100 }, [goal(day(14), 80)]), 14)).toEqual({ xp: 0, goal: 400, met: false, streak: 2 })
+  })
+
+  it('switching modes changes neither streak: both always come from the same log', () => {
+    const events = on({ 1: 20, 2: 20, 3: 20, 4: 20, 5: 20 })
+    const [a, b] = [daily(events, now(5), TZ), daily([...events, mode(day(5), 'weekly')], now(5), TZ)]
+    expect([b.streak, b.week.streak]).toEqual([5, 1])
+    expect([a.streak, a.week]).toEqual([b.streak, b.week])
+  })
+})

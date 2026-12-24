@@ -18,6 +18,7 @@ export const STREAK = {
   weekLength: 7, // goal days in a row that earn a freeze
   bigDayMultiple: 3, // a day at 3x goal earns a freeze
   repairMultiple: 2, // 2x goal the day after a break restores the streak, once a calendar month
+  weeklyGoalDays: 5, // the weekly goal is this many daily goals, so a week has two days of slack
 } as const
 
 /** Ranks in order (spec S3). Each needs XP, a finished unit and labs, plus the rank before it. */

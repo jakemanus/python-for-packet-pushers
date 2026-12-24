@@ -53,7 +53,7 @@ export function ReminderCard({ state, onTurnOn, onTurnOff }: Props) {
           <p>
             {on
               ? "You'll get a notification on this device on days you haven't reached your goal yet."
-              : "Get a notification on this device when a day's goal isn't reached yet."}
+              : "Get a notification on this device when you haven't reached your goal yet."}
           </p>
           <div className="reminder__row">
             <label htmlFor="reminder-time">Remind me at</label>

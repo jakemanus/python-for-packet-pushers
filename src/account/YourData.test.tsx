@@ -55,7 +55,7 @@ describe('App: your data', () => {
       app: 'Python for Packet Pushers',
       exported_at: '2026-12-20T18:00:00.000Z',
       account: null,
-      profile: { xp: 10, rank: 'NOC Tech', daily_goal: 40, streak: 0, lessons_done: ['acc-l01'], labs_done: [] },
+      profile: { xp: 10, rank: 'NOC Tech', daily_goal: 40, streak: 0, streak_counts: 'days', lessons_done: ['acc-l01'], labs_done: [] },
       events: await store.all(),
     })
   })

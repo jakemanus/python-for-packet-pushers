@@ -135,6 +135,61 @@ describe('App: daily goal and streak', () => {
   })
 })
 
+describe('App: weekly streak', () => {
+  const sunday = () => new Date('2026-12-20T18:00:00Z')
+  const tz = 'America/Chicago'
+  const steps = async (store: MemoryStore, at: string, count: number) => {
+    for (let i = 0; i < count; i++)
+      await store.append({ id: `${at}${i}`, type: 'step_answered', at, lessonId: 'acc-l01', stepId: `x${i}`, kind: 'code', correct: true, firstTry: false })
+  }
+  const app = (store: MemoryStore, c = course) =>
+    render(<App load={async () => c} openStore={async () => store} makeRunner={fakeRunner} clock={sunday} timeZone={tz} />)
+
+  it('switches the home screen to weeks and back, from the goal picker', async () => {
+    const store = new MemoryStore()
+    await store.append({ id: 'g', type: 'goal_set', at: '2026-12-07T18:00:00Z', goal: 20 })
+    await steps(store, '2026-12-10T18:00:00Z', 10) // 100 XP: last week's goal
+    await steps(store, '2026-12-15T18:00:00Z', 4)
+    app(store)
+    await userEvent.click(await screen.findByRole('button', { name: /0 of 20 XP today/i }))
+    await userEvent.click(screen.getByRole('button', { name: /^weeks/i }))
+    expect(screen.getByText('1 week streak')).toBeInTheDocument()
+    expect((await store.all()).at(-1)).toMatchObject({ type: 'streak_mode_set', mode: 'weekly' })
+
+    await userEvent.click(screen.getByRole('button', { name: /40 of 100 XP this week/i }))
+    expect(screen.getByRole('button', { name: /casual/i })).toHaveTextContent('100 XP')
+    await userEvent.click(screen.getByRole('button', { name: /^days/i }))
+    expect(screen.getByText('0 day streak')).toBeInTheDocument()
+  })
+
+  it('keeps the first choice simple: a new learner only picks a goal', async () => {
+    app(new MemoryStore())
+    await screen.findByRole('group', { name: /daily goal/i })
+    expect(screen.queryByRole('button', { name: /^weeks/i })).not.toBeInTheDocument()
+  })
+
+  it('celebrates reaching the weekly goal, not the daily one', async () => {
+    const lesson = {
+      id: 'acc-l01', title: 'Print and variables', minutes: 5,
+      steps: [{ id: 'c1', type: 'code' as const, prompt: 'Go', starter: '', solution: '', checks: '', hints: [], alternatives: [] }],
+    }
+    const playable = { ...course, units: [{ ...course.units[0], lessons: [lesson, course.units[0].lessons[1]] }, course.units[1]] }
+    const store = new MemoryStore()
+    await store.append({ id: 'g', type: 'goal_set', at: '2026-12-07T18:00:00Z', goal: 20 })
+    await store.append({ id: 'm', type: 'streak_mode_set', at: '2026-12-07T18:00:00Z', mode: 'weekly' })
+    await steps(store, '2026-12-15T18:00:00Z', 8) // 80 of 100 this week; the lesson adds 25
+    app(store, playable)
+    await userEvent.click(await screen.findByRole('button', { name: /^start:/i }))
+    await userEvent.click(screen.getByRole('button', { name: /check/i }))
+    await userEvent.click(await screen.findByRole('button', { name: /finish lesson/i }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: /lesson complete/i })).getByRole('button', { name: /continue/i }))
+    const goal = screen.getByRole('dialog', { name: /weekly goal hit/i })
+    expect(goal).toHaveTextContent('100 XP this week. Streak: 1 week.')
+    await userEvent.click(within(goal).getByRole('button', { name: /continue/i }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})
+
 describe('App: celebrations and profile', () => {
   const noon = () => new Date('2026-12-20T18:00:00Z')
   const tz = 'America/Chicago'

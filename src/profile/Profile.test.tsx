@@ -15,9 +15,11 @@ const base = {
     goal: 40, today: { xp: 10, goal: 40, met: false }, streak: 4, freezes: 1,
     goalDays: ['2026-12-15', '2026-12-17'], frozenDays: [], repairedOn: [],
     xpByDay: { '2026-12-15': 50, '2026-12-17': 45, '2026-12-20': 10 },
+    mode: 'daily' as const, week: { xp: 105, goal: 200, met: false, streak: 2 },
   },
   today: '2026-12-20',
   onPickGoal: vi.fn(),
+  onPickMode: vi.fn(),
   onBack: vi.fn(),
 }
 
@@ -28,6 +30,12 @@ describe('Profile', () => {
     expect(screen.getByText('620 XP')).toBeInTheDocument()
     expect(screen.getByText('7 lessons done')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Network Engineer' })).toBeInTheDocument()
+  })
+
+  it('shows the weekly streak instead when that is the one you follow', () => {
+    render(<Profile {...base} daily={{ ...base.daily, mode: 'weekly' }} />)
+    expect(screen.getByText('2 week streak')).toBeInTheDocument()
+    expect(screen.queryByText('4 day streak')).not.toBeInTheDocument()
   })
 
   it('lists every rank badge, earned or not, and what the next one needs', () => {

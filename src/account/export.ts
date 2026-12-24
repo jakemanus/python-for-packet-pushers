@@ -1,5 +1,5 @@
 // "Export my data": everything the app knows about the learner, as one JSON file they can keep.
-import type { Daily } from '../engine/daily'
+import { type Daily, followedStreak } from '../engine/daily'
 import type { Progress, ProgressEvent } from '../engine/engine'
 import type { SavedReminder } from '../reminders/reminders'
 import type { AccountDetails } from './account'
@@ -16,7 +16,8 @@ export function exportJson({ at, account, progress, daily, events, reminders }: 
         xp: progress.xp,
         rank: progress.rank.name,
         daily_goal: daily.goal,
-        streak: daily.streak,
+        streak: followedStreak(daily).streak,
+        streak_counts: followedStreak(daily).per === 'week' ? 'weeks' : 'days',
         lessons_done: [...progress.completedLessons],
         labs_done: [...progress.labsDone],
       },

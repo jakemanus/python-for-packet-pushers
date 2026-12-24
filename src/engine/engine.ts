@@ -12,6 +12,9 @@ export type StepAnswered = Base & {
 }
 export type LessonCompleted = Base & { type: 'lesson_completed'; lessonId: string }
 export type GoalSet = Base & { type: 'goal_set'; goal: number }
+/** Whether the streak counts days or weeks. The last choice wins; daily until one is made. */
+export type StreakMode = 'daily' | 'weekly'
+export type StreakModeSet = Base & { type: 'streak_mode_set'; mode: StreakMode }
 export type LabCompleted = Base & { type: 'lab_completed'; labId: string; /** cleared after the answer was shown */ help?: 'answer' }
 /** Solved a day's incident ticket. `day` is the local day the ticket was for: it pays once per day, on any device. */
 export type IncidentCompleted = Base & { type: 'incident_completed'; incidentId: string; day: string; /** solved after the answer was shown */ help?: 'answer' }
@@ -21,6 +24,7 @@ export type ReviewSessionCompleted = Base & { type: 'review_session_completed' }
 export type UnitTestedOut = Base & { type: 'unit_tested_out'; unitId: string }
 export type ProgressEvent =
   | StepAnswered | LessonCompleted | GoalSet | LabCompleted | ReviewAnswered | ReviewSessionCompleted | UnitTestedOut | IncidentCompleted
+  | StreakModeSet
 
 export type UnitStatus = 'locked' | 'current' | 'done'
 
