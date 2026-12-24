@@ -1,11 +1,12 @@
 // "Export my data": everything the app knows about the learner, as one JSON file they can keep.
 import { type Daily, followedStreak } from '../engine/daily'
 import type { Progress, ProgressEvent } from '../engine/engine'
+import type { SavedReminder } from '../reminders/reminders'
 import type { AccountDetails } from './account'
 
-type Parts = { at: Date; account: AccountDetails | null; progress: Progress; daily: Daily; events: ProgressEvent[] }
+type Parts = { at: Date; account: AccountDetails | null; progress: Progress; daily: Daily; events: ProgressEvent[]; reminders?: SavedReminder[] }
 
-export function exportJson({ at, account, progress, daily, events }: Parts): string {
+export function exportJson({ at, account, progress, daily, events, reminders }: Parts): string {
   return JSON.stringify(
     {
       app: 'Python for Packet Pushers',
@@ -20,6 +21,7 @@ export function exportJson({ at, account, progress, daily, events }: Parts): str
         lessons_done: [...progress.completedLessons],
         labs_done: [...progress.labsDone],
       },
+      reminders, // left out when there's no account
       events,
     },
     null,

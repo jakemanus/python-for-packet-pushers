@@ -1,6 +1,6 @@
 // Daily goal, streak, freezes and repair (spec S6), and the optional weekly streak (#27). Pure: the caller passes the clock and time zone.
-import { STREAK } from './config'
-import { type ProgressEvent, type StreakMode, ledger } from './engine'
+import { STREAK } from './config.ts'
+import { type ProgressEvent, type StreakMode, ledger } from './engine.ts'
 
 export type Daily = {
   goal: number

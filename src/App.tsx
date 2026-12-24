@@ -25,6 +25,7 @@ import { downloadFile, exportJson } from './account/export'
 import { PrivacyLink } from './account/PrivacyLink'
 import { InstallCard } from './pwa/InstallCard'
 import type { Pwa } from './pwa/pwa'
+import type { ReminderState, Reminders } from './reminders/reminders'
 
 const newEventId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`
 
@@ -117,11 +118,25 @@ export default function App({
     // oxlint-disable-next-line react/set-state-in-effect
     if (accountState.status === 'signed_in') void sync()
   }, [accountState, sync])
+  const [reminder, setReminder] = useState<ReminderState | null>(null)
+  // Checked every time the app opens, not only on the profile: that's what keeps a reminder working after
+  // the browser drops its subscription or the learner changes time zone.
+  const checkReminder = useCallback(async () => {
+    const state = await account?.reminders()?.state().catch(() => null) // offline: next time
+    setReminder(state ?? null)
+  }, [account])
   useEffect(() => {
-    const again = () => void sync()
+    // oxlint-disable-next-line react/set-state-in-effect
+    void checkReminder()
+  }, [accountState, checkReminder])
+  useEffect(() => {
+    const again = () => {
+      void sync()
+      void checkReminder()
+    }
     window.addEventListener('online', again)
     return () => window.removeEventListener('online', again)
-  }, [sync])
+  }, [sync, checkReminder])
 
   const state = useMemo(() => (course ? progress(course, events) : null), [course, events])
   const selected =
@@ -146,14 +161,26 @@ export default function App({
 
   const exportData = async () => {
     if (!course || !store) throw new Error('still loading')
-    const complete = await sync() // so progress from the learner's other devices is in the file
+    let complete = await sync() // so progress from the learner's other devices is in the file
+    const reminders = await account?.reminders()?.saved().catch(() => {
+      complete = false
+      return undefined
+    })
     const all = await store.all()
     const at = clock()
     const json = exportJson({
-      at, account: account?.details() ?? null, progress: progress(course, all), daily: dailyStatus(all, at, timeZone), events: all,
+      at, account: account?.details() ?? null, progress: progress(course, all), daily: dailyStatus(all, at, timeZone), events: all, reminders,
     })
     saveFile(`python-for-packet-pushers-${localDay(at, timeZone)}.json`, json)
     return { complete }
+  }
+
+  const setReminderTo = async (change: (r: Reminders) => Promise<ReminderState>) => {
+    const reminders = account?.reminders()
+    if (!reminders) throw new Error('signed out')
+    const state = await change(reminders)
+    setReminder(state)
+    return state
   }
 
   const reviewToday = course
@@ -270,6 +297,11 @@ export default function App({
             googleAvailable,
             onGoogle: () => account.signInWithGoogle(),
           }
+        }
+        reminder={
+          reminder && accountState.status === 'signed_in'
+            ? { state: reminder, onTurnOn: (at) => setReminderTo((r) => r.turnOn(at)), onTurnOff: () => setReminderTo((r) => r.turnOff()) }
+            : null
         }
         yourData={{ onExport: exportData, onDelete: account && accountState.status === 'signed_in' ? () => account.deleteAccount() : null }}
       />

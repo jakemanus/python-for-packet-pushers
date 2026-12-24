@@ -6,6 +6,7 @@ import { GoalPicker } from '../home/Today'
 import { AccountPanel } from '../account/AccountPanel'
 import { YourData } from '../account/YourData'
 import { InstallCard } from '../pwa/InstallCard'
+import { ReminderCard } from '../reminders/ReminderCard'
 import './Profile.css'
 
 type Props = {
@@ -23,6 +24,8 @@ type Props = {
   onInstall?: () => void
   /** null when accounts aren't available (tests, or no backend configured) */
   account?: React.ComponentProps<typeof AccountPanel> | null
+  /** null for a guest, or until it's known whether one is set. */
+  reminder?: React.ComponentProps<typeof ReminderCard> | null
   yourData?: React.ComponentProps<typeof YourData>
 }
 
@@ -135,6 +138,7 @@ export function Profile(p: Props) {
       </section>
 
       <GoalPicker current={p.daily.goal} onPick={p.onPickGoal} mode={p.daily.mode} onPickMode={p.onPickMode} />
+      {p.reminder && <ReminderCard {...p.reminder} />}
 
       {p.yourData && <YourData {...p.yourData} />}
     </main>

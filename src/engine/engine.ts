@@ -1,6 +1,6 @@
 // The progress engine: pure functions from (course, event log) to everything the app shows.
 // No UI, no storage, no clock reads. This is the main test seam (see CLAUDE.md).
-import { RANKS, XP } from './config'
+import { RANKS, XP } from './config.ts'
 
 export type CourseOutline = { units: { id: string; lessons: { id: string }[]; labs?: { id: string }[] }[] }
 

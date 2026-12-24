@@ -1,4 +1,5 @@
 // Who the learner is: a guest (progress on this device only) or signed in (progress synced to Supabase).
+import type { Reminders } from '../reminders/reminders'
 import type { AccountStore } from '../store/supabaseStore'
 
 export type AccountState = { status: 'guest' } | { status: 'signed_in'; email: string }
@@ -23,4 +24,6 @@ export interface Account {
   deleteAccount(): Promise<void>
   /** The signed-in learner's event log in the cloud, or null for a guest. */
   store(): AccountStore | null
+  /** Streak reminders on this device, or null for a guest: the server works them out from the synced log. */
+  reminders(): Reminders | null
 }

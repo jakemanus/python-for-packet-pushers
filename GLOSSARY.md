@@ -14,4 +14,5 @@
 - **Rank**: NOC Tech, Network Engineer, Senior Network Engineer, Automation Engineer.
 - **Another way**: a step showing equivalent ways to write the same code, and cards that ask for a rewrite in another style.
 - **Test-out quiz**: a short quiz that lets a learner skip ahead within a unit.
+- **Streak reminder**: a push notification at a time the learner picks, sent only when that day's goal isn't met yet.
 - **Streak repair**: once a month, 2x goal the day after a break restores the streak.
