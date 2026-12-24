@@ -114,12 +114,14 @@ export function Reorder({ step, locked, onCheck, runner }: StepProps<ReorderStep
   const pool = useMemo(() => scramble(step.lines, step.id), [step.lines, step.id])
   const [built, setBuilt] = useState<number[]>([])
   const [busy, setBusy] = useState(false)
+  const [unchecked, setUnchecked] = useState<string | null>(null) // why Python couldn't judge this order
   const shown = locked ? step.lines.map((_, i) => i) : built
 
   const check = async () => {
     if (built.every((v, i) => v === i)) return onCheck(true)
     // Another order can still be right (two independent assignments, say): it is if Python agrees.
     setBusy(true)
+    setUnchecked(null)
     try {
       const setup = step.setup ?? ''
       const [mine, ref] = await Promise.all([
@@ -127,8 +129,8 @@ export function Reorder({ step, locked, onCheck, runner }: StepProps<ReorderStep
         runner.run({ code: step.lines.join('\n'), checks: '', setup }),
       ])
       onCheck(mine.ok && !mine.error && mine.stdout === ref.stdout)
-    } catch {
-      onCheck(false)
+    } catch (e) {
+      setUnchecked(e instanceof Error ? e.message : String(e))
     } finally {
       setBusy(false)
     }
@@ -159,6 +161,11 @@ export function Reorder({ step, locked, onCheck, runner }: StepProps<ReorderStep
                 </button>
               ))}
           </div>
+          {unchecked && (
+            <p role="alert" className="notice">
+              Python didn't start, so your answer wasn't checked. Check your connection and try again. ({unchecked})
+            </p>
+          )}
           <CheckDock disabled={built.length < step.lines.length} busy={busy} onClick={check} />
         </>
       )}

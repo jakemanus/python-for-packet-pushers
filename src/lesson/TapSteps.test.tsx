@@ -110,6 +110,27 @@ describe('tap steps', () => {
     expect(answers(events)).toEqual(['r1:right'])
   })
 
+  it("reorder: an order Python couldn't check is not marked wrong, and can be checked again", async () => {
+    let up = false
+    const run = async (): Promise<RunResult> => {
+      if (!up) throw new Error('failed to fetch')
+      return { ok: true, stdout: 'neighbor 10.1.1.2 remote-as 65001\n', error: null, checks: [] }
+    }
+    const { events } = play([reorder, code], run)
+    await click('peer = "10.1.1.2"')
+    await click('asn = 65001')
+    await click('print(f"neighbor {peer} remote-as {asn}")')
+    await click(/^check$/i)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/python didn't start/i)
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(answers(events)).toEqual([])
+    up = true
+    await click(/^check$/i)
+    expect(await screen.findByRole('status')).toHaveTextContent(/correct/i)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(answers(events)).toEqual(['r1:right'])
+  })
+
   it('reorder: an order that breaks the program is wrong', async () => {
     const run = async (i: RunInput): Promise<RunResult> =>
       i.code.startsWith('print')

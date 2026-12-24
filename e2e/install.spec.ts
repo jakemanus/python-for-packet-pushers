@@ -7,17 +7,25 @@ test('home screen shows the real course on a phone', async ({ page }) => {
   await expect(page.getByRole('button', { name: /start: print and variables/i })).toBeVisible()
 })
 
-test('app is installable: manifest and service worker', async ({ page, request }) => {
+test('Chrome agrees the app can be installed, with icons that are what they say', async ({ page, context, baseURL }) => {
   await page.goto('./')
+  await page.evaluate(async () => void (await navigator.serviceWorker.ready))
+  const cdp = await context.newCDPSession(page)
+  const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors')
+  // Playwright's pages are all incognito, where Chrome never installs apps; anything else is ours to fix
+  expect(installabilityErrors.map((e) => e.errorId).filter((id) => id !== 'in-incognito')).toEqual([])
+
   const href = await page.locator('link[rel="manifest"]').getAttribute('href')
-  expect(href).toBeTruthy()
-  const manifest = await (await request.get(new URL(href!, page.url()).toString())).json()
-  expect(manifest.name).toBe('Python for Packet Pushers')
-  expect(manifest.display).toBe('standalone')
-  expect(manifest.icons.some((i: { sizes: string }) => i.sizes === '512x512')).toBe(true)
-  const registered = await page.evaluate(async () => {
-    const reg = await navigator.serviceWorker.ready
-    return Boolean(reg.active)
-  })
-  expect(registered).toBe(true)
+  const manifest = await (await page.request.get(new URL(href!, page.url()).href)).json()
+  expect(manifest).toMatchObject({ name: 'Python for Packet Pushers', display: 'standalone', id: new URL(baseURL!).pathname })
+  expect(manifest.icons.map((i: { purpose?: string }) => i.purpose ?? 'any')).toEqual(['any', 'any', 'maskable'])
+  for (const icon of manifest.icons as { src: string; sizes: string }[]) {
+    const size = await page.evaluate(async (src) => {
+      const img = new Image()
+      img.src = src
+      await img.decode()
+      return `${img.naturalWidth}x${img.naturalHeight}`
+    }, new URL(icon.src, new URL(href!, page.url())).href)
+    expect(size).toBe(icon.sizes)
+  }
 })

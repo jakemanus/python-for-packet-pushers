@@ -3,6 +3,7 @@ import type { RunInput, RunRequest, RunResult, WorkerMessage } from './protocol'
 
 export type WorkerLike = {
   onmessage: ((e: MessageEvent) => void) | null
+  onerror: ((e: ErrorEvent) => void) | null
   postMessage(req: RunRequest): void
   terminate(): void
 }
@@ -13,6 +14,7 @@ const TIMEOUT_MESSAGE =
 export class Runner {
   private worker!: WorkerLike
   private ready!: Promise<void>
+  private failed = false
   private pending = new Map<number, (r: RunResult) => void>()
   private nextId = 1
   private readonly timeoutMs: number
@@ -30,11 +32,19 @@ export class Runner {
   private start() {
     const worker = this.makeWorker()
     this.worker = worker
+    this.failed = false
     this.ready = new Promise((resolve, reject) => {
+      const fail = (message: string) => {
+        this.failed = true
+        reject(new Error(message))
+      }
+      worker.onerror = (e) => fail(e.message || "Python's files didn't load")
       worker.onmessage = (e: MessageEvent<WorkerMessage>) => {
         const msg = e.data
-        if (msg.type === 'ready') resolve()
-        else if (msg.type === 'failed') reject(new Error(msg.message))
+        if (msg.type === 'ready') {
+          worker.onerror = null // past loading, errors come back as results
+          resolve()
+        } else if (msg.type === 'failed') fail(msg.message)
         else if (msg.type === 'result') {
           this.pending.get(msg.id)?.(msg.result)
           this.pending.delete(msg.id)
@@ -50,6 +60,10 @@ export class Runner {
   }
 
   async run(input: RunInput): Promise<RunResult> {
+    if (this.failed) {
+      this.worker.terminate()
+      this.start() // a dropped connection, say: this may be the time it works
+    }
     await this.ready
     const id = this.nextId++
     return new Promise<RunResult>((resolve) => {
