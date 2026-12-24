@@ -47,6 +47,16 @@ describe('Profile', () => {
     expect(screen.getByText(/880 more XP and finish Distribution/i)).toBeInTheDocument()
   })
 
+  it('leaves out ranks whose unit is not in the course yet', () => {
+    render(<Profile {...base} />)
+    expect(screen.queryByRole('listitem', { name: /automation engineer/i })).not.toBeInTheDocument()
+  })
+
+  it('at the top rank, says new ones come with new units', () => {
+    render(<Profile {...base} rank={{ name: 'Senior Network Engineer', next: null }} />)
+    expect(screen.getByText(/top rank for now/i)).toBeInTheDocument()
+  })
+
   it('marks goal days on the activity calendar', () => {
     render(<Profile {...base} />)
     const cal = screen.getByRole('table', { name: /active days/i })

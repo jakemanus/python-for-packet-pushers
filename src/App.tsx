@@ -263,7 +263,7 @@ export default function App({
     else if (finished.lesson) moments.push({ kind: 'lesson', title: finished.lesson.title, xp })
     const followed = followedStreak(day)
     if (!finished.goalMet && followed.met) moments.push({ kind: 'goal', ...followed })
-    if (state.rank.name !== finished.rank) moments.push({ kind: 'rank', name: state.rank.name })
+    if (state.rank.name !== finished.rank) moments.push({ kind: 'rank', name: state.rank.name, next: state.rank.next?.name ?? null })
   }
   const moment = moments[momentIndex]
   if (moment) {

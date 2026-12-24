@@ -11,7 +11,7 @@
 - **Weekly streak**: optional; the streak counts Monday-to-Sunday weeks that reach the weekly goal (5 daily goals). No freezes: the week absorbs missed days.
 - **Review queue**: items due for spaced repetition (Leitner boxes).
 - **Incident ticket**: the daily bonus puzzle.
-- **Rank**: NOC Tech, Network Engineer, Senior Network Engineer, Automation Engineer.
+- **Rank**: NOC Tech, Network Engineer, Senior Network Engineer, Automation Engineer, Senior Automation Engineer, Principal Network Engineer, Network Automation Architect. A rank appears once its unit is in the course.
 - **Another way**: a step showing equivalent ways to write the same code, and cards that ask for a rewrite in another style.
 - **Test-out quiz**: a short quiz that lets a learner skip ahead within a unit.
 - **Streak reminder**: a push notification at a time the learner picks, sent only when that day's goal isn't met yet.
