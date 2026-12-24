@@ -11,7 +11,7 @@ TEXT_NOTE = "Everything you split out of a line is text, so turn it into a numbe
 
 def ticket(id, title, story, task, file, text, columns, start, body, show, checks, hints, notes=()):
     """`start` creates the answer variables, `body` is the reference loop, `show` prints the answer."""
-    head = f'text = open("{file}").read()   # the whole file as one string\n\n{start}\n'
+    head = f'# text is the whole file as one string\ntext = open("{file}").read()\n\n{start}\n'
     prompt = (
         f"<p>{story}</p><p><b>Your job:</b> {task}</p>"
         f"<p><b>The file:</b> {columns}</p>"

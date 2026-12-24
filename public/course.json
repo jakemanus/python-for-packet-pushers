@@ -2837,8 +2837,8 @@
    "files": {
     "status.txt": "Port  Name      Status       Vlan\nEt1   printer1  connected    10\nEt2   desk-14   errdisabled  10\nEt3   desk-15   notconnect   10\nEt4   camera2   errdisabled  30\nEt5   ap-lobby  connected    20\nEt6   desk-16   errdisabled  10\n"
    },
-   "starter": "text = open(\"status.txt\").read()   # the whole file as one string\n\nports = []\n\n# your loop here\n\nprint(ports)\n",
-   "solution": "text = open(\"status.txt\").read()   # the whole file as one string\n\nports = []\n\nfor line in text.splitlines():\n    parts = line.split()\n    if parts[2] == \"errdisabled\":\n        ports.append(parts[0])\n\nprint(ports)\n",
+   "starter": "# text is the whole file as one string\ntext = open(\"status.txt\").read()\n\nports = []\n\n# your loop here\n\nprint(ports)\n",
+   "solution": "# text is the whole file as one string\ntext = open(\"status.txt\").read()\n\nports = []\n\nfor line in text.splitlines():\n    parts = line.split()\n    if parts[2] == \"errdisabled\":\n        ports.append(parts[0])\n\nprint(ports)\n",
    "checks": "check(\"ports\", ports, [\"Et2\", \"Et4\", \"Et6\"])\n",
    "hints": [
     "Loop over text.splitlines() and split each line into parts.",
@@ -2853,8 +2853,8 @@
    "files": {
     "errors.txt": "Port FCS Runts Giants\nEt1 0 0 0\nEt2 4312 12 0\nEt3 100 250 0\nEt4 7 0 900\nEt5 101 0 0\n"
    },
-   "starter": "text = open(\"errors.txt\").read()   # the whole file as one string\n\nbad_ports = []\n\n# your loop here\n\nprint(bad_ports)\n",
-   "solution": "text = open(\"errors.txt\").read()   # the whole file as one string\n\nbad_ports = []\n\nfor line in text.splitlines():\n    if line.startswith(\"Port\"):\n        continue\n    parts = line.split()\n    if int(parts[1]) > 100:\n        bad_ports.append(parts[0])\n\nprint(bad_ports)\n",
+   "starter": "# text is the whole file as one string\ntext = open(\"errors.txt\").read()\n\nbad_ports = []\n\n# your loop here\n\nprint(bad_ports)\n",
+   "solution": "# text is the whole file as one string\ntext = open(\"errors.txt\").read()\n\nbad_ports = []\n\nfor line in text.splitlines():\n    if line.startswith(\"Port\"):\n        continue\n    parts = line.split()\n    if int(parts[1]) > 100:\n        bad_ports.append(parts[0])\n\nprint(bad_ports)\n",
    "checks": "check(\"bad_ports\", bad_ports, [\"Et2\", \"Et5\"])\n",
    "hints": [
     "The header has the word FCS where the count should be, and int() crashes on it. Skip that line first.",
@@ -2869,8 +2869,8 @@
    "files": {
     "bgp.txt": "Neighbor AS State\n10.1.1.0 65100 Estab\n10.1.1.2 65100 Active\n10.1.1.4 65101 Estab\n10.1.1.6 65102 Idle\n10.1.1.8 65102 Connect\n"
    },
-   "starter": "text = open(\"bgp.txt\").read()   # the whole file as one string\n\ndown = []\n\n# your loop here\n\nprint(down)\n",
-   "solution": "text = open(\"bgp.txt\").read()   # the whole file as one string\n\ndown = []\n\nfor line in text.splitlines():\n    if line.startswith(\"Neighbor\"):\n        continue\n    parts = line.split()\n    if parts[2] != \"Estab\":\n        down.append(parts[0])\n\nprint(down)\n",
+   "starter": "# text is the whole file as one string\ntext = open(\"bgp.txt\").read()\n\ndown = []\n\n# your loop here\n\nprint(down)\n",
+   "solution": "# text is the whole file as one string\ntext = open(\"bgp.txt\").read()\n\ndown = []\n\nfor line in text.splitlines():\n    if line.startswith(\"Neighbor\"):\n        continue\n    parts = line.split()\n    if parts[2] != \"Estab\":\n        down.append(parts[0])\n\nprint(down)\n",
    "checks": "check(\"down\", down, [\"10.1.1.2\", \"10.1.1.6\", \"10.1.1.8\"])\n",
    "hints": [
     "The header's third word is State, which is also not Estab, so skip the header or it ends up in your list.",
@@ -2885,8 +2885,8 @@
    "files": {
     "auth.log": "09:14:02 core1 Login failed for admin from 203.0.113.7\n09:14:05 core1 Login failed for root from 203.0.113.7\n09:14:09 core1 Login ok for maria from 10.0.0.21\n09:15:40 core1 Login failed for admin from 198.51.100.30\n09:15:44 core1 Login failed for test from 203.0.113.7\n09:16:10 core1 Login failed for cisco from 192.0.2.99\n"
    },
-   "starter": "text = open(\"auth.log\").read()   # the whole file as one string\n\nsources = []\n\n# your loop here\n\nprint(sources)\n",
-   "solution": "text = open(\"auth.log\").read()   # the whole file as one string\n\nsources = []\n\nfor line in text.splitlines():\n    if \"Login failed\" in line:\n        ip = line.split()[-1]\n        if ip not in sources:\n            sources.append(ip)\n\nprint(sources)\n",
+   "starter": "# text is the whole file as one string\ntext = open(\"auth.log\").read()\n\nsources = []\n\n# your loop here\n\nprint(sources)\n",
+   "solution": "# text is the whole file as one string\ntext = open(\"auth.log\").read()\n\nsources = []\n\nfor line in text.splitlines():\n    if \"Login failed\" in line:\n        ip = line.split()[-1]\n        if ip not in sources:\n            sources.append(ip)\n\nprint(sources)\n",
    "checks": "check(\"sources\", sources, [\"203.0.113.7\", \"198.51.100.30\", \"192.0.2.99\"])\n",
    "hints": [
     "Keep only the failed lines: if \"Login failed\" in line:",
@@ -2901,8 +2901,8 @@
    "files": {
     "links.log": "10:01:12 Ethernet7 down\n10:01:15 Ethernet7 up\n10:02:40 Ethernet70 down\n10:02:41 Ethernet7 down\n10:02:44 Ethernet7 up\n10:03:30 Ethernet12 down\n10:04:01 Ethernet70 up\n10:04:09 Ethernet7 down\n"
    },
-   "starter": "text = open(\"links.log\").read()   # the whole file as one string\n\ndrops = 0\n\n# your loop here\n\nprint(drops)\n",
-   "solution": "text = open(\"links.log\").read()   # the whole file as one string\n\ndrops = 0\n\nfor line in text.splitlines():\n    parts = line.split()\n    if parts[1] == \"Ethernet7\" and parts[2] == \"down\":\n        drops = drops + 1\n\nprint(drops)\n",
+   "starter": "# text is the whole file as one string\ntext = open(\"links.log\").read()\n\ndrops = 0\n\n# your loop here\n\nprint(drops)\n",
+   "solution": "# text is the whole file as one string\ntext = open(\"links.log\").read()\n\ndrops = 0\n\nfor line in text.splitlines():\n    parts = line.split()\n    if parts[1] == \"Ethernet7\" and parts[2] == \"down\":\n        drops = drops + 1\n\nprint(drops)\n",
    "checks": "check(\"drops\", drops, 3)\n",
    "hints": [
     "\"Ethernet7\" in line is also True for Ethernet70. Compare the second word with == instead.",
@@ -2917,8 +2917,8 @@
    "files": {
     "leaf4.cfg": "interface Ethernet1\n   mtu 9214\ninterface Ethernet2\n   mtu 1500\ninterface Ethernet3\n   mtu 9214\ninterface Ethernet4\n   mtu 9000\n"
    },
-   "starter": "text = open(\"leaf4.cfg\").read()   # the whole file as one string\n\nwrong = []\nname = \"\"   # the interface you are inside right now\n\n# your loop here\n\nprint(wrong)\n",
-   "solution": "text = open(\"leaf4.cfg\").read()   # the whole file as one string\n\nwrong = []\nname = \"\"   # the interface you are inside right now\n\nfor line in text.splitlines():\n    parts = line.split()\n    if parts[0] == \"interface\":\n        name = parts[1]\n    elif parts[1] != \"9214\":\n        wrong.append(name)\n\nprint(wrong)\n",
+   "starter": "# text is the whole file as one string\ntext = open(\"leaf4.cfg\").read()\n\nwrong = []\nname = \"\"   # the interface you are inside right now\n\n# your loop here\n\nprint(wrong)\n",
+   "solution": "# text is the whole file as one string\ntext = open(\"leaf4.cfg\").read()\n\nwrong = []\nname = \"\"   # the interface you are inside right now\n\nfor line in text.splitlines():\n    parts = line.split()\n    if parts[0] == \"interface\":\n        name = parts[1]\n    elif parts[1] != \"9214\":\n        wrong.append(name)\n\nprint(wrong)\n",
    "checks": "check(\"wrong\", wrong, [\"Ethernet2\", \"Ethernet4\"])\n",
    "hints": [
     "Split each line. The first word is either interface or mtu.",
@@ -2933,8 +2933,8 @@
    "files": {
     "power.txt": "Slot Model Watts Status\n1 PWR-3K 3000 Ok\n2 PWR-3K 3000 Failed\n3 PWR-2K 2700 Ok\n4 PWR-2K 2700 Failed\n"
    },
-   "starter": "text = open(\"power.txt\").read()   # the whole file as one string\n\nfailed = []\nwatts_left = 0\n\n# your loop here\n\nprint(failed, watts_left)\n",
-   "solution": "text = open(\"power.txt\").read()   # the whole file as one string\n\nfailed = []\nwatts_left = 0\n\nfor line in text.splitlines():\n    parts = line.split()\n    if parts[3] == \"Failed\":\n        failed.append(parts[0])\n    elif parts[3] == \"Ok\":\n        watts_left = watts_left + int(parts[2])\n\nprint(failed, watts_left)\n",
+   "starter": "# text is the whole file as one string\ntext = open(\"power.txt\").read()\n\nfailed = []\nwatts_left = 0\n\n# your loop here\n\nprint(failed, watts_left)\n",
+   "solution": "# text is the whole file as one string\ntext = open(\"power.txt\").read()\n\nfailed = []\nwatts_left = 0\n\nfor line in text.splitlines():\n    parts = line.split()\n    if parts[3] == \"Failed\":\n        failed.append(parts[0])\n    elif parts[3] == \"Ok\":\n        watts_left = watts_left + int(parts[2])\n\nprint(failed, watts_left)\n",
    "checks": "check(\"failed\", failed, [\"2\", \"4\"])\ncheck(\"watts_left\", watts_left, 5700)\n",
    "hints": [
     "Use if for Failed and elif for Ok. The header matches neither, so it is skipped for free.",
@@ -2949,8 +2949,8 @@
    "files": {
     "temps.csv": "inlet,31,40\ncpu,96,95\nasic,105,105\npsu1,71,65\npsu2,9,65\n"
    },
-   "starter": "text = open(\"temps.csv\").read()   # the whole file as one string\n\nhot = []\n\n# your loop here\n\nprint(hot)\n",
-   "solution": "text = open(\"temps.csv\").read()   # the whole file as one string\n\nhot = []\n\nfor line in text.splitlines():\n    name, temp, limit = line.split(\",\")\n    if int(temp) > int(limit):\n        hot.append(name)\n\nprint(hot)\n",
+   "starter": "# text is the whole file as one string\ntext = open(\"temps.csv\").read()\n\nhot = []\n\n# your loop here\n\nprint(hot)\n",
+   "solution": "# text is the whole file as one string\ntext = open(\"temps.csv\").read()\n\nhot = []\n\nfor line in text.splitlines():\n    name, temp, limit = line.split(\",\")\n    if int(temp) > int(limit):\n        hot.append(name)\n\nprint(hot)\n",
    "checks": "check(\"hot\", hot, [\"cpu\", \"psu1\"])\n",
    "hints": [
     "Split on commas: line.split(\",\")",
@@ -2965,8 +2965,8 @@
    "files": {
     "ping.csv": "rtr1,5\nsw1,0\nsw2,3\nap1,5\nap2,0\ncam1,4\n"
    },
-   "starter": "text = open(\"ping.csv\").read()   # the whole file as one string\n\ndead = []\nlossy = []\n\n# your loop here\n\nprint(dead, lossy)\n",
-   "solution": "text = open(\"ping.csv\").read()   # the whole file as one string\n\ndead = []\nlossy = []\n\nfor line in text.splitlines():\n    name, answered = line.split(\",\")\n    if int(answered) == 0:\n        dead.append(name)\n    elif int(answered) < 5:\n        lossy.append(name)\n\nprint(dead, lossy)\n",
+   "starter": "# text is the whole file as one string\ntext = open(\"ping.csv\").read()\n\ndead = []\nlossy = []\n\n# your loop here\n\nprint(dead, lossy)\n",
+   "solution": "# text is the whole file as one string\ntext = open(\"ping.csv\").read()\n\ndead = []\nlossy = []\n\nfor line in text.splitlines():\n    name, answered = line.split(\",\")\n    if int(answered) == 0:\n        dead.append(name)\n    elif int(answered) < 5:\n        lossy.append(name)\n\nprint(dead, lossy)\n",
    "checks": "check(\"dead\", dead, [\"sw1\", \"ap2\"])\ncheck(\"lossy\", lossy, [\"sw2\", \"cam1\"])\n",
    "hints": [
     "Split on the comma: name, answered = line.split(\",\")",
@@ -2981,8 +2981,8 @@
    "files": {
     "ntp.txt": "leaf1: clock is synchronised to 10.0.0.50\nleaf2: clock is unsynchronised\nleaf3: clock is synchronised to 10.0.0.51\nspine1: clock is unsynchronised\n"
    },
-   "starter": "text = open(\"ntp.txt\").read()   # the whole file as one string\n\ndrifting = []\n\n# your loop here\n\nprint(drifting)\n",
-   "solution": "text = open(\"ntp.txt\").read()   # the whole file as one string\n\ndrifting = []\n\nfor line in text.splitlines():\n    if \"unsynchronised\" in line:\n        drifting.append(line.split(\":\")[0])\n\nprint(drifting)\n",
+   "starter": "# text is the whole file as one string\ntext = open(\"ntp.txt\").read()\n\ndrifting = []\n\n# your loop here\n\nprint(drifting)\n",
+   "solution": "# text is the whole file as one string\ntext = open(\"ntp.txt\").read()\n\ndrifting = []\n\nfor line in text.splitlines():\n    if \"unsynchronised\" in line:\n        drifting.append(line.split(\":\")[0])\n\nprint(drifting)\n",
    "checks": "check(\"drifting\", drifting, [\"leaf2\", \"spine1\"])\n",
    "hints": [
     "Test for the bad word: if \"unsynchronised\" in line:",
@@ -2997,8 +2997,8 @@
    "files": {
     "versions.csv": "leaf1,7050X3,4.30.5M\nleaf2,7050X3,4.28.3M\nleaf3,7280R3,4.30.5M\nleaf4,7280R3,4.29.1F\nspine1,7800R3,4.28.3M\n"
    },
-   "starter": "text = open(\"versions.csv\").read()   # the whole file as one string\n\ntodo = []\n\n# your loop here\n\nprint(todo)\n",
-   "solution": "text = open(\"versions.csv\").read()   # the whole file as one string\n\ntodo = []\n\nfor line in text.splitlines():\n    name, model, version = line.split(\",\")\n    if version != \"4.30.5M\":\n        todo.append(f\"{name}: {version}\")\n\nprint(todo)\n",
+   "starter": "# text is the whole file as one string\ntext = open(\"versions.csv\").read()\n\ntodo = []\n\n# your loop here\n\nprint(todo)\n",
+   "solution": "# text is the whole file as one string\ntext = open(\"versions.csv\").read()\n\ntodo = []\n\nfor line in text.splitlines():\n    name, model, version = line.split(\",\")\n    if version != \"4.30.5M\":\n        todo.append(f\"{name}: {version}\")\n\nprint(todo)\n",
    "checks": "check(\"todo\", todo, [\"leaf2: 4.28.3M\", \"leaf4: 4.29.1F\", \"spine1: 4.28.3M\"])\n",
    "hints": [
     "Split on commas: name, model, version = line.split(\",\")",
@@ -3013,8 +3013,8 @@
    "files": {
     "acl.txt": "10 permit tcp 10.0.0.0/8 1200\n20 deny tcp 192.0.2.0/24 45\n30 permit udp 10.0.0.0/8 310\n40 deny udp any 5\n50 deny ip any 150\n"
    },
-   "starter": "text = open(\"acl.txt\").read()   # the whole file as one string\n\nblocked = 0\n\n# your loop here\n\nprint(blocked)\n",
-   "solution": "text = open(\"acl.txt\").read()   # the whole file as one string\n\nblocked = 0\n\nfor line in text.splitlines():\n    parts = line.split()\n    if parts[1] == \"deny\":\n        blocked = blocked + int(parts[-1])\n\nprint(blocked)\n",
+   "starter": "# text is the whole file as one string\ntext = open(\"acl.txt\").read()\n\nblocked = 0\n\n# your loop here\n\nprint(blocked)\n",
+   "solution": "# text is the whole file as one string\ntext = open(\"acl.txt\").read()\n\nblocked = 0\n\nfor line in text.splitlines():\n    parts = line.split()\n    if parts[1] == \"deny\":\n        blocked = blocked + int(parts[-1])\n\nprint(blocked)\n",
    "checks": "check(\"blocked\", blocked, 200)\n",
    "hints": [
     "The action is the second word: if parts[1] == \"deny\":",
@@ -3029,8 +3029,8 @@
    "files": {
     "mac.txt": "10 00:1c:73:aa:00:01 Et1\n10 00:1C:73:AA:00:02 Et4\n20 00:1C:73:BB:00:21 Et7\n20 00:1c:73:bb:00:22 Et9\n"
    },
-   "starter": "text = open(\"mac.txt\").read()   # the whole file as one string\n\nwanted = \"00:1c:73:bb:00:21\"\nport = None   # replace this when you find it\n\n# your loop here\n\nprint(port)\n",
-   "solution": "text = open(\"mac.txt\").read()   # the whole file as one string\n\nwanted = \"00:1c:73:bb:00:21\"\nport = None   # replace this when you find it\n\nfor line in text.splitlines():\n    parts = line.split()\n    if parts[1].lower() == wanted:\n        port = parts[2]\n\nprint(port)\n",
+   "starter": "# text is the whole file as one string\ntext = open(\"mac.txt\").read()\n\nwanted = \"00:1c:73:bb:00:21\"\nport = None   # replace this when you find it\n\n# your loop here\n\nprint(port)\n",
+   "solution": "# text is the whole file as one string\ntext = open(\"mac.txt\").read()\n\nwanted = \"00:1c:73:bb:00:21\"\nport = None   # replace this when you find it\n\nfor line in text.splitlines():\n    parts = line.split()\n    if parts[1].lower() == wanted:\n        port = parts[2]\n\nprint(port)\n",
    "checks": "check(\"port\", port, \"Et7\")\n",
    "hints": [
     "The MAC is the second word: parts[1]",
@@ -3045,8 +3045,8 @@
    "files": {
     "links.csv": "wan1,850,1000\nwan2,90,1000\nwan3,80,100\nwan4,790,1000\nwan5,99,100\n"
    },
-   "starter": "text = open(\"links.csv\").read()   # the whole file as one string\n\nfull = []\n\n# your loop here\n\nprint(full)\n",
-   "solution": "text = open(\"links.csv\").read()   # the whole file as one string\n\nfull = []\n\nfor line in text.splitlines():\n    name, used, speed = line.split(\",\")\n    percent = int(used) * 100 / int(speed)\n    if percent >= 80:\n        full.append(name)\n\nprint(full)\n",
+   "starter": "# text is the whole file as one string\ntext = open(\"links.csv\").read()\n\nfull = []\n\n# your loop here\n\nprint(full)\n",
+   "solution": "# text is the whole file as one string\ntext = open(\"links.csv\").read()\n\nfull = []\n\nfor line in text.splitlines():\n    name, used, speed = line.split(\",\")\n    percent = int(used) * 100 / int(speed)\n    if percent >= 80:\n        full.append(name)\n\nprint(full)\n",
    "checks": "check(\"full\", full, [\"wan1\", \"wan3\", \"wan5\"])\n",
    "hints": [
     "Split on commas: name, used, speed = line.split(\",\")",
