@@ -31,7 +31,7 @@ export function exportJson({ at, account, progress, daily, events, reminders }: 
 
 /** Hands a file to the device's downloads. */
 export function downloadFile(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+  const url = URL.createObjectURL(new Blob([text], { type: name.endsWith('.json') ? 'application/json' : 'text/x-python' }))
   const a = document.createElement('a')
   a.href = url
   a.download = name
