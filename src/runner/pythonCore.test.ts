@@ -4,8 +4,10 @@ import { loadPyodide } from 'pyodide'
 import { beforeAll, describe, expect, it } from 'vitest'
 import harness from '../../content/pfpp/harness.py?raw'
 import { type PythonCore, createPythonCore } from './pythonCore'
-import course from '../../public/course.json'
+import courseJson from '../../public/course.json'
+import { type CodeStep, parseCourse } from '../course/course'
 
+const course = parseCourse(courseJson)
 
 let core: PythonCore
 
@@ -50,11 +52,19 @@ describe('real Python via Pyodide', () => {
 
   it('every boss lab answer passes its checks in the browser\'s Python, and no starter does', async () => {
     const labs = course.units.flatMap((u) => u.labs)
-    expect(labs.length).toBe(8)
+    expect(labs.length).toBeGreaterThanOrEqual(8)
     for (const lab of labs) {
-      const files = lab.files as Record<string, string>
+      const { files } = lab
       expect((await core.run(lab.solution, lab.checks, '', files)).ok, lab.id).toBe(true)
       expect((await core.run(lab.starter, lab.checks, '', files)).ok, lab.id).toBe(false)
     }
   })
+
+  it("every lesson and quiz answer passes its checks in the browser's Python", async () => {
+    const steps = course.units.flatMap((u) => [...u.lessons.flatMap((l) => l.steps), ...(u.quiz ?? [])])
+    for (const s of steps.filter((s): s is CodeStep => s.type === 'code')) {
+      const r = await core.run(s.solution, s.checks, s.setup)
+      expect(r, s.id).toMatchObject({ ok: true })
+    }
+  }, 60_000)
 })

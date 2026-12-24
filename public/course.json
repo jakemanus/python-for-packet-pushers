@@ -2279,6 +2279,768 @@
     }
    ],
    "quiz": []
+  },
+  {
+   "id": "regex",
+   "title": "Regex",
+   "host": "log-01",
+   "lessons": [
+    {
+     "id": "regex-l01",
+     "title": "Find a pattern in a line",
+     "minutes": 8,
+     "steps": [
+      {
+       "id": "regex-l01-explain",
+       "body": "<p><code>split()</code> is great when the word you want is always in the same place. Log messages move things around. A <b>regular expression</b> (regex) describes what the text <b>looks like</b> instead of where it sits.</p><ul><li><code>\\d</code> is one digit. <code>\\S</code> is one character that isn't a space.</li><li><code>+</code> means \"one or more of the thing before it\", so <code>\\d+</code> is a whole number like 65001.</li><li>Ordinary letters match themselves: <code>Et\\d+</code> is Et followed by a number.</li></ul><p><code>re.search(pattern, text)</code> looks through the text for the first place the pattern fits. <code>.group()</code> gives you the text it found.</p><p>Write patterns as <code>r\"...\"</code>. The <code>r</code> tells Python to leave the backslashes alone.</p>",
+       "example": "import re\n\nline = \"Interface Et12 changed state to down\"\nm = re.search(r\"Et\\d+\", line)\nprint(m.group())\n",
+       "type": "explain",
+       "example_output": "Et12\n"
+      },
+      {
+       "id": "regex-l01-predict",
+       "prompt": "What does this print?",
+       "code": "import re\nline = \"vlan 120 has 48 ports\"\nm = re.search(r\"\\d+\", line)\nprint(m.group())",
+       "options": [
+        "120",
+        "1",
+        "48",
+        "12048"
+       ],
+       "answer": 0,
+       "setup": "",
+       "note": "<ul><li><code>re.search(pattern, text)</code> finds the first place the pattern fits, or gives <code>None</code>.</li><li><code>\\d+</code> is one or more digits.</li><li><code>m.group()</code> is the whole text that matched.</li></ul>",
+       "given": {},
+       "type": "predict"
+      },
+      {
+       "id": "regex-l01-tap",
+       "prompt": "The line has an AS number after the letters AS. Fill the blanks so this prints AS65001.",
+       "code": "import re\nline = \"peer 10.0.0.1 AS65001 is up\"\nm = re.{0}(r\"AS{1}\", line)\nprint(m.{2}())",
+       "tokens": [
+        "search",
+        "split",
+        "\\d+",
+        "\\S",
+        "group",
+        "strip"
+       ],
+       "answer": [
+        "search",
+        "\\d+",
+        "group"
+       ],
+       "setup": "",
+       "note": "<ul><li><code>re.search(pattern, text)</code> finds the first place the pattern fits, or gives <code>None</code>.</li><li><code>\\d+</code> is one or more digits. <code>\\S</code> is exactly one character that isn't a space.</li><li><code>m.group()</code> is the whole text that matched.</li><li><code>.split()</code> and <code>.strip()</code> work on text, not on a match.</li></ul>",
+       "given": {},
+       "type": "tap_fill"
+      },
+      {
+       "id": "regex-l01-explain-none",
+       "body": "<p>When the pattern isn't in the text, <code>re.search</code> returns <code>None</code>. <code>None</code> has no <code>.group()</code>, so calling it crashes with <code>AttributeError</code>.</p><p>Check first with <code>if m:</code>. A match counts as true, and <code>None</code> counts as false.</p>",
+       "example": "import re\n\nfor line in [\"Et1 is down\", \"fan 2 failed\"]:\n    m = re.search(r\"Et\\d+\", line)\n    if m:\n        print(\"found\", m.group())\n    else:\n        print(\"no port in:\", line)\n",
+       "type": "explain",
+       "example_output": "found Et1\nno port in: fan 2 failed\n"
+      },
+      {
+       "id": "regex-l01-bug",
+       "prompt": "This should print Et1 and quietly skip the fan line, which has no port in it. Instead it crashes with AttributeError: 'NoneType' object has no attribute 'group'. Tap the broken line.",
+       "code": "import re\nfor line in [\"Et1 is down\", \"fan 2 failed\"]:\n    m = re.search(r\"Et\\d+\", line)\n    if line:\n        print(m.group())",
+       "bug_line": 3,
+       "fixed_line": "    if m:",
+       "explanation": "It checks that the line has text, but it needs to check that a match was found. On the fan line m is None.",
+       "setup": "",
+       "note": "<ul><li><code>re.search(pattern, text)</code> finds the first place the pattern fits, or gives <code>None</code>.</li><li><code>if x:</code> is false when x is <code>None</code> or empty text, and true for a match or any other text.</li><li><code>m.group()</code> is the whole text that matched.</li></ul>",
+       "given": {},
+       "type": "spot_bug"
+      },
+      {
+       "id": "regex-l01-another",
+       "prompt": "Different ways to pull the port out of this line. Which ones give the same port?",
+       "setup": "import re\nline = \"Interface Et12 changed state to down\"",
+       "target": "port",
+       "reference": "port = re.search(r\"Et\\d+\", line).group()",
+       "variants": [
+        {
+         "code": "port = line.split()[1]",
+         "same": true,
+         "why": "The port is the second word, and counting starts at 0, so [1] finds it."
+        },
+        {
+         "code": "port = re.search(r\"Et\\d\", line).group()",
+         "same": false,
+         "why": "Without the +, \\d is exactly one digit, so you get Et1 instead of Et12."
+        },
+        {
+         "code": "port = re.search(r\"Et\\S+\", line).group()",
+         "same": true,
+         "why": "\\S+ takes everything up to the next space, which is 12 here."
+        }
+       ],
+       "when_to_use": "If the word is always in the same column, split() is simpler. Use a regex when its position changes from line to line.",
+       "note": "<ul><li><code>\\d</code> is exactly one digit. <code>\\d+</code> is one or more digits. <code>\\S+</code> is one or more characters that aren't spaces.</li><li><code>re.search(...).group()</code> is the text that matched.</li><li><code>.split()</code> makes a list of the words, and <code>[1]</code> is the second one.</li></ul>",
+       "given": {
+        "Already set for you": "import re\nline = \"Interface Et12 changed state to down\""
+       },
+       "type": "another_way",
+       "result": "port = 'Et12'"
+      },
+      {
+       "id": "regex-l01-code",
+       "prompt": "Each line of <code>log</code> may mention one port, written as <code>Et</code> and a number, but never in the same position. Build <code>ports</code>: the port from every line that has one, in order. Skip lines with no port.",
+       "starter": "import re\n\nlog = \"\"\"Interface Et12 changed state to down\nfan 2 failed\nLLDP: new neighbor on Et3\npower supply 1 ok\nerrors rising on port Et48 since 10:02\"\"\"\n\nports = []\n# your loop here\n\nprint(ports)\n",
+       "solution": "import re\n\nlog = \"\"\"Interface Et12 changed state to down\nfan 2 failed\nLLDP: new neighbor on Et3\npower supply 1 ok\nerrors rising on port Et48 since 10:02\"\"\"\n\nports = []\nfor line in log.splitlines():\n    m = re.search(r\"Et\\d+\", line)\n    if m:\n        ports.append(m.group())\n\nprint(ports)\n",
+       "checks": "check(\"ports\", ports, [\"Et12\", \"Et3\", \"Et48\"])\n",
+       "hints": [
+        "Loop over log.splitlines() and search each line for Et followed by a number.",
+        "The search is: m = re.search(r\"Et\\d+\", line)",
+        "Lines with no port give None, so: if m: ports.append(m.group())"
+       ],
+       "alternatives": [],
+       "setup": "",
+       "note": "<ul><li><code>re.search(pattern, text)</code> finds the first place the pattern fits, or gives <code>None</code>.</li><li><code>\\d+</code> is one or more digits.</li><li><code>m.group()</code> is the whole text that matched.</li><li><code>if m:</code> is true when there was a match, and false for <code>None</code>.</li></ul>",
+       "given": {},
+       "type": "code"
+      }
+     ]
+    },
+    {
+     "id": "regex-l02",
+     "title": "Capture just the part you need",
+     "minutes": 9,
+     "steps": [
+      {
+       "id": "regex-l02-explain",
+       "body": "<p>Often you match a whole phrase but only want one piece of it. Put <b>parentheses</b> around the piece to capture it.</p><ul><li><code>m.group(1)</code> is what the first pair of parentheses caught, <code>m.group(2)</code> the second.</li><li><code>m.group()</code> with nothing inside is still the whole match.</li><li><code>m.groups()</code> gives all the captured pieces together, ready to unpack.</li></ul><p>Everything you capture is <b>text</b>. Use <code>int()</code> before doing maths with it.</p>",
+       "example": "import re\n\nline = \"neighbor 10.0.0.1 remote-as 65001\"\nm = re.search(r\"neighbor (\\S+) remote-as (\\d+)\", line)\nprint(m.group(1))\nprint(m.group(2))\nprint(m.groups())\n",
+       "type": "explain",
+       "example_output": "10.0.0.1\n65001\n('10.0.0.1', '65001')\n"
+      },
+      {
+       "id": "regex-l02-predict",
+       "prompt": "What does this print?",
+       "code": "import re\nline = \"   mtu 9214\"\nm = re.search(r\"mtu (\\d+)\", line)\nprint(m.group(1))",
+       "options": [
+        "9214",
+        "mtu 9214",
+        "mtu",
+        "None"
+       ],
+       "answer": 0,
+       "setup": "",
+       "note": "<ul><li><code>re.search(pattern, text)</code> finds the first place the pattern fits, or gives <code>None</code>.</li><li><code>\\d+</code> is one or more digits.</li><li><code>m.group()</code> is the whole match. <code>m.group(1)</code> is only what the first pair of parentheses matched, <code>m.group(2)</code> the second.</li></ul>",
+       "given": {},
+       "type": "predict"
+      },
+      {
+       "id": "regex-l02-tap",
+       "prompt": "Fill the blanks so vlan ends up as the number 120, not the text \"120\".",
+       "code": "import re\nline = \"switchport access vlan 120\"\nm = re.search(r\"vlan {0}\", line)\nvlan = {1}(m.group({2}))\nprint(vlan + 1)",
+       "tokens": [
+        "(\\d+)",
+        "\\d+",
+        "int",
+        "str",
+        "1",
+        "2"
+       ],
+       "answer": [
+        "(\\d+)",
+        "int",
+        "1"
+       ],
+       "setup": "",
+       "note": "<ul><li>Parentheses capture part of the match: <code>m.group(1)</code> is what the first pair caught. Without parentheses there is no group 1.</li><li><code>\\d+</code> is one or more digits.</li><li><code>int()</code> turns text into a number, and <code>str()</code> turns a number into text. <code>+ 1</code> only works on a number.</li></ul>",
+       "given": {},
+       "type": "tap_fill"
+      },
+      {
+       "id": "regex-l02-bug",
+       "prompt": "This should print the interface and then its state: Et5 down. It prints \"Interface Et5 is down down\" instead. Tap the broken line.",
+       "code": "import re\nline = \"Interface Et5 is down\"\nm = re.search(r\"Interface (\\S+) is (\\S+)\", line)\nport = m.group()\nstate = m.group(2)\nprint(port, state)",
+       "bug_line": 3,
+       "fixed_line": "port = m.group(1)",
+       "explanation": "group() with no number is the whole match. The port is what the first parentheses caught, so it's group(1).",
+       "setup": "",
+       "note": "<ul><li><code>m.group()</code> is the whole text that matched.</li><li><code>m.group(1)</code> is only what the first pair of parentheses matched, <code>m.group(2)</code> the second.</li><li><code>\\S+</code> is one or more characters that aren't spaces.</li></ul>",
+       "given": {},
+       "type": "spot_bug"
+      },
+      {
+       "id": "regex-l02-explain-named",
+       "body": "<p>With several groups, counting them gets error-prone. Give each one a name with <code>(?P&lt;name&gt;...)</code>, then read it with <code>m[\"name\"]</code> or <code>m.group(\"name\")</code>.</p><p><code>m.groupdict()</code> turns all the named groups into a dict, which is exactly the row you'd build by hand.</p>",
+       "example": "import re\n\nline = \"neighbor 10.0.0.1 remote-as 65001\"\nm = re.search(r\"neighbor (?P<ip>\\S+) remote-as (?P<asn>\\d+)\", line)\nprint(m[\"ip\"])\nprint(m.groupdict())\n",
+       "type": "explain",
+       "example_output": "10.0.0.1\n{'ip': '10.0.0.1', 'asn': '65001'}\n"
+      },
+      {
+       "id": "regex-l02-reorder",
+       "prompt": "Put the lines in order so this prints: 10.0.0.1 is in AS 65001",
+       "lines": [
+        "import re",
+        "line = \"neighbor 10.0.0.1 remote-as 65001\"",
+        "m = re.search(r\"neighbor (\\S+) remote-as (\\d+)\", line)",
+        "if m:",
+        "    ip, asn = m.groups()",
+        "    print(ip, \"is in AS\", asn)"
+       ],
+       "setup": "",
+       "note": "<ul><li><code>re.search(pattern, text)</code> finds the first place the pattern fits, or gives <code>None</code>.</li><li><code>m.groups()</code> gives all the captured pieces, so <code>ip, asn = m.groups()</code> puts the first in <code>ip</code> and the second in <code>asn</code>.</li><li><code>if m:</code> is true when there was a match, and false for <code>None</code>.</li></ul>",
+       "given": {},
+       "type": "reorder"
+      },
+      {
+       "id": "regex-l02-another",
+       "prompt": "Different ways to read the neighbor's IP from this line. Which ones give the same ip?",
+       "setup": "import re\nline = \"neighbor 10.0.0.1 remote-as 65001\"",
+       "target": "ip",
+       "reference": "m = re.search(r\"neighbor (\\S+)\", line)\nip = m.group(1)",
+       "variants": [
+        {
+         "code": "m = re.search(r\"neighbor (?P<ip>\\S+)\", line)\nip = m[\"ip\"]",
+         "same": true,
+         "why": "The same group with a name instead of a number."
+        },
+        {
+         "code": "m = re.search(r\"neighbor \\S+\", line)\nip = m.group()",
+         "same": false,
+         "why": "No parentheses, so you get the whole match: neighbor 10.0.0.1."
+        },
+        {
+         "code": "ip = line.split()[1]",
+         "same": true,
+         "why": "The IP is the second word of this line, so split() works too."
+        }
+       ],
+       "when_to_use": "Numbers are fine for one or two groups. Switch to names once there are three, because the pattern then explains itself.",
+       "note": "<ul><li><code>\\S+</code> is one or more characters that aren't spaces.</li><li><code>m.group()</code> is the whole text that matched.</li><li><code>m.group(1)</code> is only what the first pair of parentheses matched, <code>m.group(2)</code> the second.</li><li><code>(?P&lt;ip&gt;...)</code> is a pair of parentheses with a name, here <code>ip</code>. Read it with <code>m[\"ip\"]</code>.</li><li><code>.split()</code> makes a list of the words, and <code>[1]</code> is the second one.</li></ul>",
+       "given": {
+        "Already set for you": "import re\nline = \"neighbor 10.0.0.1 remote-as 65001\""
+       },
+       "type": "another_way",
+       "result": "ip = '10.0.0.1'"
+      },
+      {
+       "id": "regex-l02-code",
+       "prompt": "Build <code>peers</code>: a dict from each neighbor's IP (text) to its AS number (an <b>int</b>), using only the <code>remote-as</code> lines of <code>config</code>. The result should look like <code>{\"10.0.0.1\": 65001, ...}</code>.",
+       "starter": "import re\n\nconfig = \"\"\"router bgp 65100\n   router-id 10.255.0.1\n   neighbor 10.0.0.1 remote-as 65001\n   neighbor 10.0.0.1 description spine1\n   neighbor 10.0.0.3 remote-as 65002\n   neighbor 10.0.0.3 description spine2\"\"\"\n\npeers = {}\n# your loop here\n\nprint(peers)\n",
+       "solution": "import re\n\nconfig = \"\"\"router bgp 65100\n   router-id 10.255.0.1\n   neighbor 10.0.0.1 remote-as 65001\n   neighbor 10.0.0.1 description spine1\n   neighbor 10.0.0.3 remote-as 65002\n   neighbor 10.0.0.3 description spine2\"\"\"\n\npeers = {}\nfor line in config.splitlines():\n    m = re.search(r\"neighbor (\\S+) remote-as (\\d+)\", line)\n    if m:\n        peers[m.group(1)] = int(m.group(2))\n\nprint(peers)\n",
+       "checks": "check(\"peers\", peers, {\"10.0.0.1\": 65001, \"10.0.0.3\": 65002})\n",
+       "hints": [
+        "Search each line for: neighbor, something, remote-as, a number. Capture the something and the number.",
+        "m = re.search(r\"neighbor (\\S+) remote-as (\\d+)\", line)",
+        "if m: peers[m.group(1)] = int(m.group(2))"
+       ],
+       "alternatives": [
+        "import re\n\nconfig = \"\"\"router bgp 65100\n   router-id 10.255.0.1\n   neighbor 10.0.0.1 remote-as 65001\n   neighbor 10.0.0.1 description spine1\n   neighbor 10.0.0.3 remote-as 65002\n   neighbor 10.0.0.3 description spine2\"\"\"\n\npeers = {}\nfor line in config.splitlines():\n    m = re.search(r\"neighbor (?P<ip>\\S+) remote-as (?P<asn>\\d+)\", line)\n    if m:\n        peers[m[\"ip\"]] = int(m[\"asn\"])\n\nprint(peers)\n"
+       ],
+       "setup": "",
+       "note": "<ul><li><code>\\S+</code> is one or more characters that aren't spaces. <code>\\d+</code> is one or more digits.</li><li><code>m.group(1)</code> is only what the first pair of parentheses matched, <code>m.group(2)</code> the second.</li><li><code>if m:</code> is true when there was a match, and false for <code>None</code>.</li><li><code>int()</code> turns text into a number.</li></ul>",
+       "given": {},
+       "type": "code"
+      }
+     ]
+    },
+    {
+     "id": "regex-l03",
+     "title": "Find every match at once",
+     "minutes": 8,
+     "steps": [
+      {
+       "id": "regex-l03-explain",
+       "body": "<p><code>re.search</code> stops at the first match. <code>re.findall(pattern, text)</code> keeps going and returns a <b>list</b> of them all, even across many lines. No loop needed.</p><p>What's in the list depends on how many parentheses the pattern has:</p><ul><li><b>none:</b> the whole of each match</li><li><b>one pair:</b> just the captured piece</li><li><b>two or more:</b> a tuple of the pieces, for each match</li></ul><p>If nothing matches you get an empty list, not <code>None</code>, so there's nothing to crash on.</p>",
+       "example": "import re\n\ntext = \"\"\"vlan 10 name users\nvlan 20 name voice\"\"\"\nprint(re.findall(r\"vlan \\d+\", text))\nprint(re.findall(r\"vlan (\\d+)\", text))\nprint(re.findall(r\"vlan (\\d+) name (\\S+)\", text))\n",
+       "type": "explain",
+       "example_output": "['vlan 10', 'vlan 20']\n['10', '20']\n[('10', 'users'), ('20', 'voice')]\n"
+      },
+      {
+       "id": "regex-l03-predict",
+       "prompt": "What does this print?",
+       "code": "import re\ntext = \"Et1 up, Et2 down, Et7 up\"\nprint(re.findall(r\"Et(\\d+)\", text))",
+       "options": [
+        "['1', '2', '7']",
+        "['Et1', 'Et2', 'Et7']",
+        "[1, 2, 7]",
+        "['1']"
+       ],
+       "answer": 0,
+       "setup": "",
+       "note": "<ul><li><code>re.findall(pattern, text)</code> gives a list of every match, as text. If the pattern has one pair of parentheses, you get only what's inside them.</li><li><code>\\d+</code> is one or more digits.</li></ul>",
+       "given": {},
+       "type": "predict"
+      },
+      {
+       "id": "regex-l03-predict-empty",
+       "prompt": "There is no Po (port-channel) in this text. What does this print?",
+       "code": "import re\ntext = \"Et1 up, Et2 down\"\nprint(re.findall(r\"Po\\d+\", text))",
+       "options": [
+        "[]",
+        "None",
+        "['']",
+        "AttributeError"
+       ],
+       "answer": 0,
+       "setup": "",
+       "note": "<ul><li><code>re.findall(pattern, text)</code> always gives a list of every match, however many there are.</li><li><code>\\d+</code> is one or more digits.</li></ul>",
+       "given": {},
+       "type": "predict"
+      },
+      {
+       "id": "regex-l03-tap",
+       "prompt": "Fill the blanks so this prints 10 users, then 20 voice.",
+       "code": "import re\ntext = \"vlan 10 name users\\nvlan 20 name voice\"\nfor vlan, name in re.{0}(r\"vlan (\\d+) name {1}\", text):\n    print(vlan, name)",
+       "tokens": [
+        "findall",
+        "search",
+        "(\\S+)",
+        "\\S+",
+        "(\\d+)"
+       ],
+       "answer": [
+        "findall",
+        "(\\S+)"
+       ],
+       "setup": "",
+       "note": "<ul><li><code>re.search</code> gives one match object. <code>re.findall</code> gives a list.</li><li>With two pairs of parentheses, each item in the findall list is a pair, such as <code>(\"10\", \"users\")</code>.</li><li><code>\\d+</code> is one or more digits. <code>\\S+</code> is one or more characters that aren't spaces.</li><li>In the text, <code>\\n</code> is a line break.</li></ul>",
+       "given": {},
+       "type": "tap_fill"
+      },
+      {
+       "id": "regex-l03-bug",
+       "prompt": "This should print 140, the total of the two error counts. It crashes on one line with a TypeError. Tap the broken line.",
+       "code": "import re\ntext = \"Et1 errors 100\\nEt2 errors 40\"\ncounts = re.findall(r\"errors (\\d+)\", text)\ntotal = sum(counts)\nprint(total)",
+       "bug_line": 3,
+       "fixed_line": "total = sum(int(c) for c in counts)",
+       "explanation": "findall returns text: ['100', '40']. Convert each one with int() before adding.",
+       "setup": "",
+       "note": "<ul><li><code>re.findall(pattern, text)</code> gives a list of every match, as text. If the pattern has one pair of parentheses, you get only what's inside them.</li><li><code>sum()</code> adds up numbers. It can't add text.</li><li><code>int()</code> turns text into a number.</li><li>In the text, <code>\\n</code> is a line break.</li></ul>",
+       "given": {},
+       "type": "spot_bug"
+      },
+      {
+       "id": "regex-l03-another",
+       "prompt": "Different ways to collect the VLAN numbers from this text. Which ones give the same vlans list?",
+       "setup": "import re\ntext = \"vlan 10 name users\\nvlan 20 name voice\"",
+       "target": "vlans",
+       "reference": "vlans = re.findall(r\"vlan (\\d+)\", text)",
+       "variants": [
+        {
+         "code": "vlans = []\nfor line in text.splitlines():\n    vlans.append(line.split()[1])",
+         "same": true,
+         "why": "The loop you already know. The number is the second word on each line."
+        },
+        {
+         "code": "vlans = [m.group(1) for m in re.finditer(r\"vlan (\\d+)\", text)]",
+         "same": true,
+         "why": "finditer hands you a match object each time, so you use .group(1) yourself."
+        },
+        {
+         "code": "vlans = re.search(r\"vlan (\\d+)\", text).groups()",
+         "same": false,
+         "why": "search only finds the first one, and groups() gives a tuple: ('10',)."
+        }
+       ],
+       "when_to_use": "findall is the shortest when you want plain values. Use finditer when you want named groups for each match.",
+       "note": "<ul><li><code>re.findall(pattern, text)</code> gives a list of every match, as text. If the pattern has one pair of parentheses, you get only what's inside them.</li><li><code>re.finditer</code> goes through every match as an object. <code>m.group(1)</code> is what its first parentheses matched.</li><li><code>re.search</code> finds only the first match. <code>.groups()</code> gives a tuple of its captured pieces, like <code>(\"a\",)</code>.</li><li>A list and a tuple are never equal.</li><li>In the text, <code>\\n</code> is a line break.</li></ul>",
+       "given": {
+        "Already set for you": "import re\ntext = \"vlan 10 name users\\nvlan 20 name voice\""
+       },
+       "type": "another_way",
+       "result": "vlans = ['10', '20']"
+      },
+      {
+       "id": "regex-l03-code",
+       "prompt": "<code>output</code> is part of <code>show interfaces</code>. Build <code>errors</code>: a dict from each interface name to its number of input errors as an <b>int</b>. The interface is the first word of its block, and its error count is on the line below it. The result should look like <code>{\"Ethernet1\": 0, ...}</code>.",
+       "starter": "import re\n\noutput = \"\"\"Ethernet1 is up\n  0 input errors, 0 CRC\nEthernet2 is up\n  318 input errors, 300 CRC\nEthernet3 is down\n  7 input errors, 0 CRC\"\"\"\n\nerrors = {}\n# your code here\n\nprint(errors)\n",
+       "solution": "import re\n\noutput = \"\"\"Ethernet1 is up\n  0 input errors, 0 CRC\nEthernet2 is up\n  318 input errors, 300 CRC\nEthernet3 is down\n  7 input errors, 0 CRC\"\"\"\n\nerrors = {}\nfor name, count in re.findall(r\"(\\S+) is \\S+\\n  (\\d+) input errors\", output):\n    errors[name] = int(count)\n\nprint(errors)\n",
+       "checks": "check(\"errors\", errors, {\"Ethernet1\": 0, \"Ethernet2\": 318, \"Ethernet3\": 7})\n",
+       "hints": [
+        "Capture two things: the name before \" is \", and the number before \" input errors\".",
+        "The first line fits (\\S+) is \\S+ then \\n and two spaces, then (\\d+) input errors",
+        "for name, count in re.findall(r\"(\\S+) is \\S+\\n  (\\d+) input errors\", output): errors[name] = int(count)"
+       ],
+       "alternatives": [
+        "import re\n\noutput = \"\"\"Ethernet1 is up\n  0 input errors, 0 CRC\nEthernet2 is up\n  318 input errors, 300 CRC\nEthernet3 is down\n  7 input errors, 0 CRC\"\"\"\n\nerrors = {}\ncurrent = None\nfor line in output.splitlines():\n    if \" is \" in line:\n        current = line.split()[0]\n    elif \"input errors\" in line:\n        errors[current] = int(line.split()[0])\n\nprint(errors)\n"
+       ],
+       "setup": "",
+       "note": "<ul><li>With two pairs of parentheses, <code>re.findall</code> gives a list of pairs you can loop over: <code>for name, count in re.findall(...):</code></li><li><code>\\S+</code> is one or more characters that aren't spaces. <code>\\d+</code> is one or more digits.</li><li><code>\\n</code> in a pattern matches a line break, so one pattern can span two lines.</li><li><code>int()</code> turns text into a number.</li></ul>",
+       "given": {},
+       "type": "code"
+      }
+     ]
+    },
+    {
+     "id": "regex-l04",
+     "title": "Match exactly what you mean",
+     "minutes": 10,
+     "steps": [
+      {
+       "id": "regex-l04-explain",
+       "body": "<p>A loose pattern matches too much. Looking for <code>Et1</code> also finds the start of <code>Et10</code>. These pin a pattern down:</p><ul><li><code>^</code> is the start of the text and <code>$</code> is the end.</li><li><code>\\b</code> is the edge of a word: <code>Et1\\b</code> fits Et1 but not Et10.</li><li><code>.</code> matches <b>any</b> one character. For a real dot, write <code>\\.</code></li></ul><p><code>re.fullmatch(pattern, text)</code> only succeeds if the <b>whole</b> text fits, which is what you want when checking a value someone typed.</p><p><code>bool()</code> turns the result into True (found) or False (not found).</p>",
+       "example": "import re\n\nprint(bool(re.search(r\"Et1\", \"Et10 up\")))\nprint(bool(re.search(r\"Et1\\b\", \"Et10 up\")))\nprint(bool(re.search(r\"^Et1\", \"uplink on Et1\")))\nprint(bool(re.fullmatch(r\"\\d+\", \"100x\")))\n",
+       "type": "explain",
+       "example_output": "True\nFalse\nFalse\nFalse\n"
+      },
+      {
+       "id": "regex-l04-predict",
+       "prompt": "This counts the lines that match the pattern. What does it print?",
+       "code": "import re\nlines = [\"Et1 up\", \"Et10 up\", \"Et11 down\"]\nhits = [l for l in lines if re.search(r\"Et1\\b\", l)]\nprint(len(hits))",
+       "options": [
+        "1",
+        "2",
+        "3",
+        "0"
+       ],
+       "answer": 0,
+       "setup": "",
+       "note": "<ul><li><code>\\b</code> matches the edge of a word: the spot between a letter or digit and a space.</li><li><code>[l for l in lines if test]</code> keeps the lines that pass the test. <code>len()</code> counts them.</li></ul>",
+       "given": {},
+       "type": "predict"
+      },
+      {
+       "id": "regex-l04-bug",
+       "prompt": "This should print only the line for host 10.1.1.1. It also prints the line for host 10.111.1.9. Tap the broken line.",
+       "code": "import re\nlines = [\"host 10.1.1.1 ok\", \"host 10.111.1.9 ok\"]\npattern = r\"10.1.1.1\"\nfor line in lines:\n    if re.search(pattern, line):\n        print(line)",
+       "bug_line": 2,
+       "fixed_line": "pattern = r\"10\\.1\\.1\\.1\"",
+       "explanation": "The plain dots match any character, so 10.111.1 fits too: the middle 1s stand in for the dots. Escape each dot.",
+       "setup": "",
+       "note": "<ul><li>In a pattern, <code>.</code> matches any one character. <code>\\.</code> matches only a real dot.</li><li><code>re.search</code> looks for the pattern anywhere in the line.</li></ul>",
+       "given": {},
+       "type": "spot_bug"
+      },
+      {
+       "id": "regex-l04-explain-sets",
+       "body": "<p>Three more building blocks cover most network formats:</p><ul><li><code>[0-9a-f]</code> is <b>one</b> character from the set: here a digit or a letter from a to f.</li><li><code>{4}</code> means \"exactly 4 of the thing before it\", so <code>[0-9a-f]{4}</code> is four hex characters.</li><li><code>up|down</code> is up <b>or</b> down. Wrap it in parentheses when it's part of a longer pattern.</li></ul><p>Remember that <code>findall</code> returns only what the parentheses catch, when there are any.</p>",
+       "example": "import re\n\nmac = r\"[0-9a-f]{4}\\.[0-9a-f]{4}\\.[0-9a-f]{4}\"\nprint(re.findall(mac, \"20  001c.73aa.0001  Et5\"))\nprint(re.findall(r\"Et\\d+ (up|down)\", \"Et1 up, Et2 testing, Et3 down\"))\n",
+       "type": "explain",
+       "example_output": "['001c.73aa.0001']\n['up', 'down']\n"
+      },
+      {
+       "id": "regex-l04-tap",
+       "prompt": "A valid site name is the letters dc, then digits, and nothing else. Fill the blanks so this prints True for dc12, then False for dc12-old.",
+       "code": "import re\nfor name in [\"dc12\", \"dc12-old\"]:\n    print(bool(re.{0}(r\"dc{1}\", name)))",
+       "tokens": [
+        "fullmatch",
+        "search",
+        "\\d+",
+        "\\S+",
+        ".+"
+       ],
+       "answer": [
+        "fullmatch",
+        "\\d+"
+       ],
+       "setup": "",
+       "note": "<ul><li><code>re.search</code> finds the pattern anywhere. <code>re.fullmatch</code> needs the whole text to fit.</li><li><code>\\d+</code> is one or more digits. <code>\\S+</code> is one or more characters that aren't spaces. <code>.+</code> is one or more of any character.</li><li><code>bool()</code> gives True for a match and False for no match.</li></ul>",
+       "given": {},
+       "type": "tap_fill"
+      },
+      {
+       "id": "regex-l04-another",
+       "prompt": "Different ways to check that the whole value is a number. Which ones give the same ok?",
+       "setup": "import re\nvalue = \"100x\"",
+       "target": "ok",
+       "reference": "ok = bool(re.fullmatch(r\"\\d+\", value))",
+       "variants": [
+        {
+         "code": "ok = bool(re.search(r\"^\\d+$\", value))",
+         "same": true,
+         "why": "^ and $ pin the pattern to both ends, and the x doesn't fit, so this is False too."
+        },
+        {
+         "code": "ok = bool(re.search(r\"\\d+\", value))",
+         "same": false,
+         "why": "search is happy with the 100 inside 100x, so this gives True."
+        },
+        {
+         "code": "ok = value.isdigit()",
+         "same": true,
+         "why": "The x isn't a digit, so this is False too."
+        }
+       ],
+       "when_to_use": "For plain numbers, isdigit() is simplest. For any other format, fullmatch says \"the whole value\" most clearly.",
+       "note": "<ul><li><code>re.fullmatch</code> needs the whole text to fit. <code>re.search</code> finds the pattern anywhere in it.</li><li><code>^</code> is the start of the text and <code>$</code> is the end.</li><li><code>.isdigit()</code> is True when every character is a digit.</li></ul>",
+       "given": {
+        "Already set for you": "import re\nvalue = \"100x\""
+       },
+       "type": "another_way",
+       "result": "ok = False"
+      },
+      {
+       "id": "regex-l04-code",
+       "prompt": "Finish <code>valid_mac(text)</code> so it <b>returns</b> <code>True</code> only when the whole text is a MAC address in the <code>001c.73aa.0001</code> style: three groups of four characters with a dot between them, where each character is 0 to 9 or a lowercase a to f. For anything else it returns <code>False</code>.",
+       "starter": "import re\n\n\ndef valid_mac(text):\n    # your code here\n    return None\n\n\nprint(valid_mac(\"001c.73aa.0001\"))\nprint(valid_mac(\"001c.73aa.0001 Et5\"))\nprint(valid_mac(\"001c-73aa-0001\"))\n",
+       "solution": "import re\n\n\ndef valid_mac(text):\n    pattern = r\"[0-9a-f]{4}\\.[0-9a-f]{4}\\.[0-9a-f]{4}\"\n    return bool(re.fullmatch(pattern, text))\n\n\nprint(valid_mac(\"001c.73aa.0001\"))\nprint(valid_mac(\"001c.73aa.0001 Et5\"))\nprint(valid_mac(\"001c-73aa-0001\"))\n",
+       "checks": "check(\"a good MAC\", valid_mac(\"001c.73aa.0001\"), True)\ncheck(\"extra text after it\", valid_mac(\"001c.73aa.0001 Et5\"), False)\ncheck(\"dashes instead of dots\", valid_mac(\"001c-73aa-0001\"), False)\ncheck(\"g is not allowed\", valid_mac(\"001g.73aa.0001\"), False)\ncheck(\"a group that is too short\", valid_mac(\"01c.73aa.0001\"), False)\n",
+       "hints": [
+        "One group is four characters from 0-9 and a-f: [0-9a-f]{4}",
+        "Join three groups with \\. between them, and use re.fullmatch so extra text fails.",
+        "return bool(re.fullmatch(r\"[0-9a-f]{4}\\.[0-9a-f]{4}\\.[0-9a-f]{4}\", text))"
+       ],
+       "alternatives": [
+        "import re\n\n\ndef valid_mac(text):\n    return bool(re.fullmatch(r\"[0-9a-f]{4}(\\.[0-9a-f]{4}){2}\", text))\n\n\nprint(valid_mac(\"001c.73aa.0001\"))\n"
+       ],
+       "setup": "",
+       "note": "<ul><li><code>[0-9a-f]</code> is one character from 0 to 9 or a to f. <code>{4}</code> after it means exactly four.</li><li><code>\\.</code> is a real dot.</li><li><code>re.fullmatch(pattern, text)</code> needs the whole text to fit. <code>bool()</code> turns its result into True or False.</li></ul>",
+       "given": {},
+       "type": "code"
+      }
+     ]
+    },
+    {
+     "id": "regex-l05",
+     "title": "Turn a log into rows, and mask secrets",
+     "minutes": 10,
+     "steps": [
+      {
+       "id": "regex-l05-explain",
+       "body": "<p>The recipe for a log file is the one you know: loop over the lines, skip what doesn't fit, build a list. The regex replaces the split.</p><ul><li><code>re.compile(pattern)</code> saves a pattern in a variable, so it has a name and sits at the top of the script. Then call <code>LINK.search(line)</code> with just the text.</li><li>With named groups, <code>m.groupdict()</code> is a ready-made row.</li></ul>",
+       "example": "import re\n\nLINK = re.compile(r\"Interface (?P<port>\\S+), changed state to (?P<state>up|down)\")\n\nlog = \"\"\"10:01 leaf1 Interface Et5, changed state to down\n10:02 leaf1 fan 2 failed\n10:03 leaf1 Interface Et5, changed state to up\"\"\"\nrows = []\nfor line in log.splitlines():\n    m = LINK.search(line)\n    if m:\n        rows.append(m.groupdict())\nfor row in rows:\n    print(row)\n",
+       "type": "explain",
+       "example_output": "{'port': 'Et5', 'state': 'down'}\n{'port': 'Et5', 'state': 'up'}\n"
+      },
+      {
+       "id": "regex-l05-predict",
+       "prompt": "What does this print?",
+       "code": "import re\nPEER = re.compile(r\"peer (?P<ip>\\S+) (?P<state>\\S+)\")\nm = PEER.search(\"10:04 peer 10.0.0.1 Idle\")\nprint(m.groupdict())",
+       "options": [
+        "{'ip': '10.0.0.1', 'state': 'Idle'}",
+        "{'ip': '10:04', 'state': 'peer'}",
+        "('10.0.0.1', 'Idle')",
+        "peer 10.0.0.1 Idle"
+       ],
+       "answer": 0,
+       "setup": "",
+       "note": "<ul><li><code>re.compile(pattern)</code> saves a pattern, and <code>PEER.search(text)</code> uses it.</li><li><code>(?P&lt;ip&gt;\\S+)</code> matches a run of characters that aren't spaces and names it <code>ip</code>.</li><li><code>m.groupdict()</code> gives a dict of each group's name and the text it matched.</li></ul>",
+       "given": {},
+       "type": "predict"
+      },
+      {
+       "id": "regex-l05-reorder",
+       "prompt": "Put the lines in order so this prints ['Et5', 'Et9'], the ports that went down.",
+       "lines": [
+        "import re",
+        "DOWN = re.compile(r\"(\\S+) went down\")",
+        "ports = []",
+        "for line in [\"Et5 went down\", \"Et5 came up\", \"Et9 went down\"]:",
+        "    m = DOWN.search(line)",
+        "    if m:",
+        "        ports.append(m.group(1))",
+        "print(ports)"
+       ],
+       "setup": "",
+       "note": "<ul><li><code>re.compile(pattern)</code> saves a pattern, and <code>DOWN.search(line)</code> uses it. It gives <code>None</code> when nothing fits.</li><li><code>if m:</code> is true when there was a match, and false for <code>None</code>.</li><li><code>m.group(1)</code> is what the parentheses matched.</li></ul>",
+       "given": {},
+       "type": "reorder"
+      },
+      {
+       "id": "regex-l05-explain-sub",
+       "body": "<p><code>re.sub(pattern, replacement, text)</code> replaces every match. It's the tool for hiding passwords before you paste a config into a ticket.</p><p>In the replacement, <code>\\1</code> puts back whatever the first parentheses caught, so you can keep the start of the line and change only the end.</p>",
+       "example": "import re\n\nline = \"snmp-server community s3cret ro\"\nprint(re.sub(r\"community \\S+\", \"community HIDDEN\", line))\nprint(re.sub(r\"(community) \\S+\", r\"\\1 HIDDEN\", line))\n",
+       "type": "explain",
+       "example_output": "snmp-server community HIDDEN ro\nsnmp-server community HIDDEN ro\n"
+      },
+      {
+       "id": "regex-l05-tap",
+       "prompt": "Fill the blanks so this prints: username admin secret HIDDEN",
+       "code": "import re\nline = \"username admin secret abc123\"\nprint(re.{0}(r\"(secret) \\S+\", r\"{1} HIDDEN\", line))",
+       "tokens": [
+        "sub",
+        "search",
+        "findall",
+        "\\1",
+        "\\2"
+       ],
+       "answer": [
+        "sub",
+        "\\1"
+       ],
+       "setup": "",
+       "note": "<ul><li><code>re.sub(pattern, new, text)</code> gives a copy of the text with every match replaced by <code>new</code>.</li><li><code>re.search</code> only finds a match, and <code>re.findall</code> makes a list of matches.</li><li><code>\\1</code> in the replacement puts back what the first parentheses matched, and <code>\\2</code> the second.</li></ul>",
+       "given": {},
+       "type": "tap_fill"
+      },
+      {
+       "id": "regex-l05-bug",
+       "prompt": "This should print the line with the key hidden: key HIDDEN. It still prints key abc123. Tap the broken line.",
+       "code": "import re\nline = \"key abc123\"\nre.sub(r\"key \\S+\", \"key HIDDEN\", line)\nprint(line)",
+       "bug_line": 2,
+       "fixed_line": "line = re.sub(r\"key \\S+\", \"key HIDDEN\", line)",
+       "explanation": "The new text was thrown away. Save what re.sub returns.",
+       "setup": "",
+       "note": "<ul><li><code>re.sub(pattern, new, text)</code> gives a copy of the text with every match replaced by <code>new</code>.</li><li>Text in Python never changes in place. A changed copy is lost unless you save it in a variable.</li><li><code>\\S+</code> is one or more characters that aren't spaces.</li></ul>",
+       "given": {},
+       "type": "spot_bug"
+      },
+      {
+       "id": "regex-l05-another",
+       "prompt": "Different ways to hide the key in this line. Which ones give the same safe text?",
+       "setup": "import re\nline = \"key abc123\"",
+       "target": "safe",
+       "reference": "safe = re.sub(r\"key \\S+\", \"key HIDDEN\", line)",
+       "variants": [
+        {
+         "code": "safe = re.sub(r\"(key) \\S+\", r\"\\1 HIDDEN\", line)",
+         "same": true,
+         "why": "\\1 puts the word key back, so the result is identical."
+        },
+        {
+         "code": "safe = line.replace(\"abc123\", \"HIDDEN\")",
+         "same": true,
+         "why": "Works here, but only because you already know the exact key."
+        },
+        {
+         "code": "safe = re.sub(r\"\\S+\", \"HIDDEN\", line)",
+         "same": false,
+         "why": "\\S+ fits every word, so you get HIDDEN HIDDEN."
+        }
+       ],
+       "when_to_use": "Use replace() for fixed text you know in advance. Use re.sub when you only know what the secret looks like.",
+       "note": "<ul><li><code>re.sub(pattern, new, text)</code> gives a copy of the text with every match replaced by <code>new</code>.</li><li><code>\\1</code> in the replacement puts back what the first parentheses matched.</li><li><code>\\S+</code> is one or more characters that aren't spaces.</li><li><code>.replace(old, new)</code> swaps one exact piece of text for another.</li></ul>",
+       "given": {
+        "Already set for you": "import re\nline = \"key abc123\""
+       },
+       "type": "another_way",
+       "result": "safe = 'key HIDDEN'"
+      },
+      {
+       "id": "regex-l05-code",
+       "prompt": "Build <code>rows</code> from the BGP lines of <code>log</code>: one dict per line with keys <code>time</code>, <code>ip</code> and <code>state</code>, all text. <code>time</code> is the first word, <code>ip</code> is the word after <code>neighbor</code> and <code>state</code> is the last word. Skip lines that aren't about a neighbor. The first row should be <code>{\"time\": \"10:01\", \"ip\": \"10.0.0.1\", \"state\": \"Idle\"}</code>.",
+       "starter": "import re\n\nlog = \"\"\"10:01 leaf1 BGP: neighbor 10.0.0.1 changed to Idle\n10:02 leaf1 fan 2 failed\n10:05 leaf2 BGP: neighbor 10.0.0.9 changed to Active\n10:07 leaf1 BGP: neighbor 10.0.0.1 changed to Established\"\"\"\n\nrows = []\n# your code here\n\nfor row in rows:\n    print(row)\n",
+       "solution": "import re\n\nlog = \"\"\"10:01 leaf1 BGP: neighbor 10.0.0.1 changed to Idle\n10:02 leaf1 fan 2 failed\n10:05 leaf2 BGP: neighbor 10.0.0.9 changed to Active\n10:07 leaf1 BGP: neighbor 10.0.0.1 changed to Established\"\"\"\n\nBGP = re.compile(r\"^(?P<time>\\S+) .*neighbor (?P<ip>\\S+) changed to (?P<state>\\S+)$\")\n\nrows = []\nfor line in log.splitlines():\n    m = BGP.search(line)\n    if m:\n        rows.append(m.groupdict())\n\nfor row in rows:\n    print(row)\n",
+       "checks": "check(\"number of rows\", len(rows), 3)\ncheck(\"rows\", rows, [{\"time\": \"10:01\", \"ip\": \"10.0.0.1\", \"state\": \"Idle\"}, {\"time\": \"10:05\", \"ip\": \"10.0.0.9\", \"state\": \"Active\"}, {\"time\": \"10:07\", \"ip\": \"10.0.0.1\", \"state\": \"Established\"}])\n",
+       "hints": [
+        "Name three groups: time at the start, ip after neighbor, state after changed to. Between the time and neighbor, .* matches any text.",
+        "BGP = re.compile(r\"(?P<time>\\S+) .*neighbor (?P<ip>\\S+) changed to (?P<state>\\S+)\")",
+        "Loop over log.splitlines(): m = BGP.search(line), then if m: rows.append(m.groupdict())"
+       ],
+       "alternatives": [],
+       "setup": "",
+       "note": "<ul><li><code>(?P&lt;ip&gt;...)</code> is a pair of parentheses with a name, here <code>ip</code>.</li><li><code>\\S+</code> is a run of characters that aren't spaces. <code>.*</code> is any text at all, including none.</li><li><code>m.groupdict()</code> gives a dict of each group's name and the text it matched.</li><li><code>if m:</code> is true when there was a match, and false for <code>None</code>.</li></ul>",
+       "given": {},
+       "type": "code"
+      }
+     ]
+    }
+   ],
+   "labs": [
+    {
+     "id": "lab-regex-syslog",
+     "title": "Syslog: why did BGP drop?",
+     "prompt": "<p><code>syslog.txt</code> is a night of messages from two leaves. Write two functions.</p>\n<p><code>parse_syslog(text)</code> returns a list of dicts, one per message, with these keys, all text:</p>\n<ul><li><code>time</code>: like <code>\"02:11:09\"</code></li>\n<li><code>host</code>: like <code>\"leaf1\"</code></li>\n<li><code>code</code>: the part between <code>%</code> and the first colon after it, like <code>\"BGP-5-ADJCHANGE\"</code></li>\n<li><code>message</code>: everything after that colon and space</li></ul>\n<p>Skip any line that isn't a message, such as <code>-- log rotated --</code>.</p>\n<p><code>bgp_downs(rows)</code> takes that list and returns a list of <code>(host, neighbor, reason)</code> tuples, in order, for each\n<code>BGP-5-ADJCHANGE</code> message that says a neighbor went <code>Down</code>. The reason is all the text after <code>Down</code>, like\n<code>\"Hold timer expired\"</code>.</p>\n<p>Two handy pieces: <code>[^:]+</code> is one or more characters that aren't a colon, and <code>.*</code> is any text up to the end of the line.</p>",
+     "files": {
+      "syslog.txt": "Dec 14 02:11:09 leaf1 %LINEPROTO-5-UPDOWN: Line protocol on Interface Ethernet12, changed state to down\nDec 14 02:11:10 leaf1 %BGP-5-ADJCHANGE: neighbor 10.0.0.3 Down Interface flap\nDec 14 02:11:42 leaf1 %LINEPROTO-5-UPDOWN: Line protocol on Interface Ethernet12, changed state to up\nDec 14 02:12:01 leaf1 %BGP-5-ADJCHANGE: neighbor 10.0.0.3 Up\nDec 14 02:15:30 leaf2 %SYS-4-FAN: fan 2 speed low\n-- log rotated --\nDec 14 02:20:17 leaf2 %BGP-5-ADJCHANGE: neighbor 10.0.0.7 Down Hold timer expired\nDec 14 02:21:55 leaf2 %BGP-3-NOTIFICATION: sent to neighbor 10.0.0.7 (hold time expired)\nDec 14 02:25:03 leaf1 %BGP-5-ADJCHANGE: neighbor 10.0.0.3 Down Hold timer expired\n"
+     },
+     "starter": "import re\n\n\ndef parse_syslog(text):\n    rows = []\n    # your code here\n    return rows\n\n\ndef bgp_downs(rows):\n    # your code here\n    return []\n\n\ntext = open(\"syslog.txt\").read()\nrows = parse_syslog(text)\nprint(len(rows), \"messages\")\nfor down in bgp_downs(rows):\n    print(down)\n",
+     "solution": "import re\n\nLINE = re.compile(r\"^\\S+ +\\d+ (?P<time>\\S+) (?P<host>\\S+) %(?P<code>[^:]+): (?P<message>.*)$\")\nDOWN = re.compile(r\"neighbor (\\S+) Down (.+)\")\n\n\ndef parse_syslog(text):\n    rows = []\n    for line in text.splitlines():\n        m = LINE.search(line)\n        if m:\n            rows.append(m.groupdict())\n    return rows\n\n\ndef bgp_downs(rows):\n    downs = []\n    for row in rows:\n        if row[\"code\"] != \"BGP-5-ADJCHANGE\":\n            continue\n        m = DOWN.search(row[\"message\"])\n        if m:\n            downs.append((row[\"host\"], m.group(1), m.group(2)))\n    return downs\n\n\ntext = open(\"syslog.txt\").read()\nrows = parse_syslog(text)\nprint(len(rows), \"messages\")\nfor down in bgp_downs(rows):\n    print(down)\n",
+     "checks": "rows = parse_syslog(open(\"syslog.txt\").read())\ncheck(\"8 messages, the rotated line skipped\", len(rows), 8)\ncheck(\"first message\", rows[0] if rows else None, {\"time\": \"02:11:09\", \"host\": \"leaf1\", \"code\": \"LINEPROTO-5-UPDOWN\", \"message\": \"Line protocol on Interface Ethernet12, changed state to down\"})\ncheck(\"BGP downs\", bgp_downs(rows), [(\"leaf1\", \"10.0.0.3\", \"Interface flap\"), (\"leaf2\", \"10.0.0.7\", \"Hold timer expired\"), (\"leaf1\", \"10.0.0.3\", \"Hold timer expired\")])\ncheck(\"empty input\", parse_syslog(\"\"), [])\n",
+     "hints": [
+      "Start with one pattern for a whole line: month, day, then named groups for time and host, then <code>%</code>, the code, a colon and the message.",
+      "The end of the pattern can be <code>%(?P&lt;code&gt;[^:]+): (?P&lt;message&gt;.*)</code>. <code>m.groupdict()</code> then gives you the row.",
+      "For the second function, keep rows whose code is <code>BGP-5-ADJCHANGE</code> and search the message with <code>r\"neighbor (\\S+) Down (.+)\"</code>."
+     ]
+    }
+   ],
+   "quiz": [
+    {
+     "id": "regex-quiz-search",
+     "prompt": "What does this print?",
+     "code": "import re\nm = re.search(r\"Et\\d+\", \"LLDP: neighbor on Et14, was Et2\")\nprint(m.group())",
+     "options": [
+      "Et14",
+      "Et1",
+      "Et2",
+      "['Et14', 'Et2']"
+     ],
+     "answer": 0,
+     "setup": "",
+     "note": "<ul><li><code>re.search(pattern, text)</code> finds the first place the pattern fits, or gives <code>None</code>.</li><li><code>\\d+</code> is one or more digits.</li><li><code>m.group()</code> is the whole text that matched.</li></ul>",
+     "given": {},
+     "type": "predict"
+    },
+    {
+     "id": "regex-quiz-groups",
+     "prompt": "Fill the blanks so this prints only the AS number, 65001.",
+     "code": "import re\nm = re.search(r\"neighbor (\\S+) remote-as {0}\", \"neighbor 10.0.0.1 remote-as 65001\")\nprint(m.group({1}))",
+     "tokens": [
+      "(\\d+)",
+      "\\d+",
+      "0",
+      "1",
+      "2"
+     ],
+     "answer": [
+      "(\\d+)",
+      "2"
+     ],
+     "setup": "",
+     "note": "<ul><li><code>m.group(1)</code> is only what the first pair of parentheses matched, <code>m.group(2)</code> the second. <code>m.group(0)</code> is the whole match. Without parentheses there is no group to ask for.</li><li><code>\\S+</code> is one or more characters that aren't spaces. <code>\\d+</code> is one or more digits.</li></ul>",
+     "given": {},
+     "type": "tap_fill"
+    },
+    {
+     "id": "regex-quiz-findall",
+     "prompt": "What does this print?",
+     "code": "import re\ntext = \"vlan 10 name users\\nvlan 20 name voice\"\nprint(re.findall(r\"vlan (\\d+)\", text))",
+     "options": [
+      "['10', '20']",
+      "['vlan 10', 'vlan 20']",
+      "[10, 20]",
+      "['10']"
+     ],
+     "answer": 0,
+     "setup": "",
+     "note": "<ul><li><code>re.findall(pattern, text)</code> gives a list of every match, as text. If the pattern has one pair of parentheses, you get only what's inside them.</li><li><code>\\d+</code> is one or more digits.</li><li>In the text, <code>\\n</code> is a line break.</li></ul>",
+     "given": {},
+     "type": "predict"
+    },
+    {
+     "id": "regex-quiz-exact",
+     "prompt": "This should print only the Et1 line, but it prints both. Tap the broken line.",
+     "code": "import re\nfor line in [\"Et1 down\", \"Et10 down\"]:\n    if re.search(r\"^Et1\", line):\n        print(line)",
+     "bug_line": 2,
+     "fixed_line": "    if re.search(r\"^Et1\\b\", line):",
+     "explanation": "Et1 is also the start of Et10. \\b marks the edge of the word.",
+     "setup": "",
+     "note": "<ul><li><code>^</code> is the start of the text.</li><li><code>\\b</code> is the edge of a word: the spot between a letter or digit and a space.</li></ul>",
+     "given": {},
+     "type": "spot_bug"
+    },
+    {
+     "id": "regex-quiz-sub",
+     "prompt": "What does this print?",
+     "code": "import re\nprint(re.sub(r\"(key) \\S+\", r\"\\1 HIDDEN\", \"key abc123\"))",
+     "options": [
+      "key HIDDEN",
+      "HIDDEN",
+      "key abc123",
+      "1 HIDDEN"
+     ],
+     "answer": 0,
+     "setup": "",
+     "note": "<ul><li><code>re.sub(pattern, new, text)</code> gives a copy of the text with every match replaced by <code>new</code>.</li><li><code>\\1</code> in the replacement puts back what the first parentheses matched.</li><li><code>\\S+</code> is one or more characters that aren't spaces.</li></ul>",
+     "given": {},
+     "type": "predict"
+    },
+    {
+     "id": "regex-quiz-code",
+     "prompt": "Build <code>downs</code>: a dict from each interface to how many times it went <b>down</b>, as an int. An interface is the word after <code>Interface</code>, without the comma. Skip every other line. The result should look like <code>{\"Et5\": 2, ...}</code>.",
+     "starter": "import re\n\nlog = \"\"\"10:01 Interface Et5, changed state to down\n10:02 fan 2 failed\n10:03 Interface Et5, changed state to up\n10:04 Interface Et9, changed state to down\n10:06 Interface Et5, changed state to down\"\"\"\n\ndowns = {}\n# your code here\n\nprint(downs)\n",
+     "solution": "import re\n\nlog = \"\"\"10:01 Interface Et5, changed state to down\n10:02 fan 2 failed\n10:03 Interface Et5, changed state to up\n10:04 Interface Et9, changed state to down\n10:06 Interface Et5, changed state to down\"\"\"\n\ndowns = {}\nfor port in re.findall(r\"Interface (\\S+), changed state to down\", log):\n    downs[port] = downs.get(port, 0) + 1\n\nprint(downs)\n",
+     "checks": "check(\"downs\", downs, {\"Et5\": 2, \"Et9\": 1})\n",
+     "hints": [
+      "Capture the word between Interface and the comma, on lines that end in down.",
+      "re.findall(r\"Interface (\\S+), changed state to down\", log) gives every port that went down.",
+      "for each port: downs[port] = downs.get(port, 0) + 1"
+     ],
+     "alternatives": [],
+     "setup": "",
+     "note": "<ul><li><code>re.findall(pattern, text)</code> gives a list of every match, as text. If the pattern has one pair of parentheses, you get only what's inside them.</li><li><code>\\S+</code> is one or more characters that aren't spaces.</li><li><code>d.get(key, 0)</code> gives the value for a key, or 0 if the key isn't there yet.</li></ul>",
+     "given": {},
+     "type": "code"
+    }
+   ]
   }
  ],
  "drills": [

@@ -14,7 +14,7 @@ function at(doc: string, cursor = doc.length) {
 
 describe('key bar', () => {
   it('has the keys the spec asks for', () => {
-    expect(KEYS).toEqual(['Tab', ':', '(', ')', '[', ']', '{', '}', '"', '.', '_', '=', '#', 'Undo'])
+    expect(KEYS).toEqual(['Tab', ':', '(', ')', '[', ']', '{', '}', '"', '.', '_', '=', '\\', '+', '#', 'Undo'])
   })
 
   it('inserts plain characters at the cursor', () => {

@@ -4,7 +4,7 @@ import './SkillMap.css'
 
 type Props = { units: Unit[]; progress: Progress; selectedId: string; onSelect: (id: string) => void }
 
-/** The course drawn as a network: Access at the bottom (near your thumb), Automation at the top. */
+/** The course drawn as a network: Access at the bottom (near your thumb), the newest units at the top. */
 export function SkillMap({ units, progress, selectedId, onSelect }: Props) {
   const topDown = [...units].reverse()
   return (
