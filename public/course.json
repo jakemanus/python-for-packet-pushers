@@ -3041,6 +3041,599 @@
      "type": "code"
     }
    ]
+  },
+  {
+   "id": "ipaddress",
+   "title": "IP addresses",
+   "host": "ipam-01",
+   "lessons": [
+    {
+     "id": "ipaddress-l01",
+     "title": "Let Python check the address",
+     "minutes": 8,
+     "steps": [
+      {
+       "id": "ipaddress-l01-explain",
+       "body": "<p>An IP address in a script starts out as plain text, and text can be anything: <code>10.0.0.300</code>, a typo, a hostname. The <code>ipaddress</code> module comes with Python and knows the real rules.</p><ul><li><code>ipaddress.ip_address(\"10.0.0.1\")</code> gives an <b>address</b> you can work with. It handles IPv6 too.</li><li>If the text isn't a valid address it raises a <code>ValueError</code>, so <code>try</code> / <code>except ValueError:</code> is your check.</li><li><code>str(addr)</code> turns it back into text.</li></ul>",
+       "example": "import ipaddress\n\nfor text in [\"10.0.0.1\", \"10.0.0.300\", \"2001:db8::1\"]:\n    try:\n        addr = ipaddress.ip_address(text)\n        print(addr, \"is IPv\" + str(addr.version))\n    except ValueError:\n        print(text, \"is not an IP address\")\n",
+       "type": "explain",
+       "example_output": "10.0.0.1 is IPv4\n10.0.0.300 is not an IP address\n2001:db8::1 is IPv6\n"
+      },
+      {
+       "id": "ipaddress-l01-predict",
+       "prompt": "What does this print?",
+       "code": "import ipaddress\ntry:\n    ipaddress.ip_address(\"10.1.256.1\")\n    print(\"valid\")\nexcept ValueError:\n    print(\"not valid\")",
+       "options": [
+        "not valid",
+        "valid",
+        "valid not valid"
+       ],
+       "answer": 0,
+       "setup": "",
+       "note": "<ul><li><code>ipaddress.ip_address(text)</code> turns text into an address, and raises a <code>ValueError</code> if it isn't a valid one.</li><li>Each of the four numbers in an IPv4 address goes from 0 to 255.</li><li>When a line in <code>try</code> raises an error, Python skips the rest of the <code>try</code> and runs the matching <code>except</code>.</li></ul>",
+       "given": {},
+       "type": "predict"
+      },
+      {
+       "id": "ipaddress-l01-tap",
+       "prompt": "Fill the blanks so it skips the entry that isn't an address and prints 10.0.0.1, then 10.0.0.2",
+       "code": "import ipaddress\nfor text in [\"10.0.0.1\", \"leaf1\", \"10.0.0.2\"]:\n    try:\n        addr = ipaddress.ip_address(text)\n    except {0}:\n        {1}\n    print(addr)",
+       "tokens": [
+        "ValueError",
+        "KeyError",
+        "continue",
+        "break"
+       ],
+       "answer": [
+        "ValueError",
+        "continue"
+       ],
+       "setup": "",
+       "note": "<ul><li><code>ipaddress.ip_address(text)</code> turns text into an address, and raises a <code>ValueError</code> if it isn't a valid one.</li><li><code>KeyError</code> is for a missing dict key.</li><li><code>continue</code> skips to the next item in the loop. <code>break</code> stops the whole loop.</li></ul>",
+       "given": {},
+       "type": "tap_fill"
+      },
+      {
+       "id": "ipaddress-l01-explain-order",
+       "body": "<p>Real addresses also compare and count properly. As <b>text</b>, <code>\"10.0.0.10\"</code> sorts before <code>\"10.0.0.2\"</code>, because text is compared one character at a time and 1 comes before 2.</p><ul><li>As <b>addresses</b>, 10.0.0.2 comes first, as you'd expect.</li><li><code>addr + 1</code> is the next address.</li><li><code>sorted(texts, key=ipaddress.ip_address)</code> keeps your text but sorts it in address order. <code>key</code> says what to compare for each item.</li></ul>",
+       "example": "import ipaddress\n\ntexts = [\"10.0.0.10\", \"10.0.0.2\"]\nprint(sorted(texts))\nprint(sorted(texts, key=ipaddress.ip_address))\nprint(ipaddress.ip_address(\"10.0.0.255\") + 1)\n",
+       "type": "explain",
+       "example_output": "['10.0.0.10', '10.0.0.2']\n['10.0.0.2', '10.0.0.10']\n10.0.1.0\n"
+      },
+      {
+       "id": "ipaddress-l01-bug",
+       "prompt": "This should print the lowest address, 10.0.0.9. It prints 10.0.0.12 instead. Tap the broken line.",
+       "code": "import ipaddress\npeers = [\"10.0.0.12\", \"10.0.0.9\", \"10.0.0.30\"]\nlowest = min(peers)\nprint(lowest)",
+       "bug_line": 2,
+       "fixed_line": "lowest = min(peers, key=ipaddress.ip_address)",
+       "explanation": "The peers are text, so 10.0.0.12 counts as smaller. Compare them as addresses instead.",
+       "setup": "",
+       "note": "<ul><li><code>min()</code> gives the smallest item. Text is compared one character at a time, so <code>\"12\"</code> is smaller than <code>\"9\"</code>.</li><li><code>key=...</code> tells <code>min()</code> what to compare. <code>ipaddress.ip_address</code> compares as real addresses.</li></ul>",
+       "given": {},
+       "type": "spot_bug"
+      },
+      {
+       "id": "ipaddress-l01-another",
+       "prompt": "Different ways to work out the address after this one. Which ones give the same peer text?",
+       "setup": "import ipaddress\nlocal = \"10.0.0.0\"",
+       "target": "peer",
+       "reference": "peer = str(ipaddress.ip_address(local) + 1)",
+       "variants": [
+        {
+         "code": "addr = ipaddress.ip_address(local)\nnext_addr = addr + 1\npeer = f\"{next_addr}\"",
+         "same": true,
+         "why": "The same steps on separate lines, with an f-string making the text."
+        },
+        {
+         "code": "peer = ipaddress.ip_address(local) + 1",
+         "same": false,
+         "why": "This is an address, not text. It prints the same but isn't equal to \"10.0.0.1\"."
+        },
+        {
+         "code": "peer = local + \"1\"",
+         "same": false,
+         "why": "Joining text just adds a character: 10.0.0.01."
+        }
+       ],
+       "when_to_use": "Keep addresses as addresses while you work, and turn them into text at the end, when you print or save them.",
+       "note": "<ul><li>Adding 1 to an address gives the next address. <code>str()</code> turns an address back into text.</li><li><code>f\"{x}\"</code> also turns <code>x</code> into text.</li><li>An address and a piece of text are never equal, even when they look the same.</li></ul>",
+       "given": {
+        "Already set for you": "import ipaddress\nlocal = \"10.0.0.0\""
+       },
+       "type": "another_way",
+       "result": "peer = '10.0.0.1'"
+      },
+      {
+       "id": "ipaddress-l01-code",
+       "prompt": "Sort <code>entries</code> into two lists of text. <code>good</code> holds the valid addresses, <b>lowest address first</b>: <code>[\"10.0.0.1\", \"10.0.0.2\", \"10.0.0.10\"]</code>. <code>bad</code> holds everything else, in its original order.",
+       "starter": "import ipaddress\n\nentries = [\"10.0.0.10\", \"10.0.0.300\", \"10.0.0.2\", \"leaf1\", \"10.0.0.1\"]\n\ngood = []\nbad = []\n# your loop here\n\nprint(good)\nprint(bad)\n",
+       "solution": "import ipaddress\n\nentries = [\"10.0.0.10\", \"10.0.0.300\", \"10.0.0.2\", \"leaf1\", \"10.0.0.1\"]\n\ngood = []\nbad = []\nfor text in entries:\n    try:\n        ipaddress.ip_address(text)\n    except ValueError:\n        bad.append(text)\n        continue\n    good.append(text)\ngood.sort(key=ipaddress.ip_address)\n\nprint(good)\nprint(bad)\n",
+       "checks": "check(\"good\", good, [\"10.0.0.1\", \"10.0.0.2\", \"10.0.0.10\"])\ncheck(\"bad\", bad, [\"10.0.0.300\", \"leaf1\"])\n",
+       "hints": [
+        "Loop over entries. Try to make each one an address, and catch ValueError for the bad ones.",
+        "try: ipaddress.ip_address(text) / except ValueError: bad.append(text) and continue. Then good.append(text).",
+        "After the loop, not inside it: good.sort(key=ipaddress.ip_address)"
+       ],
+       "alternatives": [],
+       "setup": "",
+       "note": "<ul><li><code>ipaddress.ip_address(text)</code> turns text into an address, and raises a <code>ValueError</code> if it isn't a valid one.</li><li><code>good.sort(key=ipaddress.ip_address)</code> sorts the list itself, comparing the items as addresses.</li></ul>",
+       "given": {},
+       "type": "code"
+      }
+     ]
+    },
+    {
+     "id": "ipaddress-l02",
+     "title": "Networks: masks, sizes and what's inside",
+     "minutes": 9,
+     "steps": [
+      {
+       "id": "ipaddress-l02-explain",
+       "body": "<p><code>ipaddress.ip_network(\"10.1.0.0/24\")</code> gives you a <b>network</b>. No more subnet maths by hand:</p><ul><li><code>net.netmask</code> and <code>net.prefixlen</code>: the mask, both ways</li><li><code>net.network_address</code> and <code>net.broadcast_address</code>: first and last</li><li><code>net.num_addresses</code>: how many addresses, counting those two</li><li><code>addr in net</code>: True when an address is inside it</li></ul>",
+       "example": "import ipaddress\n\nnet = ipaddress.ip_network(\"10.1.0.0/26\")\nprint(net.netmask, net.num_addresses)\nprint(net.broadcast_address)\nprint(ipaddress.ip_address(\"10.1.0.70\") in net)\n",
+       "type": "explain",
+       "example_output": "255.255.255.192 64\n10.1.0.63\nFalse\n"
+      },
+      {
+       "id": "ipaddress-l02-predict",
+       "prompt": "What does this print?",
+       "code": "import ipaddress\nnet = ipaddress.ip_network(\"10.1.0.0/27\")\nprint(net.num_addresses)",
+       "options": [
+        "32",
+        "30",
+        "27",
+        "64"
+       ],
+       "answer": 0,
+       "setup": "",
+       "note": "<ul><li><code>ipaddress.ip_network(\"10.1.0.0/24\")</code> turns text into a network.</li><li><code>.num_addresses</code> counts every address in it, including the network and broadcast addresses.</li><li>A /24 has 256 addresses, and each extra bit in the prefix halves that.</li></ul>",
+       "given": {},
+       "type": "predict"
+      },
+      {
+       "id": "ipaddress-l02-tap",
+       "prompt": "Fill the blanks so it checks whether the host is inside the network, and prints True",
+       "code": "import ipaddress\nhost = ipaddress.{0}(\"10.1.44.7\")\nnet = ipaddress.{1}(\"10.1.0.0/16\")\nprint(host {2} net)",
+       "tokens": [
+        "ip_network",
+        "ip_address",
+        "==",
+        "in"
+       ],
+       "answer": [
+        "ip_address",
+        "ip_network",
+        "in"
+       ],
+       "setup": "",
+       "note": "<ul><li><code>ip_address()</code> takes a single address. <code>ip_network()</code> takes a prefix such as 10.1.0.0/16.</li><li><code>a in b</code> asks if a is inside b. <code>a == b</code> asks if they are equal.</li></ul>",
+       "given": {},
+       "type": "tap_fill"
+      },
+      {
+       "id": "ipaddress-l02-bug",
+       "prompt": "This should print True, because 10.1.0.5 is inside the network. It crashes with an error instead. Tap the broken line.",
+       "code": "import ipaddress\nnet = ipaddress.ip_network(\"10.1.0.0/24\")\nhost = \"10.1.0.5\"\nprint(host in net)",
+       "bug_line": 2,
+       "fixed_line": "host = ipaddress.ip_address(\"10.1.0.5\")",
+       "explanation": "host is still plain text. Turn it into an address before asking if it's in the network.",
+       "setup": "",
+       "note": "<ul><li><code>ipaddress.ip_network(\"10.1.0.0/24\")</code> turns text into a network.</li><li><code>addr in net</code> is True when the address is inside the network. Both must be real <code>ipaddress</code> values, not text.</li><li><code>ipaddress.ip_address(text)</code> turns text into an address.</li></ul>",
+       "given": {},
+       "type": "spot_bug"
+      },
+      {
+       "id": "ipaddress-l02-explain-interface",
+       "body": "<p>Interface configs say <code>10.1.0.5/24</code>: a host address <b>and</b> a mask. That isn't a network, so <code>ip_network(\"10.1.0.5/24\")</code> raises <code>ValueError: 10.1.0.5/24 has host bits set</code>.</p><p>Use <code>ipaddress.ip_interface</code> for these. It keeps both halves: <code>.ip</code> is the address and <code>.network</code> is the network it belongs to.</p>",
+       "example": "import ipaddress\n\nintf = ipaddress.ip_interface(\"10.1.0.5/24\")\nprint(intf.ip)\nprint(intf.network)\n",
+       "type": "explain",
+       "example_output": "10.1.0.5\n10.1.0.0/24\n"
+      },
+      {
+       "id": "ipaddress-l02-another",
+       "prompt": "Different ways to find the network this interface sits in. Which ones give the same net?",
+       "setup": "import ipaddress\ntext = \"10.1.0.5/24\"",
+       "target": "net",
+       "reference": "net = ipaddress.ip_interface(text).network",
+       "variants": [
+        {
+         "code": "net = ipaddress.ip_network(text, strict=False)",
+         "same": true,
+         "why": "strict=False rounds 10.1.0.5 down to 10.1.0.0, giving 10.1.0.0/24."
+        },
+        {
+         "code": "net = ipaddress.ip_network(text)",
+         "same": false,
+         "why": "ValueError: 10.1.0.5/24 has host bits set."
+        },
+        {
+         "code": "intf = ipaddress.ip_interface(text)\nnet = intf.ip",
+         "same": false,
+         "why": "That's just the address, 10.1.0.5."
+        }
+       ],
+       "when_to_use": "Use ip_interface when you also need the address. Use strict=False when you only care about the network.",
+       "note": "<ul><li><code>ip_interface(text)</code> accepts an address with a mask. <code>.network</code> is the network it belongs to, and <code>.ip</code> is the address alone.</li><li><code>ip_network(text)</code> raises a <code>ValueError</code> if the address isn't the first one in the network.</li><li><code>strict=False</code> tells <code>ip_network</code> to round down to the first address instead.</li></ul>",
+       "given": {
+        "Already set for you": "import ipaddress\ntext = \"10.1.0.5/24\""
+       },
+       "type": "another_way",
+       "result": "net = IPv4Network('10.1.0.0/24')"
+      },
+      {
+       "id": "ipaddress-l02-code",
+       "prompt": "Finish <code>find_sites(ip)</code>. It takes an address as text and <b>returns</b> a list of the names in <code>sites</code> whose network contains it, in the order they appear in <code>sites</code>. If none do, it returns an empty list. For example, <code>find_sites(\"10.2.201.9\")</code> returns <code>[\"dc2\", \"branch\"]</code>, because both networks contain it.",
+       "starter": "import ipaddress\n\nsites = {\"dc1\": \"10.1.0.0/16\", \"dc2\": \"10.2.0.0/16\", \"branch\": \"10.2.200.0/22\"}\n\n\ndef find_sites(ip):\n    # your code here\n    return []\n\n\nprint(find_sites(\"10.1.44.7\"))\nprint(find_sites(\"10.2.201.9\"))\n",
+       "solution": "import ipaddress\n\nsites = {\"dc1\": \"10.1.0.0/16\", \"dc2\": \"10.2.0.0/16\", \"branch\": \"10.2.200.0/22\"}\n\n\ndef find_sites(ip):\n    addr = ipaddress.ip_address(ip)\n    found = []\n    for name, prefix in sites.items():\n        if addr in ipaddress.ip_network(prefix):\n            found.append(name)\n    return found\n\n\nprint(find_sites(\"10.1.44.7\"))\nprint(find_sites(\"10.2.201.9\"))\n",
+       "checks": "check(\"in one site\", find_sites(\"10.1.44.7\"), [\"dc1\"])\ncheck(\"in two\", find_sites(\"10.2.201.9\"), [\"dc2\", \"branch\"])\ncheck(\"in none\", find_sites(\"192.168.1.1\"), [])\n",
+       "hints": [
+        "Turn ip into an address once, then loop over sites.items().",
+        "For each one: if addr in ipaddress.ip_network(prefix): add the name to a list.",
+        "Start with found = [], use found.append(name) inside the if, and return found after the loop."
+       ],
+       "alternatives": [
+        "import ipaddress\n\nsites = {\"dc1\": \"10.1.0.0/16\", \"dc2\": \"10.2.0.0/16\", \"branch\": \"10.2.200.0/22\"}\n\n\ndef find_sites(ip):\n    addr = ipaddress.ip_address(ip)\n    return [name for name, prefix in sites.items() if addr in ipaddress.ip_network(prefix)]\n\n\nprint(find_sites(\"10.1.44.7\"))\nprint(find_sites(\"10.2.201.9\"))\n"
+       ],
+       "setup": "",
+       "note": "<ul><li><code>ip_address(text)</code> makes an address and <code>ip_network(text)</code> makes a network. <code>addr in net</code> tells you if it's inside.</li><li><code>for name, prefix in sites.items():</code> gives you each name and its prefix text.</li></ul>",
+       "given": {},
+       "type": "code"
+      }
+     ]
+    },
+    {
+     "id": "ipaddress-l03",
+     "title": "Carve up a block",
+     "minutes": 9,
+     "steps": [
+      {
+       "id": "ipaddress-l03-explain",
+       "body": "<p>Two methods do most address planning:</p><ul><li><code>net.hosts()</code> goes through the usable addresses, leaving out network and broadcast.</li><li><code>net.subnets(new_prefix=26)</code> splits the network into /26s.</li></ul><p>Both hand out values one at a time, so a huge block doesn't fill your memory. Loop over them, or wrap them in <code>list()</code> to get a real list you can index and count.</p>",
+       "example": "import ipaddress\n\nnet = ipaddress.ip_network(\"10.0.0.0/29\")\nhosts = list(net.hosts())\nprint(len(hosts), hosts[0], hosts[-1])\nfor sub in net.subnets(new_prefix=30):\n    print(sub)\n",
+       "type": "explain",
+       "example_output": "6 10.0.0.1 10.0.0.6\n10.0.0.0/30\n10.0.0.4/30\n"
+      },
+      {
+       "id": "ipaddress-l03-predict",
+       "prompt": "What does this print?",
+       "code": "import ipaddress\nnet = ipaddress.ip_network(\"10.1.0.0/24\")\nsubs = list(net.subnets(new_prefix=26))\nprint(len(subs))",
+       "options": [
+        "4",
+        "2",
+        "26",
+        "64"
+       ],
+       "answer": 0,
+       "setup": "",
+       "note": "<ul><li><code>net.subnets(new_prefix=26)</code> splits the network into /26s, in order.</li><li>A /24 has 256 addresses, and a /26 has 64.</li><li><code>len()</code> counts the items in a list.</li></ul>",
+       "given": {},
+       "type": "predict"
+      },
+      {
+       "id": "ipaddress-l03-tap",
+       "prompt": "Fill the blanks so it prints the first usable address, 10.5.0.1, then the last usable address, 10.5.0.254",
+       "code": "import ipaddress\nnet = ipaddress.ip_network(\"10.5.0.0/24\")\nusable = list(net.{0}())\nprint(usable[{1}])\nprint(usable[{2}])",
+       "tokens": [
+        "hosts",
+        "subnets",
+        "0",
+        "1",
+        "-1"
+       ],
+       "answer": [
+        "hosts",
+        "0",
+        "-1"
+       ],
+       "setup": "",
+       "note": "<ul><li><code>net.hosts()</code> gives the usable addresses in order. It leaves out the network and broadcast addresses.</li><li><code>net.subnets(new_prefix=25)</code> splits the network into /25s, in order.</li><li><code>[0]</code> is the first item in a list, <code>[1]</code> the second and <code>[-1]</code> the last.</li></ul>",
+       "given": {},
+       "type": "tap_fill"
+      },
+      {
+       "id": "ipaddress-l03-bug",
+       "prompt": "This should print the first usable address, 10.5.0.1. It crashes with a TypeError on one line. Tap the broken line.",
+       "code": "import ipaddress\nnet = ipaddress.ip_network(\"10.5.0.0/24\")\ngateway = net.hosts()[0]\nprint(gateway)",
+       "bug_line": 2,
+       "fixed_line": "gateway = list(net.hosts())[0]",
+       "explanation": "Wrap hosts() in list() before asking for item 0.",
+       "setup": "",
+       "note": "<ul><li><code>net.hosts()</code> hands out addresses one at a time. It isn't a list, so it can't be indexed with <code>[ ]</code>.</li><li><code>list(...)</code> collects everything into a list.</li></ul>",
+       "given": {},
+       "type": "spot_bug"
+      },
+      {
+       "id": "ipaddress-l03-explain-zip",
+       "body": "<p><code>zip(a, b)</code> walks two things side by side and stops when the shorter one runs out. That's perfect for handing out subnets: names on one side, subnets on the other.</p><p>When you only want the <b>first</b> value, <code>next(net.hosts())</code> takes one without building the whole list.</p>",
+       "example": "import ipaddress\n\nblock = ipaddress.ip_network(\"10.9.0.0/24\")\nfor name, sub in zip([\"link1\", \"link2\"], block.subnets(new_prefix=31)):\n    print(name, sub)\nprint(next(block.hosts()))\n",
+       "type": "explain",
+       "example_output": "link1 10.9.0.0/31\nlink2 10.9.0.2/31\n10.9.0.1\n"
+      },
+      {
+       "id": "ipaddress-l03-reorder",
+       "prompt": "Put the lines in order so it prints: a 10.0.0.0/25, then b 10.0.0.128/25",
+       "lines": [
+        "import ipaddress",
+        "net = ipaddress.ip_network(\"10.0.0.0/24\")",
+        "halves = net.subnets(new_prefix=25)",
+        "for name, sub in zip([\"a\", \"b\"], halves):",
+        "    print(name, sub)"
+       ],
+       "setup": "",
+       "note": "<ul><li><code>net.subnets(new_prefix=25)</code> splits the network into /25s, in order.</li><li><code>zip(a, b)</code> pairs up the first items, then the second items, and so on.</li><li>The indented line belongs inside the loop.</li></ul>",
+       "given": {},
+       "type": "reorder"
+      },
+      {
+       "id": "ipaddress-l03-another",
+       "prompt": "Different ways to pick the first usable address as the gateway. Which ones give the same gateway?",
+       "setup": "import ipaddress\nnet = ipaddress.ip_network(\"10.5.0.0/24\")",
+       "target": "gateway",
+       "reference": "gateway = list(net.hosts())[0]",
+       "variants": [
+        {
+         "code": "gateway = next(net.hosts())",
+         "same": true,
+         "why": "Takes just the first usable address, without building a list of 254."
+        },
+        {
+         "code": "gateway = net.network_address + 1",
+         "same": true,
+         "why": "The address after 10.5.0.0 is 10.5.0.1, the first usable one here."
+        },
+        {
+         "code": "gateway = net.network_address",
+         "same": false,
+         "why": "That's 10.5.0.0, the network itself."
+        }
+       ],
+       "when_to_use": "next() is the neatest. Use list() when you need several of the addresses.",
+       "note": "<ul><li><code>net.hosts()</code> gives the usable addresses in order. It leaves out the network and broadcast addresses.</li><li><code>next(...)</code> takes the first value. <code>list(...)[0]</code> does too, after collecting them all.</li><li><code>net.network_address</code> is the very first address, before the usable ones. Adding 1 gives the next address.</li></ul>",
+       "given": {
+        "Already set for you": "import ipaddress\nnet = ipaddress.ip_network(\"10.5.0.0/24\")"
+       },
+       "type": "another_way",
+       "result": "gateway = IPv4Address('10.5.0.1')"
+      },
+      {
+       "id": "ipaddress-l03-code",
+       "prompt": "Give each name in <code>vlans</code> its own <b>/24</b> from <code>block</code>, in order. Build <code>plan</code>: a dict from the VLAN name to a dict with <code>subnet</code> and <code>gateway</code>, both as <b>text</b>. The gateway is the first usable address. The first entry should be <code>\"users\": {\"subnet\": \"10.20.0.0/24\", \"gateway\": \"10.20.0.1\"}</code>.",
+       "starter": "import ipaddress\n\nblock = ipaddress.ip_network(\"10.20.0.0/22\")\nvlans = [\"users\", \"voice\", \"printers\"]\n\nplan = {}\n# your loop here\n\nfor name, info in plan.items():\n    print(name, info)\n",
+       "solution": "import ipaddress\n\nblock = ipaddress.ip_network(\"10.20.0.0/22\")\nvlans = [\"users\", \"voice\", \"printers\"]\n\nplan = {}\nfor name, net in zip(vlans, block.subnets(new_prefix=24)):\n    gateway = list(net.hosts())[0]\n    plan[name] = {\"subnet\": str(net), \"gateway\": str(gateway)}\n\nfor name, info in plan.items():\n    print(name, info)\n",
+       "checks": "check(\"users\", plan.get(\"users\"), {\"subnet\": \"10.20.0.0/24\", \"gateway\": \"10.20.0.1\"})\ncheck(\"voice\", plan.get(\"voice\"), {\"subnet\": \"10.20.1.0/24\", \"gateway\": \"10.20.1.1\"})\ncheck(\"printers\", plan.get(\"printers\"), {\"subnet\": \"10.20.2.0/24\", \"gateway\": \"10.20.2.1\"})\ncheck(\"three VLANs and no more\", len(plan), 3)\n",
+       "hints": [
+        "Pair names with subnets: for name, net in zip(vlans, block.subnets(new_prefix=24)):",
+        "Inside the loop: gateway = next(net.hosts())",
+        "plan[name] = {\"subnet\": str(net), \"gateway\": str(gateway)}"
+       ],
+       "alternatives": [
+        "import ipaddress\n\nblock = ipaddress.ip_network(\"10.20.0.0/22\")\nvlans = [\"users\", \"voice\", \"printers\"]\n\nplan = {}\nfor name, net in zip(vlans, block.subnets(new_prefix=24)):\n    gateway = next(net.hosts())\n    plan[name] = {\"subnet\": str(net), \"gateway\": str(gateway)}\n\nfor name, info in plan.items():\n    print(name, info)\n"
+       ],
+       "setup": "",
+       "note": "<ul><li><code>block.subnets(new_prefix=24)</code> gives the /24s in order, and <code>zip(vlans, ...)</code> pairs each name with one.</li><li><code>next(net.hosts())</code> or <code>list(net.hosts())[0]</code> is the first usable address.</li><li><code>str()</code> turns a network or an address into text.</li></ul>",
+       "given": {},
+       "type": "code"
+      }
+     ]
+    },
+    {
+     "id": "ipaddress-l04",
+     "title": "Overlaps and longest match",
+     "minutes": 10,
+     "steps": [
+      {
+       "id": "ipaddress-l04-explain",
+       "body": "<p>Overlapping prefixes are a classic outage. Networks can compare themselves:</p><ul><li><code>a.overlaps(b)</code>: do they share any address?</li><li><code>a.subnet_of(b)</code>: is <b>all</b> of a inside b?</li></ul><p>To check a whole list you need every pair once. <code>itertools.combinations(nets, 2)</code> gives you exactly that: first with second, first with third, second with third.</p>",
+       "example": "import ipaddress\nfrom itertools import combinations\n\ntexts = [\"10.1.0.0/16\", \"10.1.8.0/24\", \"10.2.0.0/16\"]\nnets = [ipaddress.ip_network(t) for t in texts]\nfor a, b in combinations(nets, 2):\n    if a.overlaps(b):\n        print(a, \"overlaps\", b)\n",
+       "type": "explain",
+       "example_output": "10.1.0.0/16 overlaps 10.1.8.0/24\n"
+      },
+      {
+       "id": "ipaddress-l04-predict",
+       "prompt": "What does this print?",
+       "code": "import ipaddress\nbig = ipaddress.ip_network(\"10.1.0.0/16\")\nsmall = ipaddress.ip_network(\"10.1.8.0/24\")\nprint(small.subnet_of(big), big.subnet_of(small))",
+       "options": [
+        "True False",
+        "True True",
+        "False True",
+        "False False"
+       ],
+       "answer": 0,
+       "setup": "",
+       "note": "<ul><li><code>a.subnet_of(b)</code> is True when all of a is inside b.</li><li>10.1.0.0/16 covers 10.1.0.0 to 10.1.255.255. 10.1.8.0/24 covers 10.1.8.0 to 10.1.8.255.</li></ul>",
+       "given": {},
+       "type": "predict"
+      },
+      {
+       "id": "ipaddress-l04-tap",
+       "prompt": "Fill the blanks so it compares each pair of networks once and prints: 10.0.0.0/24 10.0.0.128/25",
+       "code": "import ipaddress\nfrom itertools import combinations\nnets = [ipaddress.ip_network(t) for t in [\"10.0.0.0/24\", \"10.0.0.128/25\", \"10.9.0.0/24\"]]\nfor a, b in combinations(nets, {0}):\n    if a.{1}(b):\n        print(a, b)",
+       "tokens": [
+        "2",
+        "1",
+        "overlaps",
+        "subnet_of"
+       ],
+       "answer": [
+        "2",
+        "overlaps"
+       ],
+       "setup": "",
+       "note": "<ul><li><code>combinations(items, 2)</code> gives every pair once. <code>combinations(items, 1)</code> gives the items one at a time, so there is no b.</li><li><code>a.overlaps(b)</code> is True when the two networks share any address.</li><li><code>a.subnet_of(b)</code> is True only when all of a is inside b. The /25 is half of the /24, so here the order matters.</li></ul>",
+       "given": {},
+       "type": "tap_fill"
+      },
+      {
+       "id": "ipaddress-l04-bug",
+       "prompt": "This should print nothing, because no two networks here overlap. It says each network overlaps itself. Tap the broken line.",
+       "code": "import ipaddress\nnets = [ipaddress.ip_network(t) for t in [\"10.0.0.0/24\", \"10.9.0.0/24\"]]\nfor a in nets:\n    for b in nets:\n        if a.overlaps(b):\n            print(a, \"overlaps\", b)",
+       "bug_line": 4,
+       "fixed_line": "        if a != b and a.overlaps(b):",
+       "explanation": "Skip the case where a and b are the same network. combinations(nets, 2) avoids it for you.",
+       "setup": "",
+       "note": "<ul><li><code>a.overlaps(b)</code> is True when the two networks share any address. A network always overlaps itself.</li><li>A loop inside a loop goes through every b for each a, including when a and b are the same one.</li><li><code>a != b</code> is True when they are different.</li></ul>",
+       "given": {},
+       "type": "spot_bug"
+      },
+      {
+       "id": "ipaddress-l04-explain-longest",
+       "body": "<p>A router picks the <b>most specific</b> route that contains the address: the longest prefix. In Python: loop over the routes, keep the ones that contain the address, and remember the best so far.</p><p><code>net.prefixlen</code> is the number after the slash, as an int, so a bigger number is more specific.</p>",
+       "example": "import ipaddress\n\naddr = ipaddress.ip_address(\"10.1.8.20\")\nbest = None\nfor text in [\"10.1.0.0/16\", \"10.1.8.0/24\", \"10.2.0.0/16\"]:\n    net = ipaddress.ip_network(text)\n    if addr in net and (best is None or net.prefixlen > best.prefixlen):\n        best = net\nprint(best)\n",
+       "type": "explain",
+       "example_output": "10.1.8.0/24\n"
+      },
+      {
+       "id": "ipaddress-l04-another",
+       "prompt": "Different ways to pick the most specific network from this list. Which ones give the same best?",
+       "setup": "import ipaddress\nnets = [ipaddress.ip_network(t) for t in [\"10.1.0.0/16\", \"10.1.8.0/24\", \"0.0.0.0/0\"]]",
+       "target": "best",
+       "reference": "best = nets[0]\nfor net in nets:\n    if net.prefixlen > best.prefixlen:\n        best = net",
+       "variants": [
+        {
+         "code": "best = max(nets, key=lambda n: n.prefixlen)",
+         "same": true,
+         "why": "max does the \"best so far\" loop for you."
+        },
+        {
+         "code": "best = sorted(nets, key=lambda n: n.prefixlen)[-1]",
+         "same": true,
+         "why": "Sorted shortest prefix first, so the last one is the most specific."
+        },
+        {
+         "code": "best = min(nets, key=lambda n: n.prefixlen)",
+         "same": false,
+         "why": "The smallest prefix length is the default route, 0.0.0.0/0."
+        }
+       ],
+       "when_to_use": "max with a key is the usual choice. Keep the loop when you also have to filter or handle an empty list.",
+       "note": "<ul><li><code>net.prefixlen</code> is the number after the slash. A bigger number means a more specific network.</li><li><code>max(items, key=f)</code> gives the item where f is biggest. <code>min</code> gives the smallest.</li><li><code>lambda n: n.prefixlen</code> is a tiny function that returns n's prefix length.</li><li><code>sorted(items, key=f)</code> puts the smallest first. <code>[-1]</code> is the last item.</li></ul>",
+       "given": {
+        "Already set for you": "import ipaddress\nnets = [ipaddress.ip_network(t) for t in [\"10.1.0.0/16\", \"10.1.8.0/24\", \"0.0.0.0/0\"]]"
+       },
+       "type": "another_way",
+       "result": "best = IPv4Network('10.1.8.0/24')"
+      },
+      {
+       "id": "ipaddress-l04-code",
+       "prompt": "Finish <code>next_hop(ip)</code>. It takes an address as text and <b>returns</b> the next hop (text) of the most specific route in <code>routes</code> that contains it. The keys of <code>routes</code> are prefixes and the values are next hops. For example, <code>next_hop(\"10.1.8.20\")</code> returns <code>\"10.255.0.3\"</code>, because the /24 is more specific than the /16.",
+       "starter": "import ipaddress\n\nroutes = {\n    \"0.0.0.0/0\": \"10.255.0.1\",\n    \"10.1.0.0/16\": \"10.255.0.2\",\n    \"10.1.8.0/24\": \"10.255.0.3\",\n}\n\n\ndef next_hop(ip):\n    # your code here\n    return None\n\n\nprint(next_hop(\"10.1.8.20\"))\nprint(next_hop(\"10.1.9.20\"))\nprint(next_hop(\"8.8.8.8\"))\n",
+       "solution": "import ipaddress\n\nroutes = {\n    \"0.0.0.0/0\": \"10.255.0.1\",\n    \"10.1.0.0/16\": \"10.255.0.2\",\n    \"10.1.8.0/24\": \"10.255.0.3\",\n}\n\n\ndef next_hop(ip):\n    addr = ipaddress.ip_address(ip)\n    best = None\n    hop = None\n    for prefix, gateway in routes.items():\n        net = ipaddress.ip_network(prefix)\n        if addr in net and (best is None or net.prefixlen > best.prefixlen):\n            best = net\n            hop = gateway\n    return hop\n\n\nprint(next_hop(\"10.1.8.20\"))\nprint(next_hop(\"10.1.9.20\"))\nprint(next_hop(\"8.8.8.8\"))\n",
+       "checks": "check(\"the /24 wins\", next_hop(\"10.1.8.20\"), \"10.255.0.3\")\ncheck(\"only the /16 and default match\", next_hop(\"10.1.9.20\"), \"10.255.0.2\")\ncheck(\"default route\", next_hop(\"8.8.8.8\"), \"10.255.0.1\")\nroutes = dict(reversed(list(routes.items())))\ncheck(\"the order of the routes doesn't matter\", next_hop(\"10.1.8.20\"), \"10.255.0.3\")\n",
+       "hints": [
+        "Before the loop, set best = None and hop = None. They remember the best route so far.",
+        "In the loop: net = ipaddress.ip_network(prefix), then if addr in net and (best is None or net.prefixlen > best.prefixlen):",
+        "Inside that if: best = net and hop = gateway. After the loop: return hop"
+       ],
+       "alternatives": [],
+       "setup": "",
+       "note": "<ul><li><code>addr in net</code> is True when the address is inside the network. Make both with <code>ip_address()</code> and <code>ip_network()</code>.</li><li><code>net.prefixlen</code> is the number after the slash. The biggest one that matches wins.</li><li><code>for prefix, gateway in routes.items():</code> gives each prefix and its next hop.</li></ul>",
+       "given": {},
+       "type": "code"
+      }
+     ]
+    }
+   ],
+   "labs": [
+    {
+     "id": "lab-ipaddress-links",
+     "title": "Fabric links: audit, then allocate",
+     "prompt": "<p><code>links.csv</code> lists the point-to-point links in a fabric. Each row has the link's name, its <b>/31</b> prefix, and the address on each side. The first line is a header.</p>\n<p><code>audit(text)</code> takes the file's text and returns a list of <code>(link, problem)</code> tuples in file order. The problem is one of two texts:</p>\n<ul><li><code>\"bad prefix\"</code>: the prefix isn't a valid network. Don't check its addresses.</li>\n<li><code>\"wrong side\"</code>: the prefix is fine, but <code>a_side</code> or <code>b_side</code> isn't inside it.</li></ul>\n<p>Rows with no problem are left out.</p>\n<p><code>next_links(text, pool, count)</code> returns a list of the first <code>count</code> free /31s inside <code>pool</code>, as text, lowest first.\nA /31 is free when it doesn't overlap any <b>valid</b> prefix in the file. For example, <code>next_links(text, \"10.255.0.0/24\", 2)</code> returns\n<code>[\"10.255.0.6/31\", \"10.255.0.10/31\"]</code>.</p>\n<p>Useful pieces: <code>ipaddress.ip_network(text)</code> raises <code>ValueError</code> for a bad prefix, <code>addr in net</code> checks an address, <code>net.subnets(new_prefix=31)</code> splits a network and <code>a.overlaps(b)</code> compares two.</p>",
+     "files": {
+      "links.csv": "link,prefix,a_side,b_side\nleaf1-spine1,10.255.0.0/31,10.255.0.0,10.255.0.1\nleaf1-spine2,10.255.0.2/31,10.255.0.2,10.255.0.3\nleaf2-spine1,10.255.0.4/31,10.255.0.4,10.255.0.7\nleaf2-spine2,10.255.0.8/31,10.255.0.8,10.255.0.9\nleaf3-spine1,10.255.0.300/31,10.255.0.12,10.255.0.13\n"
+     },
+     "starter": "import ipaddress\n\n\ndef audit(text):\n    problems = []\n    # your code here\n    return problems\n\n\ndef next_links(text, pool, count):\n    # your code here\n    return []\n\n\ntext = open(\"links.csv\").read()\nfor problem in audit(text):\n    print(problem)\nprint(next_links(text, \"10.255.0.0/24\", 2))\n",
+     "solution": "import ipaddress\n\n\ndef audit(text):\n    problems = []\n    for line in text.splitlines()[1:]:\n        link, prefix, a_side, b_side = line.split(\",\")\n        try:\n            net = ipaddress.ip_network(prefix)\n        except ValueError:\n            problems.append((link, \"bad prefix\"))\n            continue\n        for side in [a_side, b_side]:\n            if ipaddress.ip_address(side) not in net:\n                problems.append((link, \"wrong side\"))\n                break\n    return problems\n\n\ndef next_links(text, pool, count):\n    used = []\n    for line in text.splitlines()[1:]:\n        try:\n            used.append(ipaddress.ip_network(line.split(\",\")[1]))\n        except ValueError:\n            continue\n    free = []\n    for net in ipaddress.ip_network(pool).subnets(new_prefix=31):\n        if len(free) == count:\n            break\n        if not any(net.overlaps(u) for u in used):\n            free.append(str(net))\n    return free\n\n\ntext = open(\"links.csv\").read()\nfor problem in audit(text):\n    print(problem)\nprint(next_links(text, \"10.255.0.0/24\", 2))\n",
+     "checks": "text = open(\"links.csv\").read()\ncheck(\"audit\", audit(text), [(\"leaf2-spine1\", \"wrong side\"), (\"leaf3-spine1\", \"bad prefix\")])\ncheck(\"next two links\", next_links(text, \"10.255.0.0/24\", 2), [\"10.255.0.6/31\", \"10.255.0.10/31\"])\ncheck(\"the first four\", next_links(text, \"10.255.0.0/24\", 4), [\"10.255.0.6/31\", \"10.255.0.10/31\", \"10.255.0.12/31\", \"10.255.0.14/31\"])\ncheck(\"a pool that runs out\", next_links(text, \"10.255.0.4/30\", 5), [\"10.255.0.6/31\"])\n",
+     "hints": [
+      "Skip the header with <code>text.splitlines()[1:]</code>, then <code>link, prefix, a_side, b_side = line.split(\",\")</code>.",
+      "Wrap <code>ip_network(prefix)</code> in <code>try</code> / <code>except ValueError</code>. Report a wrong side only once per link, even if both are wrong.",
+      "For the second function, first collect the valid prefixes in a list. Then loop over the pool's /31s, skip any that overlap one of them, and stop once you have <code>count</code>."
+     ]
+    }
+   ],
+   "quiz": [
+    {
+     "id": "ipaddress-quiz-sort",
+     "prompt": "What does this print?",
+     "code": "import ipaddress\nips = [\"10.0.0.20\", \"10.0.0.3\"]\nprint(sorted(ips, key=ipaddress.ip_address))",
+     "options": [
+      "['10.0.0.3', '10.0.0.20']",
+      "['10.0.0.20', '10.0.0.3']",
+      "ValueError"
+     ],
+     "answer": 0,
+     "setup": "",
+     "note": "<ul><li><code>sorted(items, key=ipaddress.ip_address)</code> compares the items as real addresses, but the list still holds text.</li><li>Without a key, text is compared one character at a time.</li></ul>",
+     "given": {},
+     "type": "predict"
+    },
+    {
+     "id": "ipaddress-quiz-interface",
+     "prompt": "Fill the blanks so it prints the network this interface address belongs to: 10.1.0.0/24",
+     "code": "import ipaddress\nintf = ipaddress.{0}(\"10.1.0.5/24\")\nprint(intf.{1})",
+     "tokens": [
+      "ip_interface",
+      "ip_network",
+      "network",
+      "ip"
+     ],
+     "answer": [
+      "ip_interface",
+      "network"
+     ],
+     "setup": "",
+     "note": "<ul><li><code>ip_interface()</code> accepts an address with a mask, like 10.1.0.5/24. <code>ip_network()</code> raises an error if the address isn't the first in its network.</li><li>On an interface, <code>.ip</code> is the address and <code>.network</code> is the network.</li></ul>",
+     "given": {},
+     "type": "tap_fill"
+    },
+    {
+     "id": "ipaddress-quiz-text",
+     "prompt": "This should print inside, because 10.1.0.5 is in the network. It prints outside instead. Tap the broken line.",
+     "code": "import ipaddress\naddr = ipaddress.ip_address(\"10.1.0.5\")\nnets = list(ipaddress.ip_network(\"10.1.0.0/24\").subnets(new_prefix=28))\nnet = nets[-1]\nprint(\"inside\" if addr in net else \"outside\")",
+     "bug_line": 3,
+     "fixed_line": "net = nets[0]",
+     "explanation": "The last /28 is 10.1.0.240 to 10.1.0.255. The address is in the first one, 10.1.0.0 to 10.1.0.15.",
+     "setup": "",
+     "note": "<ul><li><code>addr in net</code> is True when the address is inside the network.</li><li>A /28 has 16 addresses, a /24 has 256.</li><li><code>[-1]</code> is the last item in a list.</li></ul>",
+     "given": {},
+     "type": "spot_bug"
+    },
+    {
+     "id": "ipaddress-quiz-hosts",
+     "prompt": "What does this print?",
+     "code": "import ipaddress\nnet = ipaddress.ip_network(\"10.0.0.0/30\")\nprint(list(net.hosts())[-1])",
+     "options": [
+      "10.0.0.2",
+      "10.0.0.3",
+      "10.0.0.1",
+      "10.0.0.0"
+     ],
+     "answer": 0,
+     "setup": "",
+     "note": "<ul><li><code>.hosts()</code> gives the usable addresses, leaving out the network and broadcast addresses.</li><li><code>[-1]</code> is the last item in a list. A /30 has 4 addresses in total.</li></ul>",
+     "given": {},
+     "type": "predict"
+    },
+    {
+     "id": "ipaddress-quiz-code",
+     "prompt": "Build <code>free</code>: every <b>/24</b> inside <code>pool</code> that doesn't overlap any prefix in <code>used</code>, as text, in order. The result should be <code>[\"10.0.10.0/24\", \"10.0.11.0/24\"]</code>.",
+     "starter": "import ipaddress\n\npool = ipaddress.ip_network(\"10.0.8.0/22\")\nused = [\"10.0.8.0/24\", \"10.0.9.128/25\"]\n\nfree = []\n# your loop here\n\nprint(free)\n",
+     "solution": "import ipaddress\n\npool = ipaddress.ip_network(\"10.0.8.0/22\")\nused = [\"10.0.8.0/24\", \"10.0.9.128/25\"]\n\nfree = []\ntaken = [ipaddress.ip_network(u) for u in used]\nfor net in pool.subnets(new_prefix=24):\n    clash = False\n    for t in taken:\n        if net.overlaps(t):\n            clash = True\n    if not clash:\n        free.append(str(net))\n\nprint(free)\n",
+     "checks": "check(\"free\", free, [\"10.0.10.0/24\", \"10.0.11.0/24\"])\n",
+     "hints": [
+      "First turn used into networks: taken = [ipaddress.ip_network(u) for u in used]",
+      "For each /24, loop over taken and remember whether any of them overlaps.",
+      "clash = False before the inner loop, clash = True inside it when net.overlaps(t). Then: if not clash: free.append(str(net))"
+     ],
+     "alternatives": [
+      "import ipaddress\n\npool = ipaddress.ip_network(\"10.0.8.0/22\")\nused = [\"10.0.8.0/24\", \"10.0.9.128/25\"]\n\nfree = []\ntaken = [ipaddress.ip_network(u) for u in used]\nfree = [str(n) for n in pool.subnets(new_prefix=24) if not any(n.overlaps(t) for t in taken)]\n\nprint(free)\n"
+     ],
+     "setup": "",
+     "note": "<ul><li><code>pool.subnets(new_prefix=24)</code> gives the /24s in order.</li><li><code>a.overlaps(b)</code> is True when two networks share any address. The items in <code>used</code> are text, so make them networks first.</li><li><code>str(net)</code> turns a network into text.</li></ul>",
+     "given": {},
+     "type": "code"
+    }
+   ]
   }
  ],
  "drills": [
