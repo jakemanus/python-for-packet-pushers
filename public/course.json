@@ -1,6 +1,6 @@
 {
  "version": 1,
- "harness": "\"\"\"Run learner code, then its checks, and report what happened.\n\nThis file has no imports outside the standard library so the app can load\nthe very same source into Pyodide. Keep it that way.\n\"\"\"\nimport ast\nimport contextlib\nimport io\nimport sys\nimport traceback\nimport types\n\nLEARNER_FILE = \"<your code>\"\n\n\n\ndef _calls(node):\n    return isinstance(node, ast.Call)\n\n\ndef _calls_method(name):\n    return lambda n: _calls(n) and isinstance(n.func, ast.Attribute) and n.func.attr == name\n\n\n# Ways to write something, by the name learners see, and how to spot each one in parsed code.\nSTYLES = {\n    \"an f-string\": lambda n: isinstance(n, ast.JoinedStr),\n    \"a list comprehension\": lambda n: isinstance(n, ast.ListComp),\n    \"a dict comprehension\": lambda n: isinstance(n, ast.DictComp),\n    \"a for loop\": lambda n: isinstance(n, ast.For),\n    \"an if statement\": lambda n: isinstance(n, ast.If),\n    \"a conditional expression\": lambda n: isinstance(n, ast.IfExp),\n    \"try / except\": lambda n: isinstance(n, ast.Try),\n    \"a with block\": lambda n: isinstance(n, ast.With),\n    \"chained methods\": lambda n: (\n        _calls(n) and isinstance(n.func, ast.Attribute) and _calls(n.func.value) and isinstance(n.func.value.func, ast.Attribute)\n    ),\n    \"unpacking\": lambda n: isinstance(n, ast.Assign) and any(isinstance(t, (ast.Tuple, ast.List)) for t in n.targets),\n    \".format()\": _calls_method(\"format\"),\n    \".get()\": _calls_method(\"get\"),\n    \".isdigit()\": _calls_method(\"isdigit\"),\n    \"Counter()\": lambda n: _calls(n) and getattr(n.func, \"id\", getattr(n.func, \"attr\", None)) == \"Counter\",\n}\n\n\ndef _style_results(code, uses, avoids):\n    \"\"\"Check how code is written, not what it does. Comments and strings don't count.\"\"\"\n    nodes = list(ast.walk(ast.parse(code)))\n    results = []\n    for style in uses:\n        found = any(STYLES[style](n) for n in nodes)\n        results.append({\"name\": f\"Uses {style}\", \"passed\": found, \"got\": style if found else \"none in your code\", \"expected\": style})\n    for style in avoids:\n        line = min((n.lineno for n in nodes if STYLES[style](n)), default=None)\n        got = \"none\" if line is None else f\"{style} on line {line}\"\n        results.append({\"name\": f\"Doesn't use {style}\", \"passed\": line is None, \"got\": got, \"expected\": \"none\"})\n    return results\n\n\ndef _traceback(exc, sources):\n    \"\"\"A normal Python traceback, minus this harness's own frames.\"\"\"\n    frames = [f for f in traceback.extract_tb(exc.__traceback__) if f.filename in sources]\n    out = []\n    if frames:\n        out.append(\"Traceback (most recent call last):\")\n        for f in frames:\n            out.append(f'  File \"{f.filename}\", line {f.lineno}, in {f.name}')\n            lines = sources[f.filename].splitlines()\n            if f.lineno and 0 < f.lineno <= len(lines):\n                out.append(\"    \" + lines[f.lineno - 1].strip())\n    out.append(\"\".join(traceback.format_exception_only(type(exc), exc)).rstrip())\n    return \"\\n\".join(out)\n\n\ndef _describe_error(exc, sources):\n    line = None\n    for frame in traceback.extract_tb(exc.__traceback__):\n        if frame.filename == LEARNER_FILE:\n            line = frame.lineno\n    if isinstance(exc, SyntaxError) and exc.filename == LEARNER_FILE:\n        line = exc.lineno\n    return {\n        \"type\": type(exc).__name__,\n        \"message\": str(exc),\n        \"line\": line,\n        \"traceback\": _traceback(exc, sources),\n    }\n\n\n_SIMULATED = {}  # module name -> compiled source\n\n\ndef simulate(modules):\n    \"\"\"Stand-ins for libraries that need a network (name -> Python source), importable by learner code.\"\"\"\n    for name, source in modules.items():\n        _SIMULATED[name] = compile(source, f\"<{name}>\", \"exec\")\n\n\ndef fresh_simulators():\n    \"\"\"Put every simulated module back to its starting state, so no run sees what the last one changed.\"\"\"\n    for name, compiled in _SIMULATED.items():\n        module = types.ModuleType(name)\n        sys.modules[name] = module\n        exec(compiled, module.__dict__)\n\n\ndef run(code, checks, setup=\"\"):\n    \"\"\"Execute setup, then code, then checks. Never raises.\n\n    Returns {\"ok\", \"stdout\", \"error\", \"checks\": [{\"name\", \"passed\", \"got\", \"expected\"}]}.\n    \"\"\"\n    results = []\n    fresh_simulators()\n\n    def check(name, got, expected):\n        results.append({\"name\": name, \"passed\": got == expected, \"got\": repr(got), \"expected\": repr(expected)})\n\n    def check_style(uses=(), avoids=()):\n        results.extend(_style_results(code, uses, avoids))\n\n    namespace = {\"__name__\": \"__learner__\", \"check\": check}\n    out = io.StringIO()\n    error = None\n    with contextlib.redirect_stdout(out):\n        try:\n            if setup:\n                exec(compile(setup, \"<setup>\", \"exec\"), namespace)\n            exec(compile(code, LEARNER_FILE, \"exec\"), namespace)\n            if checks:\n                namespace[\"check_style\"] = check_style\n                exec(compile(checks, \"<checks>\", \"exec\"), namespace)\n        except BaseException as exc:  # learner code can raise anything, including SystemExit\n            if isinstance(exc, KeyboardInterrupt):\n                raise\n            error = _describe_error(exc, {\"<setup>\": setup, LEARNER_FILE: code, \"<checks>\": checks})\n            if _came_from_learner(exc):\n                results = []  # checks never ran against working code\n    ok = error is None and all(r[\"passed\"] for r in results)\n    return {\"ok\": ok, \"stdout\": out.getvalue(), \"error\": error, \"checks\": results}\n\n\ndef _came_from_learner(exc):\n    if isinstance(exc, SyntaxError):\n        return exc.filename == LEARNER_FILE\n    return any(f.filename == LEARNER_FILE for f in traceback.extract_tb(exc.__traceback__))\n\n\nif __name__ == \"__main__\":  # tiny manual smoke test\n    print(run(sys.argv[1] if len(sys.argv) > 1 else \"x = 1\", \"\"))\n\n\nsimulate({'netmiko': '\"\"\"A pretend Netmiko, so lessons can log in to devices from a phone with no network.\\n\\nIt copies the small part of the real library the course teaches: same names, same arguments, same\\nexceptions. Behind it is a tiny Arista-style fabric. Every run starts from a fresh fabric, and config\\nchanges last until the run ends. Standard library only: this file also runs in the browser\\'s Python.\\n\"\"\"\\nimport re\\n\\nUSERNAME = \"netops\"\\nPASSWORD = \"lab123\"\\n\\n\\nclass NetmikoTimeoutException(Exception):\\n    \"\"\"The device didn\\'t answer.\"\"\"\\n\\n\\nclass NetmikoAuthenticationException(Exception):\\n    \"\"\"The device answered but refused the login.\"\"\"\\n\\n\\nclass ReadTimeout(Exception):\\n    \"\"\"The device took too long to answer a command.\"\"\"\\n\\n\\nNetMikoTimeoutException = NetmikoTimeoutException  # the older spellings still work in the real library\\nNetMikoAuthenticationException = NetmikoAuthenticationException\\n\\n_PLATFORMS = (\"arista_eos\", \"cisco_ios\", \"cisco_nxos\", \"cisco_xe\", \"cisco_xr\", \"juniper_junos\", \"nokia_srl\")\\n_GLOBAL = (\"hostname \", \"ntp \", \"logging \", \"snmp-server \", \"ip name-server \", \"username \")\\n_BLOCK = (\"interface \", \"vlan \", \"router bgp \")\\n_ONE_VALUE = (\"description\", \"mtu\", \"speed\")  # setting these again replaces the old line\\n\\n\\nclass _Device:\\n    def __init__(self, name, ip, version, config, down=(), peers=\"\", login=PASSWORD, reachable=True):\\n        self.name, self.ip, self.version, self.down = name, ip, version, down\\n        self.peers, self.login, self.reachable = peers, login, reachable\\n        self.blocks = {}  # \"\" holds the global lines; the others are interface, vlan and router blocks\\n        self.configure(config.splitlines())\\n        self.startup = self.running()\\n\\n    def running(self):\\n        out = [line for line in self.blocks.get(\"\", [])]\\n        for head, lines in self.blocks.items():\\n            if head:\\n                out += [\"!\", head] + [\"   \" + line for line in lines]\\n        return \"\\\\n\".join(out)\\n\\n    def configure(self, lines):\\n        \"\"\"Apply config lines. Returns the lines the device rejected.\"\"\"\\n        block, rejected = \"\", []\\n        for raw in lines:\\n            line = raw.strip()\\n            bare = line[3:] if line.startswith(\"no \") else line\\n            if not line or line == \"!\":\\n                continue\\n            if line in (\"exit\", \"end\"):\\n                block = \"\"\\n            elif line.startswith(_BLOCK):\\n                block = line\\n                self.blocks.setdefault(block, [])\\n            elif bare.startswith(_GLOBAL):\\n                block = \"\"\\n                self._set(\"\", line, bare)\\n            elif block:\\n                self._set(block, line, bare)\\n            else:\\n                rejected.append(line)\\n        return rejected\\n\\n    def _set(self, block, line, bare):\\n        lines = self.blocks.setdefault(block, [])\\n        if line != bare:  # \"no ...\" removes the line it names\\n            lines[:] = [have for have in lines if not (have + \" \").startswith(bare + \" \")]\\n            return\\n        key = line.split()[0]\\n        for i, have in enumerate(lines):\\n            if have == line or (key in _ONE_VALUE and have.split()[0] == key):\\n                lines[i] = line\\n                return\\n        lines.append(line)\\n\\n    def interfaces_status(self):\\n        rows = [f\"{\\'Port\\':<11}{\\'Name\\':<18}{\\'Status\\':<13}{\\'Vlan\\':<9}{\\'Duplex\\':<7}{\\'Speed\\':<7}Type\"]\\n        for head, lines in self.blocks.items():\\n            if not head.startswith(\"interface Ethernet\"):\\n                continue\\n            port = \"Et\" + head.split(\"Ethernet\")[1]\\n            name = next((l.split(None, 1)[1] for l in lines if l.startswith(\"description \")), \"\")\\n            vlan = next((l.split()[-1] for l in lines if l.startswith(\"switchport access vlan \")), \"routed\")\\n            status = \"disabled\" if \"shutdown\" in lines else \"notconnect\" if port in self.down else \"connected\"\\n            rows.append(f\"{port:<11}{name:<18}{status:<13}{vlan:<9}{\\'full\\':<7}{\\'100G\\':<7}100GBASE-SR4\")\\n        return \"\\\\n\".join(rows)\\n\\n    def section(self, word):\\n        \"\"\"Like `| section word`: matching global lines, and whole blocks that mention the word.\"\"\"\\n        out = [line for line in self.blocks.get(\"\", []) if word in line]\\n        for head, lines in self.blocks.items():\\n            if head and word in \"\\\\n\".join([head] + lines):\\n                out += [head] + [\"   \" + line for line in lines]\\n        return \"\\\\n\".join(out)\\n\\n    def show(self, command):\\n        command = \" \".join(command.split())\\n        if command == \"show version\":\\n            return (\\n                \"Arista DCS-7050SX3-48YC8\\\\n\"\\n                f\"Serial number: JPE{sum(map(ord, self.name)) * 7919 % 10**8:08d}\\\\n\"\\n                f\"Software image version: {self.version}\\\\n\"\\n                \"Architecture: x86_64\\\\n\"\\n                \"Uptime: 12 weeks, 3 days, 4 hours and 10 minutes\"\\n            )\\n        if command == \"show hostname\":\\n            return f\"Hostname: {self.name}\\\\nFQDN:     {self.name}.lab.example\"\\n        if command == \"show interfaces status\":\\n            return self.interfaces_status()\\n        if command == \"show ip bgp summary\":\\n            return self.peers\\n        if command in (\"show running-config\", \"show run\"):\\n            return self.running()\\n        if command == \"show startup-config\":\\n            return self.startup\\n        m = re.fullmatch(r\"show run(?:ning-config)? \\\\| (include|section) (.+)\", command)\\n        if m and m.group(1) == \"include\":\\n            return \"\\\\n\".join(line for line in self.running().splitlines() if m.group(2) in line)\\n        if m:\\n            return self.section(m.group(2))\\n        return \"% Invalid input\"\\n\\n\\ndef _leaf(name, ip, version, asn, uplink_mtus, access, ntp, down=(), **kw):\\n    n = int(name[-1])\\n    config = [f\"hostname {name}\"] + [f\"ntp server {s}\" for s in ntp]\\n    for i, mtu in enumerate(uplink_mtus, 1):\\n        config += [f\"interface Ethernet{i}\", f\"description spine{i}-uplink\"] + ([f\"mtu {mtu}\"] if mtu else [])\\n    for i, (desc, vlan) in enumerate(access, len(uplink_mtus) + 1):\\n        config += [f\"interface Ethernet{i}\", f\"description {desc}\", f\"switchport access vlan {vlan}\"]\\n    config += [f\"router bgp {asn}\"] + [f\"neighbor 10.0.{s}.{n * 2} remote-as 65001\" for s in (1, 2)]\\n    peers = \"\\\\n\".join(\\n        [\"BGP summary information for VRF default\", f\"Router identifier {ip}, local AS number {asn}\",\\n         f\"{\\'Neighbor\\':<11}{\\'V\\':<3}{\\'AS\\':<7}{\\'MsgRcvd\\':<9}{\\'MsgSent\\':<9}{\\'InQ\\':<5}{\\'OutQ\\':<6}{\\'Up/Down\\':<9}{\\'State\\':<8}{\\'PfxRcd\\':<8}PfxAcc\"]\\n        + [f\"10.0.{s}.{n * 2:<4}{4:<3}{65001:<7}{8123:<9}{8101:<9}{0:<5}{0:<6}{\\'5d03h\\':<9}\"\\n           + (f\"{\\'Estab\\':<8}{42:<8}42\" if f\"Et{s}\" not in down else \"Active\") for s in (1, 2)]\\n    )\\n    return _Device(name, ip, version, \"\\\\n\".join(config), down=down, peers=peers, **kw)\\n\\n\\n_FABRIC = [\\n    _leaf(\"leaf1\", \"10.0.0.11\", \"4.32.1F\", 65101, (9214, None), ((\"server-a\", 10), (\"server-b\", 10)), (\"10.9.9.1\",), down=(\"Et4\",)),\\n    _leaf(\"leaf2\", \"10.0.0.12\", \"4.30.5M\", 65102, (1500, 9214), ((\"server-c\", 20), (\"printer\", 30)), (), down=(\"Et2\",)),\\n    _leaf(\"leaf3\", \"10.0.0.13\", \"4.32.1F\", 65103, (9214, 9214), ((\"server-d\", 20),), (\"10.9.9.1\",), reachable=False),\\n    _leaf(\"leaf4\", \"10.0.0.14\", \"4.32.1F\", 65104, (9214, 9214), ((\"server-e\", 20),), (\"10.9.9.1\",), login=\"something-else\"),\\n]\\n_BY_HOST = {key: d for d in _FABRIC for key in (d.name, d.ip)}\\n\\n\\nclass _Connection:\\n    def __init__(self, device, host, device_type):\\n        self._device, self.host, self.device_type = device, host, device_type\\n\\n    def _live(self):\\n        if self._device is None:\\n            raise OSError(\"Attempt to write data, but there is no active channel.\")\\n        return self._device\\n\\n    def find_prompt(self):\\n        return self._live().name + \"#\"\\n\\n    def send_command(self, command_string, **options):\\n        if options.get(\"use_textfsm\") or options.get(\"use_ttp\") or options.get(\"use_genie\"):\\n            raise NotImplementedError(\"The practice devices can\\'t parse output for you. On a real network this works.\")\\n        return self._live().show(command_string)\\n\\n    def send_config_set(self, config_commands=None, **options):\\n        device = self._live()\\n        lines = [config_commands] if isinstance(config_commands, str) else list(config_commands or [])\\n        rejected = device.configure(lines)\\n        out = [\"configure terminal\"]\\n        for line in lines:\\n            out.append(f\"{device.name}(config)#{line}\")\\n            if line.strip() in rejected:\\n                out.append(\"% Invalid input\")\\n        return \"\\\\n\".join(out + [f\"{device.name}(config)#end\", f\"{device.name}#\"])\\n\\n    def save_config(self, *args, **options):\\n        device = self._live()\\n        device.startup = device.running()\\n        return \"Copy completed successfully.\"\\n\\n    def disconnect(self):\\n        self._device = None\\n\\n    def __enter__(self):\\n        return self\\n\\n    def __exit__(self, *exc):\\n        self.disconnect()\\n\\n\\ndef ConnectHandler(*, device_type, host=\"\", ip=\"\", username=\"\", password=\"\", **options):\\n    \"\"\"Log in to one of the practice devices.\"\"\"\\n    if device_type not in _PLATFORMS:\\n        raise ValueError(\"Unsupported \\'device_type\\' currently supported platforms are: \\\\n\" + \"\\\\n\".join(_PLATFORMS))\\n    target = host or ip\\n    device = _BY_HOST.get(target)\\n    if device is None or not device.reachable:\\n        raise NetmikoTimeoutException(\\n            f\"TCP connection to device failed.\\\\n\\\\nDevice settings: {device_type} {target}:22\")\\n    if username != USERNAME or password != device.login:\\n        raise NetmikoAuthenticationException(\\n            f\"Authentication to device failed.\\\\n\\\\nDevice settings: {device_type} {target}:22\")\\n    return _Connection(device, target, device_type)\\n'})\n",
+ "harness": "\"\"\"Run learner code, then its checks, and report what happened.\n\nThis file has no imports outside the standard library so the app can load\nthe very same source into Pyodide. Keep it that way.\n\"\"\"\nimport ast\nimport contextlib\nimport io\nimport sys\nimport traceback\nimport types\n\nLEARNER_FILE = \"<your code>\"\n\n\n\ndef _calls(node):\n    return isinstance(node, ast.Call)\n\n\ndef _calls_method(name):\n    return lambda n: _calls(n) and isinstance(n.func, ast.Attribute) and n.func.attr == name\n\n\n# Ways to write something, by the name learners see, and how to spot each one in parsed code.\nSTYLES = {\n    \"an f-string\": lambda n: isinstance(n, ast.JoinedStr),\n    \"a list comprehension\": lambda n: isinstance(n, ast.ListComp),\n    \"a dict comprehension\": lambda n: isinstance(n, ast.DictComp),\n    \"a for loop\": lambda n: isinstance(n, ast.For),\n    \"an if statement\": lambda n: isinstance(n, ast.If),\n    \"a conditional expression\": lambda n: isinstance(n, ast.IfExp),\n    \"try / except\": lambda n: isinstance(n, ast.Try),\n    \"a with block\": lambda n: isinstance(n, ast.With),\n    \"chained methods\": lambda n: (\n        _calls(n) and isinstance(n.func, ast.Attribute) and _calls(n.func.value) and isinstance(n.func.value.func, ast.Attribute)\n    ),\n    \"unpacking\": lambda n: isinstance(n, ast.Assign) and any(isinstance(t, (ast.Tuple, ast.List)) for t in n.targets),\n    \".format()\": _calls_method(\"format\"),\n    \".get()\": _calls_method(\"get\"),\n    \".isdigit()\": _calls_method(\"isdigit\"),\n    \"Counter()\": lambda n: _calls(n) and getattr(n.func, \"id\", getattr(n.func, \"attr\", None)) == \"Counter\",\n}\n\n\ndef _style_results(code, uses, avoids):\n    \"\"\"Check how code is written, not what it does. Comments and strings don't count.\"\"\"\n    nodes = list(ast.walk(ast.parse(code)))\n    results = []\n    for style in uses:\n        found = any(STYLES[style](n) for n in nodes)\n        results.append({\"name\": f\"Uses {style}\", \"passed\": found, \"got\": style if found else \"none in your code\", \"expected\": style})\n    for style in avoids:\n        line = min((n.lineno for n in nodes if STYLES[style](n)), default=None)\n        got = \"none\" if line is None else f\"{style} on line {line}\"\n        results.append({\"name\": f\"Doesn't use {style}\", \"passed\": line is None, \"got\": got, \"expected\": \"none\"})\n    return results\n\n\ndef _traceback(exc, sources):\n    \"\"\"A normal Python traceback, minus this harness's own frames.\"\"\"\n    frames = [f for f in traceback.extract_tb(exc.__traceback__) if f.filename in sources]\n    out = []\n    if frames:\n        out.append(\"Traceback (most recent call last):\")\n        for f in frames:\n            out.append(f'  File \"{f.filename}\", line {f.lineno}, in {f.name}')\n            lines = sources[f.filename].splitlines()\n            if f.lineno and 0 < f.lineno <= len(lines):\n                out.append(\"    \" + lines[f.lineno - 1].strip())\n    out.append(\"\".join(traceback.format_exception_only(type(exc), exc)).rstrip())\n    return \"\\n\".join(out)\n\n\ndef _describe_error(exc, sources):\n    line = None\n    for frame in traceback.extract_tb(exc.__traceback__):\n        if frame.filename == LEARNER_FILE:\n            line = frame.lineno\n    if isinstance(exc, SyntaxError) and exc.filename == LEARNER_FILE:\n        line = exc.lineno\n    return {\n        \"type\": type(exc).__name__,\n        \"message\": str(exc),\n        \"line\": line,\n        \"traceback\": _traceback(exc, sources),\n    }\n\n\n_SIMULATED = {}  # module name -> compiled source\n\n\ndef simulate(modules):\n    \"\"\"Stand-ins for libraries that need a network (name -> Python source), importable by learner code.\"\"\"\n    for name, source in modules.items():\n        _SIMULATED[name] = compile(source, f\"<{name}>\", \"exec\")\n\n\ndef fresh_simulators():\n    \"\"\"Put every simulated module back to its starting state, so no run sees what the last one changed.\"\"\"\n    for name, compiled in _SIMULATED.items():\n        module = types.ModuleType(name)\n        sys.modules[name] = module\n        exec(compiled, module.__dict__)\n\n\ndef run(code, checks, setup=\"\"):\n    \"\"\"Execute setup, then code, then checks. Never raises.\n\n    Returns {\"ok\", \"stdout\", \"error\", \"checks\": [{\"name\", \"passed\", \"got\", \"expected\"}]}.\n    \"\"\"\n    results = []\n    fresh_simulators()\n\n    def check(name, got, expected):\n        results.append({\"name\": name, \"passed\": got == expected, \"got\": repr(got), \"expected\": repr(expected)})\n\n    def check_style(uses=(), avoids=()):\n        results.extend(_style_results(code, uses, avoids))\n\n    namespace = {\"__name__\": \"__learner__\", \"check\": check}\n    out = io.StringIO()\n    error = None\n    with contextlib.redirect_stdout(out):\n        try:\n            if setup:\n                exec(compile(setup, \"<setup>\", \"exec\"), namespace)\n            exec(compile(code, LEARNER_FILE, \"exec\"), namespace)\n            if checks:\n                namespace[\"check_style\"] = check_style\n                exec(compile(checks, \"<checks>\", \"exec\"), namespace)\n        except BaseException as exc:  # learner code can raise anything, including SystemExit\n            if isinstance(exc, KeyboardInterrupt):\n                raise\n            error = _describe_error(exc, {\"<setup>\": setup, LEARNER_FILE: code, \"<checks>\": checks})\n            if _came_from_learner(exc):\n                results = []  # checks never ran against working code\n    ok = error is None and all(r[\"passed\"] for r in results)\n    return {\"ok\": ok, \"stdout\": out.getvalue(), \"error\": error, \"checks\": results}\n\n\ndef _came_from_learner(exc):\n    if isinstance(exc, SyntaxError):\n        return exc.filename == LEARNER_FILE\n    return any(f.filename == LEARNER_FILE for f in traceback.extract_tb(exc.__traceback__))\n\n\nif __name__ == \"__main__\":  # tiny manual smoke test\n    print(run(sys.argv[1] if len(sys.argv) > 1 else \"x = 1\", \"\"))\n\n\nsimulate({'netmiko': '\"\"\"A pretend Netmiko, so lessons can log in to devices from a phone with no network.\\n\\nIt copies the small part of the real library the course teaches: same names, same arguments, same\\nexceptions. Behind it is a tiny Arista-style fabric. Every run starts from a fresh fabric, and config\\nchanges last until the run ends. Standard library only: this file also runs in the browser\\'s Python.\\n\"\"\"\\nimport re\\n\\nUSERNAME = \"netops\"\\nPASSWORD = \"lab123\"\\n\\n\\nclass NetmikoTimeoutException(Exception):\\n    \"\"\"The device didn\\'t answer.\"\"\"\\n\\n\\nclass NetmikoAuthenticationException(Exception):\\n    \"\"\"The device answered but refused the login.\"\"\"\\n\\n\\nclass ReadTimeout(Exception):\\n    \"\"\"The device took too long to answer a command.\"\"\"\\n\\n\\nNetMikoTimeoutException = NetmikoTimeoutException  # the older spellings still work in the real library\\nNetMikoAuthenticationException = NetmikoAuthenticationException\\n\\n_PLATFORMS = (\"arista_eos\", \"cisco_ios\", \"cisco_nxos\", \"cisco_xe\", \"cisco_xr\", \"juniper_junos\", \"nokia_srl\")\\n_GLOBAL = (\"hostname \", \"ntp \", \"logging \", \"snmp-server \", \"ip name-server \", \"username \")\\n_BLOCK = (\"interface \", \"vlan \", \"router bgp \")\\n_ONE_VALUE = (\"description\", \"mtu\", \"speed\")  # setting these again replaces the old line\\n\\n\\nclass _Device:\\n    def __init__(self, name, ip, version, config, down=(), peers=\"\", login=PASSWORD, reachable=True):\\n        self.name, self.ip, self.version, self.down = name, ip, version, down\\n        self.peers, self.login, self.reachable = peers, login, reachable\\n        self.blocks = {}  # \"\" holds the global lines; the others are interface, vlan and router blocks\\n        self.configure(config.splitlines())\\n        self.startup = self.running()\\n\\n    def running(self):\\n        out = [line for line in self.blocks.get(\"\", [])]\\n        for head, lines in self.blocks.items():\\n            if head:\\n                out += [\"!\", head] + [\"   \" + line for line in lines]\\n        return \"\\\\n\".join(out)\\n\\n    def configure(self, lines):\\n        \"\"\"Apply config lines. Returns the lines the device rejected.\"\"\"\\n        block, rejected = \"\", []\\n        for raw in lines:\\n            line = raw.strip()\\n            bare = line[3:] if line.startswith(\"no \") else line\\n            if not line or line == \"!\":\\n                continue\\n            if line in (\"exit\", \"end\"):\\n                block = \"\"\\n            elif line.startswith(_BLOCK):\\n                block = line\\n                self.blocks.setdefault(block, [])\\n            elif bare.startswith(_GLOBAL):\\n                block = \"\"\\n                self._set(\"\", line, bare)\\n            elif block:\\n                self._set(block, line, bare)\\n            else:\\n                rejected.append(line)\\n        return rejected\\n\\n    def _set(self, block, line, bare):\\n        lines = self.blocks.setdefault(block, [])\\n        if line != bare:  # \"no ...\" removes the line it names\\n            lines[:] = [have for have in lines if not (have + \" \").startswith(bare + \" \")]\\n            return\\n        key = line.split()[0]\\n        for i, have in enumerate(lines):\\n            if have == line or (key in _ONE_VALUE and have.split()[0] == key):\\n                lines[i] = line\\n                return\\n        lines.append(line)\\n\\n    def interfaces_status(self):\\n        rows = [f\"{\\'Port\\':<11}{\\'Name\\':<18}{\\'Status\\':<13}{\\'Vlan\\':<9}{\\'Duplex\\':<7}{\\'Speed\\':<7}Type\"]\\n        for head, lines in self.blocks.items():\\n            if not head.startswith(\"interface Ethernet\"):\\n                continue\\n            port = \"Et\" + head.split(\"Ethernet\")[1]\\n            name = next((l.split(None, 1)[1] for l in lines if l.startswith(\"description \")), \"\")\\n            vlan = next((l.split()[-1] for l in lines if l.startswith(\"switchport access vlan \")), \"routed\")\\n            status = \"disabled\" if \"shutdown\" in lines else \"notconnect\" if port in self.down else \"connected\"\\n            rows.append(f\"{port:<11}{name:<18}{status:<13}{vlan:<9}{\\'full\\':<7}{\\'100G\\':<7}100GBASE-SR4\")\\n        return \"\\\\n\".join(rows)\\n\\n    def section(self, word):\\n        \"\"\"Like `| section word`: matching global lines, and whole blocks that mention the word.\"\"\"\\n        out = [line for line in self.blocks.get(\"\", []) if word in line]\\n        for head, lines in self.blocks.items():\\n            if head and word in \"\\\\n\".join([head] + lines):\\n                out += [head] + [\"   \" + line for line in lines]\\n        return \"\\\\n\".join(out)\\n\\n    def show(self, command):\\n        command = \" \".join(command.split())\\n        if command == \"show version\":\\n            return (\\n                \"Arista DCS-7050SX3-48YC8\\\\n\"\\n                f\"Serial number: JPE{sum(map(ord, self.name)) * 7919 % 10**8:08d}\\\\n\"\\n                f\"Software image version: {self.version}\\\\n\"\\n                \"Architecture: x86_64\\\\n\"\\n                \"Uptime: 12 weeks, 3 days, 4 hours and 10 minutes\"\\n            )\\n        if command == \"show hostname\":\\n            return f\"Hostname: {self.name}\\\\nFQDN:     {self.name}.lab.example\"\\n        if command == \"show interfaces status\":\\n            return self.interfaces_status()\\n        if command == \"show ip bgp summary\":\\n            return self.peers\\n        if command in (\"show running-config\", \"show run\"):\\n            return self.running()\\n        if command == \"show startup-config\":\\n            return self.startup\\n        m = re.fullmatch(r\"show run(?:ning-config)? \\\\| (include|section) (.+)\", command)\\n        if m and m.group(1) == \"include\":\\n            return \"\\\\n\".join(line for line in self.running().splitlines() if m.group(2) in line)\\n        if m:\\n            return self.section(m.group(2))\\n        return \"% Invalid input\"\\n\\n\\ndef _leaf(name, ip, version, asn, uplink_mtus, access, ntp, down=(), **kw):\\n    n = int(name[-1])\\n    config = [f\"hostname {name}\"] + [f\"ntp server {s}\" for s in ntp]\\n    for i, mtu in enumerate(uplink_mtus, 1):\\n        config += [f\"interface Ethernet{i}\", f\"description spine{i}-uplink\"] + ([f\"mtu {mtu}\"] if mtu else [])\\n    for i, (desc, vlan) in enumerate(access, len(uplink_mtus) + 1):\\n        config += [f\"interface Ethernet{i}\", f\"description {desc}\", f\"switchport access vlan {vlan}\"]\\n    config += [f\"router bgp {asn}\"] + [f\"neighbor 10.0.{s}.{n * 2} remote-as 65001\" for s in (1, 2)]\\n    peers = \"\\\\n\".join(\\n        [\"BGP summary information for VRF default\", f\"Router identifier {ip}, local AS number {asn}\",\\n         f\"{\\'Neighbor\\':<11}{\\'V\\':<3}{\\'AS\\':<7}{\\'MsgRcvd\\':<9}{\\'MsgSent\\':<9}{\\'InQ\\':<5}{\\'OutQ\\':<6}{\\'Up/Down\\':<9}{\\'State\\':<8}{\\'PfxRcd\\':<8}PfxAcc\"]\\n        + [f\"10.0.{s}.{n * 2:<4}{4:<3}{65001:<7}{8123:<9}{8101:<9}{0:<5}{0:<6}{\\'5d03h\\':<9}\"\\n           + (f\"{\\'Estab\\':<8}{42:<8}42\" if f\"Et{s}\" not in down else \"Active\") for s in (1, 2)]\\n    )\\n    return _Device(name, ip, version, \"\\\\n\".join(config), down=down, peers=peers, **kw)\\n\\n\\n_FABRIC = [\\n    _leaf(\"leaf1\", \"10.0.0.11\", \"4.32.1F\", 65101, (9214, None), ((\"server-a\", 10), (\"server-b\", 10)), (\"10.9.9.1\",), down=(\"Et4\",)),\\n    _leaf(\"leaf2\", \"10.0.0.12\", \"4.30.5M\", 65102, (1500, 9214), ((\"server-c\", 20), (\"printer\", 30)), (), down=(\"Et2\",)),\\n    _leaf(\"leaf3\", \"10.0.0.13\", \"4.32.1F\", 65103, (9214, 9214), ((\"server-d\", 20),), (\"10.9.9.1\",), reachable=False),\\n    _leaf(\"leaf4\", \"10.0.0.14\", \"4.32.1F\", 65104, (9214, 9214), ((\"server-e\", 20),), (\"10.9.9.1\",), login=\"something-else\"),\\n]\\n_BY_HOST = {key: d for d in _FABRIC for key in (d.name, d.ip)}\\n\\n\\nclass _Connection:\\n    def __init__(self, device, host, device_type):\\n        self._device, self.host, self.device_type = device, host, device_type\\n\\n    def _live(self):\\n        if self._device is None:\\n            raise OSError(\"Attempt to write data, but there is no active channel.\")\\n        return self._device\\n\\n    def find_prompt(self):\\n        return self._live().name + \"#\"\\n\\n    def send_command(self, command_string, **options):\\n        if options.get(\"use_textfsm\") or options.get(\"use_ttp\") or options.get(\"use_genie\"):\\n            raise NotImplementedError(\"The practice devices can\\'t parse output for you. On a real network this works.\")\\n        return self._live().show(command_string)\\n\\n    def send_config_set(self, config_commands=None, **options):\\n        device = self._live()\\n        lines = [config_commands] if isinstance(config_commands, str) else list(config_commands or [])\\n        rejected = device.configure(lines)\\n        out = [\"configure terminal\"]\\n        for line in lines:\\n            out.append(f\"{device.name}(config)#{line}\")\\n            if line.strip() in rejected:\\n                out.append(\"% Invalid input\")\\n        return \"\\\\n\".join(out + [f\"{device.name}(config)#end\", f\"{device.name}#\"])\\n\\n    def save_config(self, *args, **options):\\n        device = self._live()\\n        device.startup = device.running()\\n        return \"Copy completed successfully.\"\\n\\n    def disconnect(self):\\n        self._device = None\\n\\n    def __enter__(self):\\n        return self\\n\\n    def __exit__(self, *exc):\\n        self.disconnect()\\n\\n\\ndef ConnectHandler(*, device_type, host=\"\", ip=\"\", username=\"\", password=\"\", **options):\\n    \"\"\"Log in to one of the practice devices.\"\"\"\\n    if device_type not in _PLATFORMS:\\n        raise ValueError(\"Unsupported \\'device_type\\' currently supported platforms are: \\\\n\" + \"\\\\n\".join(_PLATFORMS))\\n    target = host or ip\\n    device = _BY_HOST.get(target)\\n    if device is None or not device.reachable:\\n        raise NetmikoTimeoutException(\\n            f\"TCP connection to device failed.\\\\n\\\\nDevice settings: {device_type} {target}:22\")\\n    if username != USERNAME or password != device.login:\\n        raise NetmikoAuthenticationException(\\n            f\"Authentication to device failed.\\\\n\\\\nDevice settings: {device_type} {target}:22\")\\n    return _Connection(device, target, device_type)\\n', 'requests': '\"\"\"A pretend `requests`, so lessons can call network APIs from a phone with no network.\\n\\nIt copies the small part of the real library the course teaches: same names, same arguments, same\\nexceptions. Behind it are three pretend services: a network controller with paged JSON, Arista eAPI on\\nthe leaves, and RESTCONF on core1. Every run starts fresh, and changes last until the run ends.\\nStandard library only: this file also runs in the browser\\'s Python.\\n\"\"\"\\nimport json as _json\\nimport types as _types\\nfrom urllib.parse import parse_qs as _parse_qs\\nfrom urllib.parse import urlencode as _urlencode\\nfrom urllib.parse import urlsplit as _urlsplit\\n\\nTOKEN = \"lab-token\"\\nLOGIN = (\"netops\", \"lab123\")\\n\\n\\nclass RequestException(OSError):\\n    \"\"\"Anything that goes wrong in a request.\"\"\"\\n\\n    def __init__(self, *args, response=None):\\n        super().__init__(*args)\\n        self.response = response\\n\\n\\nclass HTTPError(RequestException):\\n    \"\"\"raise_for_status() found a 4xx or 5xx answer.\"\"\"\\n\\n\\nclass ConnectionError(RequestException):\\n    \"\"\"No connection could be made.\"\"\"\\n\\n\\nclass Timeout(RequestException):\\n    \"\"\"No answer in time.\"\"\"\\n\\n\\nclass ConnectTimeout(ConnectionError, Timeout):\\n    \"\"\"No connection in time.\"\"\"\\n\\n\\nclass ReadTimeout(Timeout):\\n    \"\"\"Connected, but no answer in time.\"\"\"\\n\\n\\nclass JSONDecodeError(RequestException, ValueError):\\n    \"\"\"The answer isn\\'t JSON.\"\"\"\\n\\n\\nexceptions = _types.SimpleNamespace(\\n    RequestException=RequestException, HTTPError=HTTPError, ConnectionError=ConnectionError, Timeout=Timeout,\\n    ConnectTimeout=ConnectTimeout, ReadTimeout=ReadTimeout, JSONDecodeError=JSONDecodeError,\\n)\\n\\n_REASONS = {200: \"OK\", 204: \"No Content\", 400: \"Bad Request\", 401: \"Unauthorized\", 404: \"Not Found\", 405: \"Method Not Allowed\",\\n            415: \"Unsupported Media Type\", 503: \"Service Unavailable\"}\\n\\n\\nclass Response:\\n    def __init__(self, status_code, body, url, content_type=\"application/json\"):\\n        self.status_code, self.url = status_code, url\\n        self.reason = _REASONS[status_code]\\n        self.text = body if isinstance(body, str) else _json.dumps(body)\\n        self.headers = {\"Content-Type\": content_type}\\n\\n    @property\\n    def ok(self):\\n        return self.status_code < 400\\n\\n    def json(self):\\n        try:\\n            return _json.loads(self.text)\\n        except ValueError as exc:\\n            raise JSONDecodeError(str(exc), response=self) from None\\n\\n    def raise_for_status(self):\\n        if not self.ok:\\n            kind = \"Client\" if self.status_code < 500 else \"Server\"\\n            raise HTTPError(f\"{self.status_code} {kind} Error: {self.reason} for url: {self.url}\", response=self)\\n\\n    def __repr__(self):\\n        return f\"<Response [{self.status_code}]>\"\\n\\n\\n# ------------------------------------------------------------------ the pretend network\\ndef _device(name, role, site, status, mgmt_ip):\\n    return {\"name\": name, \"role\": role, \"site\": site, \"status\": status, \"mgmt_ip\": mgmt_ip, \"os_version\": \"4.32.1F\"}\\n\\n\\n_DEVICES = [\\n    _device(\"spine1\", \"spine\", \"dc1\", \"active\", \"10.0.0.1\"),\\n    _device(\"leaf1\", \"leaf\", \"dc1\", \"active\", \"10.0.0.11\"),\\n    _device(\"leaf2\", \"leaf\", \"dc1\", \"active\", \"10.0.0.12\"),\\n    _device(\"leaf3\", \"leaf\", \"dc1\", \"active\", \"10.0.0.13\"),\\n    _device(\"leaf4\", \"leaf\", \"dc2\", \"planned\", None),\\n    _device(\"oob1\", \"oob\", \"dc2\", \"active\", \"10.2.0.5\"),\\n    _device(\"spine2\", \"spine\", \"dc2\", \"active\", \"10.2.0.1\"),\\n]\\n_EAPI = {\\n    \"leaf1\": {\"version\": \"4.32.1F\", \"ports\": {\"Ethernet1\": (\"spine1-uplink\", \"connected\"), \"Ethernet2\": (\"spine2-uplink\", \"connected\"),\\n                                              \"Ethernet3\": (\"server-a\", \"connected\"), \"Ethernet4\": (\"server-b\", \"notconnect\")}},\\n    \"leaf2\": {\"version\": \"4.30.5M\", \"ports\": {\"Ethernet1\": (\"spine1-uplink\", \"connected\"), \"Ethernet2\": (\"spine2-uplink\", \"notconnect\"),\\n                                              \"Ethernet3\": (\"server-c\", \"connected\"), \"Ethernet4\": (\"printer\", \"connected\")}},\\n}\\n_RESTCONF = {\\n    \"GigabitEthernet1\": {\"description\": \"to spine1\", \"enabled\": True},\\n    \"GigabitEthernet2\": {\"description\": \"\", \"enabled\": True},\\n    \"GigabitEthernet3\": {\"description\": \"old lab link\", \"enabled\": False},\\n}\\n\\n\\ndef _controller(method, url, parts, headers, auth, body):\\n    if parts.path == \"/api/status\":\\n        return Response(200, {\"status\": \"ok\", \"version\": \"2.4.1\", \"devices\": {\"total\": len(_DEVICES), \"active\": sum(d[\"status\"] == \"active\" for d in _DEVICES)}}, url)\\n    if parts.path == \"/api/reports\":\\n        return Response(503, {\"detail\": \"Reports are being rebuilt.\"}, url)\\n    if headers.get(\"authorization\") != f\"Token {TOKEN}\":\\n        return Response(401, {\"detail\": \"Authentication credentials were not provided or are wrong.\"}, url)\\n    if method != \"GET\":\\n        return Response(405, {\"detail\": f\"Method {method} not allowed.\"}, url)\\n    if parts.path == \"/api/devices\":\\n        query = {k: v[0] for k, v in _parse_qs(parts.query).items()}\\n        found = [d for d in _DEVICES if all(d[k] == query[k] for k in (\"name\", \"role\", \"site\", \"status\") if k in query)]\\n        limit, offset = int(query.get(\"limit\", 3)), int(query.get(\"offset\", 0))\\n        more = offset + limit < len(found)\\n        next_url = f\"https://{parts.netloc}{parts.path}?\" + _urlencode({**query, \"limit\": limit, \"offset\": offset + limit})\\n        return Response(200, {\"count\": len(found), \"next\": next_url if more else None, \"results\": found[offset:offset + limit]}, url)\\n    if parts.path.startswith(\"/api/devices/\"):\\n        for d in _DEVICES:\\n            if d[\"name\"] == parts.path.rsplit(\"/\", 1)[1]:\\n                return Response(200, d, url)\\n    return Response(404, {\"detail\": \"Not found.\"}, url)\\n\\n\\ndef _eapi(host, method, url, parts, headers, auth, body):\\n    if parts.path != \"/command-api\":\\n        return Response(404, \"Not found\", url, \"text/html\")\\n    if auth != LOGIN:\\n        return Response(401, \"Unauthorized\", url, \"text/html\")\\n    if method != \"POST\":\\n        return Response(405, \"Method not allowed\", url, \"text/html\")\\n    cmds = ((body or {}).get(\"params\") or {}).get(\"cmds\")\\n    if (body or {}).get(\"method\") != \"runCmds\" or not isinstance(cmds, list):\\n        return Response(200, {\"jsonrpc\": \"2.0\", \"id\": (body or {}).get(\"id\"), \"error\": {\"code\": -32600, \"message\": \"Invalid request\"}}, url)\\n    data, results = _EAPI[host], []\\n    for i, cmd in enumerate(cmds, 1):\\n        if cmd == \"show version\":\\n            results.append({\"modelName\": \"DCS-7050SX3-48YC8\", \"version\": data[\"version\"], \"architecture\": \"x86_64\"})\\n        elif cmd == \"show hostname\":\\n            results.append({\"hostname\": host, \"fqdn\": f\"{host}.lab.example\"})\\n        elif cmd == \"show interfaces status\":\\n            results.append({\"interfaceStatuses\": {p: {\"description\": d, \"linkStatus\": s} for p, (d, s) in data[\"ports\"].items()}})\\n        else:\\n            message = f\"CLI command {i} of {len(cmds)} \\'{cmd}\\' failed: invalid command\"\\n            return Response(200, {\"jsonrpc\": \"2.0\", \"id\": body.get(\"id\"), \"error\": {\"code\": 1002, \"message\": message}}, url)\\n    return Response(200, {\"jsonrpc\": \"2.0\", \"id\": body.get(\"id\"), \"result\": results}, url)\\n\\n\\ndef _restconf(method, url, parts, headers, auth, body):\\n    yang = \"application/yang-data+json\"\\n    if auth != LOGIN:\\n        return Response(401, {\"errors\": {\"error\": [{\"error-tag\": \"access-denied\"}]}}, url, yang)\\n    base = \"/restconf/data/ietf-interfaces:interfaces\"\\n    name = parts.path[len(base + \"/interface=\"):] if parts.path.startswith(base + \"/interface=\") else None\\n    if parts.path != base and name not in _RESTCONF:\\n        return Response(404, {\"errors\": {\"error\": [{\"error-tag\": \"invalid-value\"}]}}, url, yang)\\n\\n    def entry(n):\\n        return {\"name\": n, \"type\": \"iana-if-type:ethernetCsmacd\", **_RESTCONF[n]}\\n\\n    if method == \"GET\":\\n        if headers.get(\"accept\") != yang:  # without it, this device answers in XML\\n            return Response(200, \"<interfaces xmlns=\\'urn:ietf:params:xml:ns:yang:ietf-interfaces\\'/>\", url, \"application/yang-data+xml\")\\n        if name:\\n            return Response(200, {\"ietf-interfaces:interface\": entry(name)}, url, yang)\\n        return Response(200, {\"ietf-interfaces:interfaces\": {\"interface\": [entry(n) for n in _RESTCONF]}}, url, yang)\\n    if method == \"PATCH\" and name:\\n        if headers.get(\"content-type\") != yang:\\n            return Response(415, {\"errors\": {\"error\": [{\"error-tag\": \"invalid-value\"}]}}, url, yang)\\n        change = (body or {}).get(\"ietf-interfaces:interface\")\\n        if not isinstance(change, dict) or not set(change) <= {\"name\", \"type\", \"description\", \"enabled\"}:\\n            return Response(400, {\"errors\": {\"error\": [{\"error-tag\": \"malformed-message\"}]}}, url, yang)\\n        _RESTCONF[name].update({k: v for k, v in change.items() if k in (\"description\", \"enabled\")})\\n        return Response(204, \"\", url, yang)\\n    return Response(405, {\"errors\": {\"error\": [{\"error-tag\": \"operation-not-supported\"}]}}, url, yang)\\n\\n\\ndef request(method, url, params=None, json=None, headers=None, auth=None, timeout=None, **options):\\n    if params:\\n        url += (\"&\" if \"?\" in url else \"?\") + _urlencode(params)\\n    parts = _urlsplit(url)\\n    host = parts.hostname or \"\"\\n    if parts.scheme not in (\"http\", \"https\"):\\n        raise RequestException(f\"Invalid URL {url!r}: No scheme supplied. Perhaps you meant https://{url}?\")\\n    sent = {k.lower(): v for k, v in (headers or {}).items()}\\n    if json is not None:\\n        json = _json.loads(_json.dumps(json))  # what arrives is what JSON can carry\\n        sent.setdefault(\"content-type\", \"application/json\")\\n    call = (method.upper(), url, parts, sent, tuple(auth) if auth else None, json)\\n    if host == \"controller.lab.example\":\\n        return _controller(*call)\\n    if host in _EAPI:\\n        return _eapi(host, *call)\\n    if host == \"core1\":\\n        return _restconf(*call)\\n    if host == \"leaf3\":\\n        if timeout is None:\\n            raise RuntimeError(\"leaf3 never answers. With no timeout, a real script would wait here for a very long time. Add timeout=5.\")\\n        raise ConnectTimeout(f\"Connection to leaf3 timed out. (connect timeout={timeout})\")\\n    raise ConnectionError(f\"Failed to resolve \\'{host}\\'\")\\n\\n\\ndef get(url, params=None, **options):\\n    return request(\"GET\", url, params=params, **options)\\n\\n\\ndef post(url, data=None, json=None, **options):\\n    return request(\"POST\", url, json=json, **options)\\n\\n\\ndef put(url, data=None, **options):\\n    return request(\"PUT\", url, **options)\\n\\n\\ndef patch(url, data=None, **options):\\n    return request(\"PATCH\", url, **options)\\n\\n\\ndef delete(url, **options):\\n    return request(\"DELETE\", url, **options)\\n\\n\\nclass Session:\\n    \"\"\"Remembers headers and auth between requests.\"\"\"\\n\\n    def __init__(self):\\n        self.headers, self.auth = {}, None\\n\\n    def request(self, method, url, headers=None, auth=None, **options):\\n        return request(method, url, headers={**self.headers, **(headers or {})}, auth=auth or self.auth, **options)\\n\\n    def get(self, url, **options):\\n        return self.request(\"GET\", url, **options)\\n\\n    def post(self, url, **options):\\n        return self.request(\"POST\", url, **options)\\n\\n    def patch(self, url, **options):\\n        return self.request(\"PATCH\", url, **options)\\n\\n    def close(self):\\n        pass\\n\\n    def __enter__(self):\\n        return self\\n\\n    def __exit__(self, *exc):\\n        self.close()\\n'})\n",
  "units": [
   {
    "id": "access",
@@ -4417,6 +4417,919 @@
      "alternatives": [],
      "setup": "",
      "note": "<ul><li><code>conn.send_command(\"show running-config | section Ethernet1\")</code> returns that interface's config as text.</li><li><code>conn.send_config_set(FIX)</code> sends the lines, and <code>conn.save_config()</code> saves them.</li><li><code>NetmikoTimeoutException</code> is raised when a device doesn't answer.</li></ul>",
+     "given": {},
+     "type": "code"
+    }
+   ]
+  },
+  {
+   "id": "apis",
+   "title": "APIs",
+   "host": "ctrl-01",
+   "lessons": [
+    {
+     "id": "apis-l01",
+     "title": "Ask a controller a question",
+     "minutes": 8,
+     "steps": [
+      {
+       "id": "apis-l01-explain",
+       "body": "<p>Controllers, cloud platforms and newer switches have an <b>API</b>: a web address that answers with data instead of a web page. The answer is JSON, so there's no show output to parse.</p><p>The <code>requests</code> library does the talking:</p><ul><li><code>r = requests.get(url, timeout=5)</code> asks, and gives up after 5 seconds without an answer.</li><li><code>r.status_code</code> is the result as a number. 200 means OK.</li><li><code>r.text</code> is the raw answer, as text.</li><li><code>r.json()</code> is the answer as Python dicts and lists.</li></ul><p><b>The controller and devices here are simulated.</b> Nothing leaves your phone, but the code is the same code you'd use on a real one.</p>",
+       "example": "import requests\n\nAPI = \"https://controller.lab.example/api\"\n\nr = requests.get(f\"{API}/status\", timeout=5)\nprint(r.status_code)\nprint(r.text)\nprint(r.json()[\"version\"])\n",
+       "type": "explain",
+       "example_output": "200\n{\"status\": \"ok\", \"version\": \"2.4.1\", \"devices\": {\"total\": 7, \"active\": 6}}\n2.4.1\n"
+      },
+      {
+       "id": "apis-l01-predict",
+       "prompt": "What does this print?",
+       "code": "r = requests.get(f\"{API}/status\", timeout=5)\ndata = r.json()\nprint(data[\"devices\"][\"active\"])",
+       "options": [
+        "6",
+        "7",
+        "ok",
+        "KeyError"
+       ],
+       "answer": 0,
+       "setup": "import requests\n\nAPI = \"https://controller.lab.example/api\"\n",
+       "note": "<ul><li><code>requests.get(url)</code> sends the request and gives you the response.</li><li><code>r.json()</code> turns the answer into Python dicts and lists.</li><li>Each pair of square brackets goes one level deeper.</li></ul>",
+       "given": {
+        "Already set for you": "import requests\n\nAPI = \"https://controller.lab.example/api\"",
+        "What /status answers": "{\n  \"status\": \"ok\",\n  \"version\": \"2.4.1\",\n  \"devices\": {\n    \"total\": 7,\n    \"active\": 6\n  }\n}"
+       },
+       "type": "predict"
+      },
+      {
+       "id": "apis-l01-tap",
+       "prompt": "Fill the blanks so it asks the controller for its status and prints the version: 2.4.1",
+       "code": "r = requests.{0}(f\"{API}/status\", timeout=5)\ndata = r.{1}\nprint(data[\"version\"])",
+       "tokens": [
+        "get",
+        "send",
+        "text",
+        "json()"
+       ],
+       "answer": [
+        "get",
+        "json()"
+       ],
+       "setup": "import requests\n\nAPI = \"https://controller.lab.example/api\"\n",
+       "note": "<ul><li><code>requests.get</code> asks for data. There is no <code>requests.send</code>.</li><li><code>r.json()</code> is the answer as a dict. <code>r.text</code> is the same answer as plain text, so <code>[\"version\"]</code> doesn't work on it.</li></ul>",
+       "given": {
+        "Already set for you": "import requests\n\nAPI = \"https://controller.lab.example/api\"",
+        "What /status answers": "{\n  \"status\": \"ok\",\n  \"version\": \"2.4.1\",\n  \"devices\": {\n    \"total\": 7,\n    \"active\": 6\n  }\n}"
+       },
+       "type": "tap_fill"
+      },
+      {
+       "id": "apis-l01-bug",
+       "prompt": "data should hold the answer as a dict, so that this prints the version, 2.4.1. It crashes with a TypeError instead. Tap the broken line.",
+       "code": "r = requests.get(f\"{API}/status\", timeout=5)\ndata = r.text\nprint(data[\"version\"])",
+       "bug_line": 1,
+       "fixed_line": "data = r.json()",
+       "explanation": "data was plain text. .json() turns the answer into a dict you can look things up in.",
+       "setup": "import requests\n\nAPI = \"https://controller.lab.example/api\"\n",
+       "note": "<ul><li><code>r.text</code> is the answer as one long piece of text. <code>r.json()</code> turns the answer into Python dicts and lists.</li><li>Text can only be indexed with a number. A dict is indexed with a key such as <code>\"version\"</code>.</li></ul>",
+       "given": {
+        "Already set for you": "import requests\n\nAPI = \"https://controller.lab.example/api\"",
+        "What /status answers": "{\n  \"status\": \"ok\",\n  \"version\": \"2.4.1\",\n  \"devices\": {\n    \"total\": 7,\n    \"active\": 6\n  }\n}"
+       },
+       "type": "spot_bug"
+      },
+      {
+       "id": "apis-l01-another",
+       "prompt": "Different ways to read the number of active devices from the answer. Which ones give the same active?",
+       "setup": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nimport json\n\nr = requests.get(f\"{API}/status\", timeout=5)\n",
+       "target": "active",
+       "reference": "active = r.json()[\"devices\"][\"active\"]",
+       "variants": [
+        {
+         "code": "data = json.loads(r.text)\nactive = data[\"devices\"][\"active\"]",
+         "same": true,
+         "why": "r.json() is a shortcut for exactly this."
+        },
+        {
+         "code": "active = r.json().get(\"active\", 0)",
+         "same": false,
+         "why": "active isn't at the top level, it's inside devices, so you get the default, 0."
+        },
+        {
+         "code": "devices = r.json()[\"devices\"]\nactive = devices[\"active\"]",
+         "same": true,
+         "why": "The same two steps down, with a name for the middle one."
+        }
+       ],
+       "when_to_use": "Use r.json(). Name the middle steps when the data is deep, so an error points at the right level.",
+       "note": "<ul><li><code>r.json()</code> turns the answer into Python dicts and lists.</li><li><code>json.loads(text)</code> does the same job for any JSON text, and <code>r.text</code> is the answer's text.</li><li><code>d.get(\"key\", 0)</code> gives 0 when the key isn't in d. It only looks at the top level of d.</li></ul>",
+       "given": {
+        "Already set for you": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nimport json\n\nr = requests.get(f\"{API}/status\", timeout=5)",
+        "What r.json() gives": "{\n  \"status\": \"ok\",\n  \"version\": \"2.4.1\",\n  \"devices\": {\n    \"total\": 7,\n    \"active\": 6\n  }\n}"
+       },
+       "type": "another_way",
+       "result": "active = 6"
+      },
+      {
+       "id": "apis-l01-code",
+       "prompt": "The request is already made. Set <code>summary</code> to the text <code>\"6 of 7 devices active\"</code>, using the two numbers from the answer instead of typing them in.",
+       "starter": "import requests\n\nAPI = \"https://controller.lab.example/api\"\n\nr = requests.get(f\"{API}/status\", timeout=5)\nprint(r.text)\n\nsummary = None\n# your code here\n\nprint(summary)\n",
+       "solution": "import requests\n\nAPI = \"https://controller.lab.example/api\"\n\nr = requests.get(f\"{API}/status\", timeout=5)\nprint(r.text)\n\nsummary = None\ndata = r.json()\ndevices = data[\"devices\"]\nsummary = f\"{devices['active']} of {devices['total']} devices active\"\n\nprint(summary)\n",
+       "checks": "check(\"summary\", summary, \"6 of 7 devices active\")\n",
+       "hints": [
+        "Turn the answer into a dict: data = r.json()",
+        "The two numbers are in data[\"devices\"]: one under \"active\", one under \"total\".",
+        "active = data[\"devices\"][\"active\"], the same for total, then summary = f\"{active} of {total} devices active\""
+       ],
+       "alternatives": [],
+       "setup": "",
+       "note": "<ul><li><code>r.json()</code> turns the answer into Python dicts and lists.</li><li>An f-string puts values into text: <code>f\"{a} of {b}\"</code>.</li></ul>",
+       "given": {
+        "What /status answers": "{\n  \"status\": \"ok\",\n  \"version\": \"2.4.1\",\n  \"devices\": {\n    \"total\": 7,\n    \"active\": 6\n  }\n}"
+       },
+       "type": "code"
+      }
+     ]
+    },
+    {
+     "id": "apis-l02",
+     "title": "Tokens and filters",
+     "minutes": 9,
+     "steps": [
+      {
+       "id": "apis-l02-explain",
+       "body": "<p>Most APIs want to know who you are. You create a <b>token</b> in the controller's settings, then send it in the request's <b>headers</b>. The exact header is in the API's docs. This controller wants <code>Authorization: Token ...</code>, and others use <code>Bearer</code>.</p><p>Without a good token you get status <b>401</b>. Python won't complain by itself, so call <code>r.raise_for_status()</code>: it does nothing when all is well, and raises an error for any status of 400 or more.</p><p>A token is a password. Keep it out of the script, in an environment variable. It's written out here so you can see it.</p>",
+       "example": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}\n\nr = requests.get(f\"{API}/devices/leaf1\", timeout=5)\nprint(r.status_code)\nr = requests.get(f\"{API}/devices/leaf1\", headers=HEADERS, timeout=5)\nr.raise_for_status()\nprint(r.status_code, r.json()[\"mgmt_ip\"])\n",
+       "type": "explain",
+       "example_output": "401\n200 10.0.0.11\n"
+      },
+      {
+       "id": "apis-l02-predict",
+       "prompt": "The controller has no device called leaf99. What does this print?",
+       "code": "r = requests.get(f\"{API}/devices/leaf99\", headers=HEADERS, timeout=5)\nprint(r.status_code)",
+       "options": [
+        "404",
+        "200",
+        "401",
+        "None"
+       ],
+       "answer": 0,
+       "setup": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}\n",
+       "note": "<ul><li><code>headers=HEADERS</code> sends extra information with the request. This controller wants its token there.</li><li>Status codes: 200 is OK, 401 means the login or token was refused, 404 means there's no such thing, and 500 and up means the server has a problem.</li></ul>",
+       "given": {
+        "Already set for you": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}"
+       },
+       "type": "predict"
+      },
+      {
+       "id": "apis-l02-tap",
+       "prompt": "Fill the blanks so it sends the token, stops with an error if the request was refused, and prints: 10.0.0.11",
+       "code": "r = requests.get(f\"{API}/devices/leaf1\", {0}=HEADERS, timeout=5)\nr.{1}()\nprint(r.json()[\"mgmt_ip\"])",
+       "tokens": [
+        "params",
+        "headers",
+        "raise_error",
+        "raise_for_status"
+       ],
+       "answer": [
+        "headers",
+        "raise_for_status"
+       ],
+       "setup": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}\n",
+       "note": "<ul><li><code>headers=HEADERS</code> sends extra information with the request. This controller wants its token there.</li><li><code>r.raise_for_status()</code> does nothing for a good answer, and raises an <code>HTTPError</code> for a status of 400 or more.</li><li><code>r.json()</code> turns the answer into Python dicts and lists.</li></ul>",
+       "given": {
+        "Already set for you": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}",
+        "What /devices/leaf1 answers": "{\n  \"name\": \"leaf1\",\n  \"role\": \"leaf\",\n  \"site\": \"dc1\",\n  \"status\": \"active\",\n  \"mgmt_ip\": \"10.0.0.11\",\n  \"os_version\": \"4.32.1F\"\n}"
+       },
+       "type": "tap_fill"
+      },
+      {
+       "id": "apis-l02-explain-params",
+       "body": "<p>Let the controller do the filtering. <code>params</code> takes a dict and adds it to the end of the address, after a <code>?</code>. The API's docs say which filters it knows. This one has <code>site</code>, <code>role</code> and <code>status</code>.</p><p>A list of devices comes back as a dict with a <code>count</code> and the devices under <code>results</code>.</p>",
+       "example": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}\n\nr = requests.get(\n    f\"{API}/devices\", headers=HEADERS,\n    params={\"site\": \"dc1\", \"role\": \"leaf\"}, timeout=5,\n)\nprint(r.url)\ndata = r.json()\nprint(data[\"count\"])\nfor dev in data[\"results\"]:\n    print(dev[\"name\"], dev[\"mgmt_ip\"])\n",
+       "type": "explain",
+       "example_output": "https://controller.lab.example/api/devices?site=dc1&role=leaf\n3\nleaf1 10.0.0.11\nleaf2 10.0.0.12\nleaf3 10.0.0.13\n"
+      },
+      {
+       "id": "apis-l02-bug",
+       "prompt": "This should print the names of the leaves: leaf1, leaf2 and leaf3. It crashes with a TypeError instead. Tap the broken line.",
+       "code": "r = requests.get(f\"{API}/devices\", headers=HEADERS,\n                 params={\"role\": \"leaf\", \"site\": \"dc1\"}, timeout=5)\nfor dev in r.json():\n    print(dev[\"name\"])",
+       "bug_line": 2,
+       "fixed_line": "for dev in r.json()[\"results\"]:",
+       "explanation": "The answer is a dict with the list inside it, under results. Looping over the dict itself gives the keys: count, next and results.",
+       "setup": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}\n",
+       "note": "<ul><li><code>headers=HEADERS</code> sends extra information with the request. This controller wants its token there.</li><li><code>params={\"site\": \"dc1\"}</code> adds a filter to the end of the address: <code>?site=dc1</code>.</li><li><code>r.json()</code> turns the answer into Python dicts and lists.</li><li>Looping over a dict gives you its keys, which are text.</li></ul>",
+       "given": {
+        "Already set for you": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}",
+        "What this request answers": "{\n  \"count\": 3,\n  \"next\": null,\n  \"results\": [\n    {\"name\": \"leaf1\", ...},\n    {\"name\": \"leaf2\", ...},\n    {\"name\": \"leaf3\", ...}\n  ]\n}"
+       },
+       "type": "spot_bug"
+      },
+      {
+       "id": "apis-l02-another",
+       "prompt": "Different ways to ask for the leaves in dc1. Which ones give the same count?",
+       "setup": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}\n",
+       "target": "count",
+       "reference": "r = requests.get(f\"{API}/devices\", headers=HEADERS,\n                 params={\"site\": \"dc1\", \"role\": \"leaf\"}, timeout=5)\ncount = r.json()[\"count\"]",
+       "variants": [
+        {
+         "code": "r = requests.get(f\"{API}/devices?site=dc1&role=leaf\", headers=HEADERS, timeout=5)\ncount = r.json()[\"count\"]",
+         "same": true,
+         "why": "The same address, written out by hand."
+        },
+        {
+         "code": "r = requests.get(f\"{API}/devices\", headers=HEADERS,\n                 params={\"role\": \"leaf\"}, timeout=5)\ncount = r.json()[\"count\"]",
+         "same": false,
+         "why": "Without the site filter you also get the leaf in dc2, so the count is 4."
+        },
+        {
+         "code": "r = requests.get(f\"{API}/devices?site=dc1&role=leaf\", timeout=5)\ncount = r.json()[\"count\"]",
+         "same": false,
+         "why": "No token, so the answer is a 401 with no count in it, and you get a KeyError."
+        }
+       ],
+       "when_to_use": "Use params. It takes care of spaces and special characters, and it's easy to add a filter.",
+       "note": "<ul><li><code>params={\"site\": \"dc1\"}</code> adds a filter to the end of the address: <code>?site=dc1</code>. With two filters, both must match.</li><li>In an address, filters start with <code>?</code> and are joined with <code>&amp;</code>.</li><li>There are 3 leaves in dc1 and 1 leaf in dc2.</li></ul>",
+       "given": {
+        "Already set for you": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}"
+       },
+       "type": "another_way",
+       "result": "count = 3"
+      },
+      {
+       "id": "apis-l02-code",
+       "prompt": "Ask <code>/devices</code> for the devices at site <code>dc2</code>. Send the token, use a filter and set a timeout. Then build <code>names</code>: a list of their names, in the order the controller gives them. It should be <code>[\"leaf4\", \"oob1\", \"spine2\"]</code>.",
+       "starter": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}\n\nnames = []\n# your code here\n\nprint(names)\n",
+       "solution": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}\n\nnames = []\nr = requests.get(\n    f\"{API}/devices\", headers=HEADERS,\n    params={\"site\": \"dc2\"}, timeout=5,\n)\nr.raise_for_status()\nfor dev in r.json()[\"results\"]:\n    names.append(dev[\"name\"])\n\nprint(names)\n",
+       "checks": "check(\"names\", names, [\"leaf4\", \"oob1\", \"spine2\"])\n",
+       "hints": [
+        "r = requests.get(f\"{API}/devices\", headers=HEADERS, params={\"site\": \"dc2\"}, timeout=5)",
+        "Loop over the list inside the answer: for dev in r.json()[\"results\"]:",
+        "names.append(dev[\"name\"])"
+       ],
+       "alternatives": [],
+       "setup": "",
+       "note": "<ul><li><code>headers=HEADERS</code> sends extra information with the request. This controller wants its token there.</li><li><code>params={\"site\": \"dc1\"}</code> adds a filter to the end of the address: <code>?site=dc1</code>.</li><li><code>r.raise_for_status()</code> does nothing for a good answer, and raises an <code>HTTPError</code> for a status of 400 or more.</li><li>The answer is a dict. The devices are in a list under <code>results</code>, and each one is a dict with a <code>name</code>.</li></ul>",
+       "given": {},
+       "type": "code"
+      }
+     ]
+    },
+    {
+     "id": "apis-l03",
+     "title": "When the API says no, or nothing",
+     "minutes": 9,
+     "steps": [
+      {
+       "id": "apis-l03-explain",
+       "body": "<p>Requests fail in three different ways, and each raises its own error:</p><ul><li><code>requests.exceptions.Timeout</code>: no answer in time</li><li><code>requests.exceptions.ConnectionError</code>: couldn't connect at all, for example a wrong name</li><li><code>requests.exceptions.HTTPError</code>: an answer came back, but it was a 4xx or 5xx. Only <code>raise_for_status()</code> raises this one.</li></ul><p>All three are kinds of <code>requests.exceptions.RequestException</code>, so catching that one covers them all.</p><p><b>Always set a timeout.</b> Without one, a script can wait forever on a device that never answers.</p>",
+       "example": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}\n\nurls = [f\"{API}/devices/leaf99\", \"https://leaf3/command-api\", \"https://no-such-host/\"]\nfor url in urls:\n    try:\n        r = requests.get(url, headers=HEADERS, timeout=5)\n        r.raise_for_status()\n    except requests.exceptions.HTTPError:\n        print(\"refused with\", r.status_code)\n    except requests.exceptions.Timeout:\n        print(\"no answer in time\")\n    except requests.exceptions.ConnectionError:\n        print(\"could not connect\")\n",
+       "type": "explain",
+       "example_output": "refused with 404\nno answer in time\ncould not connect\n"
+      },
+      {
+       "id": "apis-l03-predict",
+       "prompt": "The controller answers this request with status 404. What does this print?",
+       "code": "try:\n    r = requests.get(f\"{API}/devices/leaf99\", headers=HEADERS, timeout=5)\n    print(\"answered\")\n    r.raise_for_status()\n    print(\"found\")\nexcept requests.exceptions.HTTPError:\n    print(\"error\", r.status_code)",
+       "options": [
+        "answered\nerror 404",
+        "answered\nfound",
+        "error 404",
+        "answered\nfound\nerror 404"
+       ],
+       "answer": 0,
+       "setup": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}\n",
+       "note": "<ul><li><code>r.raise_for_status()</code> does nothing for a good answer, and raises an <code>HTTPError</code> for a status of 400 or more.</li><li><code>requests.exceptions.HTTPError</code> is what <code>raise_for_status()</code> raises.</li><li>When a line in <code>try</code> raises an error, Python skips the rest of the <code>try</code> and runs the matching <code>except</code>.</li></ul>",
+       "given": {
+        "Already set for you": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}"
+       },
+       "type": "predict"
+      },
+      {
+       "id": "apis-l03-tap",
+       "prompt": "leaf3 never answers. Fill the blanks so the script gives up after 5 seconds and prints: leaf3 is not answering",
+       "code": "try:\n    requests.get(\"https://leaf3/command-api\", {0}=5)\nexcept requests.exceptions.{1}:\n    print(\"leaf3 is not answering\")",
+       "tokens": [
+        "wait",
+        "timeout",
+        "HTTPError",
+        "Timeout"
+       ],
+       "answer": [
+        "timeout",
+        "Timeout"
+       ],
+       "setup": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}\n",
+       "note": "<ul><li><code>timeout=5</code> gives up after 5 seconds. Without it, the script keeps waiting. There is no setting called <code>wait</code>.</li><li><code>requests.exceptions.Timeout</code> means no answer in time.</li><li><code>requests.exceptions.HTTPError</code> is what <code>raise_for_status()</code> raises. It needs an answer first.</li></ul>",
+       "given": {
+        "Already set for you": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}",
+        "The device": "leaf3 never answers"
+       },
+       "type": "tap_fill"
+      },
+      {
+       "id": "apis-l03-bug",
+       "prompt": "The controller answers this with status 503, so it should print: try again later. It prints: report ready. Tap the broken line.",
+       "code": "r = requests.get(f\"{API}/reports\", headers=HEADERS, timeout=5)\nif r.status_code:\n    print(\"report ready\")\nelse:\n    print(\"try again later\")",
+       "bug_line": 1,
+       "fixed_line": "if r.ok:",
+       "explanation": "503 is a number that isn't 0, so the test always passes. Check r.ok, or compare the status with 200.",
+       "setup": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}\n",
+       "note": "<ul><li>A status of 503 means the server can't answer right now.</li><li><code>r.status_code</code> is the status as a number. In an <code>if</code>, any number except 0 counts as true.</li><li><code>r.ok</code> is True when the status is below 400, and False otherwise.</li></ul>",
+       "given": {
+        "Already set for you": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}"
+       },
+       "type": "spot_bug"
+      },
+      {
+       "id": "apis-l03-another",
+       "prompt": "The controller answers this request with status 404. Different ways to check for a good answer. Which ones give the same result?",
+       "setup": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}\nr = requests.get(f\"{API}/devices/leaf99\", headers=HEADERS, timeout=5)\n",
+       "target": "result",
+       "reference": "if r.status_code == 200:\n    result = \"good\"\nelse:\n    result = \"bad\"",
+       "variants": [
+        {
+         "code": "result = \"good\" if r.ok else \"bad\"",
+         "same": true,
+         "why": "r.ok is False for a 404."
+        },
+        {
+         "code": "try:\n    r.raise_for_status()\n    result = \"good\"\nexcept requests.exceptions.RequestException:\n    result = \"bad\"",
+         "same": true,
+         "why": "raise_for_status raises an HTTPError for a 404, and that is a kind of RequestException."
+        },
+        {
+         "code": "if r.status_code != 401:\n    result = \"good\"\nelse:\n    result = \"bad\"",
+         "same": false,
+         "why": "It only looks for 401, so a 404 passes as good."
+        }
+       ],
+       "when_to_use": "raise_for_status() is hard to forget and gives a clear message. Compare status_code when one status, such as 404, needs its own handling.",
+       "note": "<ul><li><code>r.ok</code> is True when the status is below 400.</li><li><code>r.status_code</code> is the status as a number. 200 means OK.</li><li><code>r.raise_for_status()</code> does nothing for a good answer, and raises an <code>HTTPError</code> for a status of 400 or more.</li><li>A <code>requests.exceptions.RequestException</code> covers an HTTPError too.</li></ul>",
+       "given": {
+        "Already set for you": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}\nr = requests.get(f\"{API}/devices/leaf99\", headers=HEADERS, timeout=5)",
+        "The answer": "r.status_code is 404"
+       },
+       "type": "another_way",
+       "result": "result = 'bad'"
+      },
+      {
+       "id": "apis-l03-code",
+       "prompt": "<code>fetch(url)</code> works for leaf1, but gives the error message as if it were a device for leaf99 (a 404), and crashes when it can't connect. Fix it so it <b>returns</b> the answer as a dict when all goes well. For <b>any</b> failed request, it should print a message of your choice and return <code>None</code>.",
+       "starter": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}\n\n\ndef fetch(url):\n    r = requests.get(url, headers=HEADERS, timeout=5)\n    # your code here\n    return r.json()\n\n\nprint(fetch(f\"{API}/devices/leaf1\"))\nprint(fetch(f\"{API}/devices/leaf99\"))\nprint(fetch(\"https://no-such-controller/api/devices\"))\n",
+       "solution": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}\n\n\ndef fetch(url):\n    try:\n        r = requests.get(url, headers=HEADERS, timeout=5)\n        r.raise_for_status()\n    except requests.exceptions.RequestException as e:\n        print(\"Request failed:\", e)\n        return None\n    return r.json()\n\n\nprint(fetch(f\"{API}/devices/leaf1\"))\nprint(fetch(f\"{API}/devices/leaf99\"))\nprint(fetch(\"https://no-such-controller/api/devices\"))\n",
+       "checks": "check(\"leaf1 still works\", (fetch(f\"{API}/devices/leaf1\") or {}).get(\"mgmt_ip\"), \"10.0.0.11\")\ncheck(\"a 404 gives None\", fetch(f\"{API}/devices/leaf99\"), None)\ncheck(\"no connection gives None\", fetch(\"https://no-such-controller/api/devices\"), None)\ncheck(\"no answer in time gives None\", fetch(\"https://leaf3/command-api\"), None)\n",
+       "hints": [
+        "Put the request in a try, and call r.raise_for_status() right after it, inside the try.",
+        "except requests.exceptions.RequestException as e: catches all the ways it can fail.",
+        "In the except: print(\"Request failed:\", e) and return None. After it: return r.json()"
+       ],
+       "alternatives": [],
+       "setup": "",
+       "note": "<ul><li><code>r.raise_for_status()</code> does nothing for a good answer, and raises an <code>HTTPError</code> for a status of 400 or more.</li><li><code>requests.exceptions.RequestException</code> covers every error the requests library raises: timeouts, failed connections and HTTP errors.</li><li><code>except SomeError as e:</code> puts the error in <code>e</code>, so you can print it.</li></ul>",
+       "given": {},
+       "type": "code"
+      }
+     ]
+    },
+    {
+     "id": "apis-l04",
+     "title": "Get every page",
+     "minutes": 9,
+     "steps": [
+      {
+       "id": "apis-l04-explain",
+       "body": "<p>Ask for every device and you may only get the first few. APIs split long lists into <b>pages</b>, and nothing warns you that there's more. Your audit just quietly misses devices.</p><p>This controller sends 3 at a time. Two keys tell you there's more:</p><ul><li><code>count</code> is how many there are in total.</li><li><code>next</code> is the address of the next page. On the last page it's <code>null</code>, which Python reads as <code>None</code>.</li></ul><p>Not every API does it this way, so look for \"pagination\" in its docs. The idea is always the same: keep asking until there's nothing left.</p>",
+       "example": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}\n\ndata = requests.get(f\"{API}/devices\", headers=HEADERS, timeout=5).json()\nprint(\"total:\", data[\"count\"])\nprint(\"in this answer:\", len(data[\"results\"]))\nprint(\"next page:\", data[\"next\"])\n",
+       "type": "explain",
+       "example_output": "total: 7\nin this answer: 3\nnext page: https://controller.lab.example/api/devices?limit=3&offset=3\n"
+      },
+      {
+       "id": "apis-l04-predict",
+       "prompt": "There are 7 devices, and each page holds 3. This follows the next link until there isn't one. What does it print?",
+       "code": "url = f\"{API}/devices\"\npages = 0\nwhile url:\n    data = requests.get(url, headers=HEADERS, timeout=5).json()\n    pages += 1\n    url = data[\"next\"]\nprint(pages)",
+       "options": [
+        "3",
+        "7",
+        "2",
+        "1"
+       ],
+       "answer": 0,
+       "setup": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}\n",
+       "note": "<ul><li><code>while url:</code> repeats for as long as <code>url</code> holds text, and stops when it's <code>None</code>.</li><li><code>data[\"next\"]</code> is the address of the next page, or <code>None</code> on the last page.</li><li><code>pages += 1</code> adds 1 to pages.</li></ul>",
+       "given": {
+        "Already set for you": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}",
+        "Page 1 of /devices": "{\n  \"count\": 7,\n  \"next\": \"https://...&offset=3\",\n  \"results\": [3 devices]\n}",
+        "The last page": "{\n  \"count\": 7,\n  \"next\": null,\n  \"results\": [1 device]\n}"
+       },
+       "type": "predict"
+      },
+      {
+       "id": "apis-l04-tap",
+       "prompt": "Fill the blanks so it collects the devices from every page and prints: 7",
+       "code": "url = f\"{API}/devices\"\ndevices = []\n{0} url:\n    data = requests.get(url, headers=HEADERS, timeout=5).json()\n    devices += data[{1}]\n    url = data[{2}]\nprint(len(devices))",
+       "tokens": [
+        "if",
+        "while",
+        "\"results\"",
+        "\"next\"",
+        "\"count\""
+       ],
+       "answer": [
+        "while",
+        "\"results\"",
+        "\"next\""
+       ],
+       "setup": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}\n",
+       "note": "<ul><li><code>while url:</code> repeats until <code>url</code> is <code>None</code>. <code>if url:</code> runs once at most.</li><li>In the answer, <code>\"count\"</code> is a number, <code>\"next\"</code> is the next page's address or <code>None</code>, and <code>\"results\"</code> is this page's devices.</li><li><code>devices += [...]</code> adds each item of the list.</li></ul>",
+       "given": {
+        "Already set for you": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}",
+        "Page 1 of /devices": "{\n  \"count\": 7,\n  \"next\": \"https://...&offset=3\",\n  \"results\": [3 devices]\n}",
+        "The last page": "{\n  \"count\": 7,\n  \"next\": null,\n  \"results\": [1 device]\n}"
+       },
+       "type": "tap_fill"
+      },
+      {
+       "id": "apis-l04-bug",
+       "prompt": "There are 7 devices, so this should print 7. It prints 3. Tap the broken line.",
+       "code": "url = f\"{API}/devices\"\ndevices = []\nwhile url:\n    data = requests.get(url, headers=HEADERS, timeout=5).json()\n    devices.append(data[\"results\"])\n    url = data[\"next\"]\nprint(len(devices))",
+       "bug_line": 4,
+       "fixed_line": "    devices.extend(data[\"results\"])",
+       "explanation": "append put each page in as one item, giving a list of 3 lists. extend adds the devices one by one.",
+       "setup": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}\n",
+       "note": "<ul><li><code>while url:</code> repeats for as long as <code>url</code> holds text, and stops when it's <code>None</code>.</li><li><code>data[\"next\"]</code> is the address of the next page, or <code>None</code> on the last page.</li><li><code>a.extend(b)</code> adds each item of b to a. <code>a.append(b)</code> adds b itself as one item.</li></ul>",
+       "given": {
+        "Already set for you": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}",
+        "Page 1 of /devices": "{\n  \"count\": 7,\n  \"next\": \"https://...&offset=3\",\n  \"results\": [3 devices]\n}",
+        "The last page": "{\n  \"count\": 7,\n  \"next\": null,\n  \"results\": [1 device]\n}"
+       },
+       "type": "spot_bug"
+      },
+      {
+       "id": "apis-l04-reorder",
+       "prompt": "Put the lines in order so it reads every page and prints each page's size: 3, then 3, then 1",
+       "lines": [
+        "url = f\"{API}/devices\"",
+        "while url:",
+        "    r = requests.get(url, headers=HEADERS, timeout=5)",
+        "    data = r.json()",
+        "    print(len(data[\"results\"]))",
+        "    url = data[\"next\"]"
+       ],
+       "setup": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}\n",
+       "note": "<ul><li><code>while url:</code> repeats for as long as <code>url</code> holds text, and stops when it's <code>None</code>.</li><li><code>data[\"next\"]</code> is the address of the next page, or <code>None</code> on the last page.</li><li><code>r.json()</code> turns the answer into Python dicts and lists.</li></ul>",
+       "given": {
+        "Already set for you": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}",
+        "Page 1 of /devices": "{\n  \"count\": 7,\n  \"next\": \"https://...&offset=3\",\n  \"results\": [3 devices]\n}",
+        "The last page": "{\n  \"count\": 7,\n  \"next\": null,\n  \"results\": [1 device]\n}"
+       },
+       "type": "reorder"
+      },
+      {
+       "id": "apis-l04-another",
+       "prompt": "devices holds all 7 devices, already collected. Different ways to list the active leaves' names. Which ones give the same names?",
+       "setup": "devices = [{\"name\": n, \"role\": r, \"status\": s} for n, r, s in [(\"spine1\", \"spine\", \"active\"), (\"leaf1\", \"leaf\", \"active\"), (\"leaf2\", \"leaf\", \"active\"), (\"leaf3\", \"leaf\", \"active\"), (\"leaf4\", \"leaf\", \"planned\"), (\"oob1\", \"oob\", \"active\"), (\"spine2\", \"spine\", \"active\")]]",
+       "target": "names",
+       "reference": "names = []\nfor d in devices:\n    if d[\"role\"] == \"leaf\" and d[\"status\"] == \"active\":\n        names.append(d[\"name\"])",
+       "variants": [
+        {
+         "code": "names = [d[\"name\"] for d in devices if d[\"role\"] == \"leaf\" and d[\"status\"] == \"active\"]",
+         "same": true,
+         "why": "The same loop and test on one line."
+        },
+        {
+         "code": "names = [d[\"name\"] for d in devices if d[\"role\"] == \"leaf\" or d[\"status\"] == \"active\"]",
+         "same": false,
+         "why": "or lets in the planned leaf, and the active spines and oob1 too."
+        },
+        {
+         "code": "leaves = [d for d in devices if d[\"role\"] == \"leaf\"]\nnames = [d[\"name\"] for d in leaves if d[\"status\"] == \"active\"]",
+         "same": true,
+         "why": "Two filters, one after the other."
+        }
+       ],
+       "when_to_use": "If the API has a filter for it, use that instead: fewer pages to fetch. Filter in Python when it doesn't.",
+       "note": "<ul><li><code>[f(d) for d in devices if test]</code> keeps the items that pass the test.</li><li><code>and</code> needs both to be true. <code>or</code> needs only one.</li><li>leaf1, leaf2 and leaf3 are active. leaf4 is planned. The other three devices aren't leaves, and are active.</li></ul>",
+       "given": {
+        "One item of devices": "{\"name\": \"leaf1\",\n \"role\": \"leaf\",\n \"status\": \"active\"}"
+       },
+       "type": "another_way",
+       "result": "names = ['leaf1', 'leaf2', 'leaf3']"
+      },
+      {
+       "id": "apis-l04-code",
+       "prompt": "Finish <code>get_all(url)</code>: it <b>returns</b> one list with the devices from <b>every</b> page, starting at <code>url</code>. Each answer has this page's devices under <code>results</code>, and the next page's address under <code>next</code> (<code>None</code> on the last page). For <code>/devices</code> it should return 7 devices.",
+       "starter": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}\n\n\ndef get_all(url):\n    items = []\n    # your code here\n    return items\n\n\ndevices = get_all(f\"{API}/devices\")\nprint(len(devices), \"devices\")\n",
+       "solution": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}\n\n\ndef get_all(url):\n    items = []\n    while url:\n        r = requests.get(url, headers=HEADERS, timeout=5)\n        r.raise_for_status()\n        data = r.json()\n        items.extend(data[\"results\"])\n        url = data[\"next\"]\n    return items\n\n\ndevices = get_all(f\"{API}/devices\")\nprint(len(devices), \"devices\")\n",
+       "checks": "check(\"7 devices, in order\", [d[\"name\"] for d in get_all(f\"{API}/devices\")], [\"spine1\", \"leaf1\", \"leaf2\", \"leaf3\", \"leaf4\", \"oob1\", \"spine2\"])\ncheck(\"a list that fits on one page\", len(get_all(f\"{API}/devices?site=dc2\")), 3)\ncheck(\"a list with nothing in it\", get_all(f\"{API}/devices?site=dc9\"), [])\n",
+       "hints": [
+        "Loop with while url: and make one request each time round.",
+        "Inside: data = requests.get(url, headers=HEADERS, timeout=5).json(), then items.extend(data[\"results\"])",
+        "The last line of the loop moves on: url = data[\"next\"]"
+       ],
+       "alternatives": [],
+       "setup": "",
+       "note": "<ul><li><code>while url:</code> repeats for as long as <code>url</code> holds text, and stops when it's <code>None</code>.</li><li><code>a.extend(b)</code> adds each item of b to a. <code>a.append(b)</code> adds b itself as one item.</li><li>Send <code>headers=HEADERS</code> with every request, since each page needs the token.</li></ul>",
+       "given": {},
+       "type": "code"
+      }
+     ]
+    },
+    {
+     "id": "apis-l05",
+     "title": "Arista eAPI: show commands as JSON",
+     "minutes": 10,
+     "steps": [
+      {
+       "id": "apis-l05-explain",
+       "body": "<p>Arista switches have an API too, called <b>eAPI</b>. You send the show commands you already know, and get JSON back instead of columns of text. It has to be switched on first, under <code>management api http-commands</code>.</p><p>Asking with <code>get</code> isn't enough here, because you're sending something. <code>requests.post(url, json=payload)</code> sends a dict as JSON. Most of the payload never changes, only <code>cmds</code> does.</p><ul><li><code>auth=(user, password)</code> logs in with a username and password.</li><li>The answers are in <code>result</code>: a list with one item per command, in order.</li></ul><p>Real switches often use a certificate your computer doesn't know. Point <code>verify=</code> at your company's CA file rather than turning the check off.</p>",
+       "example": "import requests\n\npayload = {\n    \"jsonrpc\": \"2.0\",\n    \"method\": \"runCmds\",\n    \"params\": {\"version\": 1, \"cmds\": [\"show hostname\", \"show version\"], \"format\": \"json\"},\n    \"id\": \"1\",\n}\nr = requests.post(\"https://leaf1/command-api\", json=payload,\n                  auth=(\"netops\", \"lab123\"), timeout=5)\nr.raise_for_status()\nresult = r.json()[\"result\"]\nprint(result[0][\"hostname\"])\nprint(result[1][\"version\"])\n",
+       "type": "explain",
+       "example_output": "leaf1\n4.32.1F\n"
+      },
+      {
+       "id": "apis-l05-predict",
+       "prompt": "Two commands go out in one request. What does this print?",
+       "code": "answer = run(\"leaf1\", [\"show version\", \"show hostname\"])\nprint(len(answer[\"result\"]))\nprint(answer[\"result\"][1][\"hostname\"])",
+       "options": [
+        "2\nleaf1",
+        "1\nleaf1",
+        "2\n4.32.1F",
+        "2\nKeyError"
+       ],
+       "answer": 0,
+       "setup": "import requests\n\ndef run(host, cmds):\n    payload = {\n        \"jsonrpc\": \"2.0\",\n        \"method\": \"runCmds\",\n        \"params\": {\"version\": 1, \"cmds\": cmds, \"format\": \"json\"},\n        \"id\": \"1\",\n    }\n    r = requests.post(\n        f\"https://{host}/command-api\",\n        json=payload, auth=(\"netops\", \"lab123\"), timeout=5,\n    )\n    r.raise_for_status()\n    return r.json()\n",
+       "note": "<ul><li><code>answer[\"result\"]</code> is a list with one item per command, in the order you sent them. <code>[0]</code> is the first.</li><li><code>len()</code> counts the items in a list.</li></ul>",
+       "given": {
+        "Already set for you": "run(host, cmds)\n# sends a list of show commands\n# to a switch, returns the answer",
+        "What each command gives": "\"show version\":\n  {\"version\": \"4.32.1F\", ...}\n\"show hostname\":\n  {\"hostname\": \"leaf1\", ...}"
+       },
+       "type": "predict"
+      },
+      {
+       "id": "apis-l05-tap",
+       "prompt": "Fill the blanks so it sends the payload to the switch, logged in, and prints the version: 4.32.1F",
+       "code": "url = \"https://leaf1/command-api\"\nr = requests.{0}(url, {1}=payload, {2}=LOGIN, timeout=5)\nprint(r.json()[\"result\"][0][\"version\"])",
+       "tokens": [
+        "get",
+        "post",
+        "params",
+        "json",
+        "auth"
+       ],
+       "answer": [
+        "post",
+        "json",
+        "auth"
+       ],
+       "setup": "import requests\n\npayload = {\n    \"jsonrpc\": \"2.0\",\n    \"method\": \"runCmds\",\n    \"params\": {\"version\": 1, \"cmds\": [\"show version\"], \"format\": \"json\"},\n    \"id\": \"1\",\n}\nLOGIN = (\"netops\", \"lab123\")\n",
+       "note": "<ul><li><code>requests.post</code> sends data. <code>requests.get</code> only asks, and eAPI doesn't accept it.</li><li><code>json=payload</code> sends a dict as JSON. <code>auth=(user, password)</code> logs in. <code>params=</code> adds filters to the address.</li></ul>",
+       "given": {
+        "Already set for you": "import requests\n\npayload = {...}  # runs show version\nLOGIN = (\"netops\", \"lab123\")",
+        "What the switch answers": "{\n  \"result\": [\n    {\"version\": \"4.32.1F\", ...}\n  ]\n}"
+       },
+       "type": "tap_fill"
+      },
+      {
+       "id": "apis-l05-bug",
+       "prompt": "This should print leaf1's version, 4.32.1F. It crashes with a TypeError instead. Tap the broken line.",
+       "code": "answer = run(\"leaf1\", [\"show version\"])\nfirst = answer[\"result\"]\nprint(first[\"version\"])",
+       "bug_line": 1,
+       "fixed_line": "first = answer[\"result\"][0]",
+       "explanation": "result is a list, even for one command. Take item 0 first.",
+       "setup": "import requests\n\ndef run(host, cmds):\n    payload = {\n        \"jsonrpc\": \"2.0\",\n        \"method\": \"runCmds\",\n        \"params\": {\"version\": 1, \"cmds\": cmds, \"format\": \"json\"},\n        \"id\": \"1\",\n    }\n    r = requests.post(\n        f\"https://{host}/command-api\",\n        json=payload, auth=(\"netops\", \"lab123\"), timeout=5,\n    )\n    r.raise_for_status()\n    return r.json()\n",
+       "note": "<ul><li><code>answer[\"result\"]</code> is a list with one item per command, in the order you sent them. <code>[0]</code> is the first.</li><li>A list is indexed with a number, and a dict with a key.</li></ul>",
+       "given": {
+        "Already set for you": "run(host, cmds)\n# sends a list of show commands\n# to a switch, returns the answer",
+        "What the switch answers": "{\n  \"result\": [\n    {\"version\": \"4.32.1F\", ...}\n  ]\n}"
+       },
+       "type": "spot_bug"
+      },
+      {
+       "id": "apis-l05-explain-errors",
+       "body": "<p>One trap: if a command is wrong, eAPI still answers with status <b>200</b>, so <code>raise_for_status()</code> is happy. The request worked. The command didn't.</p><p>The sign is in the JSON: an <code>error</code> key instead of <code>result</code>. Check for it before you read the result.</p>",
+       "example": "import requests\n\ndef run(host, cmds):\n    payload = {\n        \"jsonrpc\": \"2.0\",\n        \"method\": \"runCmds\",\n        \"params\": {\"version\": 1, \"cmds\": cmds, \"format\": \"json\"},\n        \"id\": \"1\",\n    }\n    r = requests.post(\n        f\"https://{host}/command-api\",\n        json=payload, auth=(\"netops\", \"lab123\"), timeout=5,\n    )\n    r.raise_for_status()\n    return r.json()\n\nfor cmd in [\"show version\", \"show verison\"]:\n    answer = run(\"leaf1\", [cmd])\n    if \"error\" in answer:\n        print(\"Problem:\", answer[\"error\"][\"message\"])\n    else:\n        print(\"OK:\", answer[\"result\"][0][\"version\"])\n",
+       "type": "explain",
+       "example_output": "OK: 4.32.1F\nProblem: CLI command 1 of 1 'show verison' failed: invalid command\n"
+      },
+      {
+       "id": "apis-l05-predict-error",
+       "prompt": "The command has a typo: verison. What does this print?",
+       "code": "answer = run(\"leaf1\", [\"show verison\"])\nif \"error\" in answer:\n    print(\"code\", answer[\"error\"][\"code\"])\nelse:\n    print(answer[\"result\"][0][\"version\"])",
+       "options": [
+        "code 1002",
+        "4.32.1F",
+        "code 200",
+        "HTTPError"
+       ],
+       "answer": 0,
+       "setup": "import requests\n\ndef run(host, cmds):\n    payload = {\n        \"jsonrpc\": \"2.0\",\n        \"method\": \"runCmds\",\n        \"params\": {\"version\": 1, \"cmds\": cmds, \"format\": \"json\"},\n        \"id\": \"1\",\n    }\n    r = requests.post(\n        f\"https://{host}/command-api\",\n        json=payload, auth=(\"netops\", \"lab123\"), timeout=5,\n    )\n    r.raise_for_status()\n    return r.json()\n",
+       "note": "<ul><li>If a command is wrong, the answer has an <code>\"error\"</code> key instead of <code>\"result\"</code>. The status code is still 200.</li><li><code>\"error\" in answer</code> is True when the dict has a key called error.</li></ul>",
+       "given": {
+        "Already set for you": "run(host, cmds)\n# sends a list of show commands\n# to a switch, returns the answer",
+        "What a wrong command gives": "{\n  \"error\": {\n    \"code\": 1002,\n    \"message\": \"CLI command 1 of 1 ...\"\n  }\n}"
+       },
+       "type": "predict"
+      },
+      {
+       "id": "apis-l05-another",
+       "prompt": "Different ways to count the ports that are connected. Which ones give the same up?",
+       "setup": "ports = {\n  \"Ethernet1\": {\"linkStatus\": \"connected\"},\n  \"Ethernet2\": {\"linkStatus\": \"notconnect\"},\n  \"Ethernet3\": {\"linkStatus\": \"connected\"},\n}",
+       "target": "up",
+       "reference": "up = 0\nfor name, info in ports.items():\n    if info[\"linkStatus\"] == \"connected\":\n        up += 1",
+       "variants": [
+        {
+         "code": "up = sum(1 for info in ports.values() if info[\"linkStatus\"] == \"connected\")",
+         "same": true,
+         "why": "Adds 1 for each port that passes the test."
+        },
+        {
+         "code": "up = len([p for p in ports if ports[p][\"linkStatus\"] == \"connected\"])",
+         "same": true,
+         "why": "p is the port name, and ports[p] looks up its details."
+        },
+        {
+         "code": "up = len(ports)",
+         "same": false,
+         "why": "That counts every port, connected or not: 3."
+        }
+       ],
+       "when_to_use": "The loop is easiest to extend. Use sum or len when a count is all you need.",
+       "note": "<ul><li><code>ports.values()</code> goes through the inner dicts. Looping over <code>ports</code> itself gives the keys: the port names.</li><li><code>sum(1 for x in items if test)</code> counts the items that pass the test.</li><li><code>len([...])</code> counts the items in a list.</li></ul>",
+       "given": {
+        "Already set for you": "ports = {\n  \"Ethernet1\": {\"linkStatus\": \"connected\"},\n  \"Ethernet2\": {\"linkStatus\": \"notconnect\"},\n  \"Ethernet3\": {\"linkStatus\": \"connected\"},\n}"
+       },
+       "type": "another_way",
+       "result": "up = 2"
+      },
+      {
+       "id": "apis-l05-code",
+       "prompt": "Finish <code>ports_down(host)</code>: it <b>returns</b> a list of the ports whose <code>linkStatus</code> isn't <code>connected</code>. The request is already made. For leaf1 it should return <code>[\"Ethernet4\"]</code>, and for leaf2 <code>[\"Ethernet2\"]</code>.",
+       "starter": "import requests\n\ndef run(host, cmds):\n    payload = {\n        \"jsonrpc\": \"2.0\",\n        \"method\": \"runCmds\",\n        \"params\": {\"version\": 1, \"cmds\": cmds, \"format\": \"json\"},\n        \"id\": \"1\",\n    }\n    r = requests.post(\n        f\"https://{host}/command-api\",\n        json=payload, auth=(\"netops\", \"lab123\"), timeout=5,\n    )\n    r.raise_for_status()\n    return r.json()\n\n\ndef ports_down(host):\n    answer = run(host, [\"show interfaces status\"])\n    # your code here\n    return []\n\n\nprint(\"leaf1:\", ports_down(\"leaf1\"))\nprint(\"leaf2:\", ports_down(\"leaf2\"))\n",
+       "solution": "import requests\n\ndef run(host, cmds):\n    payload = {\n        \"jsonrpc\": \"2.0\",\n        \"method\": \"runCmds\",\n        \"params\": {\"version\": 1, \"cmds\": cmds, \"format\": \"json\"},\n        \"id\": \"1\",\n    }\n    r = requests.post(\n        f\"https://{host}/command-api\",\n        json=payload, auth=(\"netops\", \"lab123\"), timeout=5,\n    )\n    r.raise_for_status()\n    return r.json()\n\n\ndef ports_down(host):\n    answer = run(host, [\"show interfaces status\"])\n    ports = answer[\"result\"][0][\"interfaceStatuses\"]\n    down = []\n    for port, info in ports.items():\n        if info[\"linkStatus\"] != \"connected\":\n            down.append(port)\n    return down\n\n\nprint(\"leaf1:\", ports_down(\"leaf1\"))\nprint(\"leaf2:\", ports_down(\"leaf2\"))\n",
+       "checks": "check(\"leaf1\", ports_down(\"leaf1\"), [\"Ethernet4\"])\ncheck(\"leaf2\", ports_down(\"leaf2\"), [\"Ethernet2\"])\n",
+       "hints": [
+        "Step down to the ports: ports = answer[\"result\"][0][\"interfaceStatuses\"]",
+        "Start with down = [], then for port, info in ports.items():",
+        "if info[\"linkStatus\"] != \"connected\": down.append(port). After the loop: return down"
+       ],
+       "alternatives": [
+        "import requests\n\ndef run(host, cmds):\n    payload = {\n        \"jsonrpc\": \"2.0\",\n        \"method\": \"runCmds\",\n        \"params\": {\"version\": 1, \"cmds\": cmds, \"format\": \"json\"},\n        \"id\": \"1\",\n    }\n    r = requests.post(\n        f\"https://{host}/command-api\",\n        json=payload, auth=(\"netops\", \"lab123\"), timeout=5,\n    )\n    r.raise_for_status()\n    return r.json()\n\n\ndef ports_down(host):\n    answer = run(host, [\"show interfaces status\"])\n    ports = answer[\"result\"][0][\"interfaceStatuses\"]\n    return [port for port, info in ports.items() if info[\"linkStatus\"] != \"connected\"]\n\n\nprint(\"leaf1:\", ports_down(\"leaf1\"))\nprint(\"leaf2:\", ports_down(\"leaf2\"))\n"
+       ],
+       "setup": "",
+       "note": "<ul><li><code>answer[\"result\"]</code> is a list with one item per command, in the order you sent them. <code>[0]</code> is the first.</li><li>The ports are in a dict under <code>interfaceStatuses</code>, with the port name as the key. <code>for port, info in ports.items():</code> gives you both.</li></ul>",
+       "given": {
+        "What the switch answers": "{\n  \"result\": [\n    {\"interfaceStatuses\": {\n      \"Ethernet1\": {\n        \"description\": \"spine1-uplink\",\n        \"linkStatus\": \"connected\"\n      },\n      ...\n    }}\n  ]\n}"
+       },
+       "type": "code"
+      }
+     ]
+    },
+    {
+     "id": "apis-l06",
+     "title": "RESTCONF: read and change an interface",
+     "minutes": 10,
+     "steps": [
+      {
+       "id": "apis-l06-explain",
+       "body": "<p><b>RESTCONF</b> is a standard API that many vendors' routers support, including Cisco IOS XE. Every piece of config has its own address, so you can ask for exactly one interface.</p><ul><li>The address follows a <b>YANG model</b>, a published description of the config. <code>ietf-interfaces</code> is the standard one for interfaces.</li><li>The <code>Accept</code> header says which format you want back. Without it, some devices answer in XML.</li></ul><p>The answer is wrapped in one key named after the model: <code>\"ietf-interfaces:interface\"</code>.</p>",
+       "example": "import requests\n\nBASE = \"https://core1/restconf/data/ietf-interfaces:interfaces\"\nAUTH = (\"netops\", \"lab123\")\nHEADERS = {\n    \"Accept\": \"application/yang-data+json\",\n    \"Content-Type\": \"application/yang-data+json\",\n}\n\nr = requests.get(f\"{BASE}/interface=GigabitEthernet1\",\n                 headers=HEADERS, auth=AUTH, timeout=5)\nr.raise_for_status()\nintf = r.json()[\"ietf-interfaces:interface\"]\nprint(intf[\"name\"], \"|\", intf[\"description\"], \"|\", intf[\"enabled\"])\n",
+       "type": "explain",
+       "example_output": "GigabitEthernet1 | to spine1 | True\n"
+      },
+      {
+       "id": "apis-l06-predict",
+       "prompt": "What does this print?",
+       "code": "r = requests.get(f\"{BASE}/interface=GigabitEthernet2\",\n                 headers=HEADERS, auth=AUTH, timeout=5)\nintf = r.json()[\"ietf-interfaces:interface\"]\nprint(intf[\"enabled\"], not intf[\"description\"])",
+       "options": [
+        "True True",
+        "True False",
+        "true true",
+        "False True"
+       ],
+       "answer": 0,
+       "setup": "import requests\n\nBASE = \"https://core1/restconf/data/ietf-interfaces:interfaces\"\nAUTH = (\"netops\", \"lab123\")\nHEADERS = {\n    \"Accept\": \"application/yang-data+json\",\n    \"Content-Type\": \"application/yang-data+json\",\n}\n",
+       "note": "<ul><li><code>f\"{BASE}/interface=GigabitEthernet2\"</code> is the address of one interface.</li><li>JSON's <code>true</code> becomes Python's <code>True</code>.</li><li><code>not x</code> is True when x is empty text.</li></ul>",
+       "given": {
+        "Already set for you": "BASE     # interfaces address\nAUTH     # user and password\nHEADERS  # asks for JSON",
+        "What core1 answers": "{\n  \"ietf-interfaces:interface\": {\n    \"name\": \"GigabitEthernet2\",\n    \"type\": \"iana-if-type:ethernetCsmacd\",\n    \"description\": \"\",\n    \"enabled\": true\n  }\n}"
+       },
+       "type": "predict"
+      },
+      {
+       "id": "apis-l06-explain-patch",
+       "body": "<p>To <b>change</b> something, send the same shape back with <code>requests.patch</code>. Include only the fields you want to change, and the rest stay as they are.</p><ul><li><code>Content-Type</code> says which format you're sending. RESTCONF wants <code>application/yang-data+json</code>.</li><li>Success is status <b>204</b>: done, nothing to send back.</li></ul><p>Be careful with <code>requests.put</code>. It <b>replaces</b> the whole interface with what you send, so anything you left out is gone.</p>",
+       "example": "import requests\n\nBASE = \"https://core1/restconf/data/ietf-interfaces:interfaces\"\nAUTH = (\"netops\", \"lab123\")\nHEADERS = {\n    \"Accept\": \"application/yang-data+json\",\n    \"Content-Type\": \"application/yang-data+json\",\n}\n\nurl = f\"{BASE}/interface=GigabitEthernet3\"\nbody = {\"ietf-interfaces:interface\": {\"description\": \"to leaf3\"}}\nr = requests.patch(url, json=body, headers=HEADERS, auth=AUTH, timeout=5)\nprint(r.status_code)\nr = requests.get(url, headers=HEADERS, auth=AUTH, timeout=5)\nprint(r.json()[\"ietf-interfaces:interface\"][\"description\"])\n",
+       "type": "explain",
+       "example_output": "204\nto leaf3\n"
+      },
+      {
+       "id": "apis-l06-tap",
+       "prompt": "Fill the blanks so it changes the description of GigabitEthernet2 and prints: 204",
+       "code": "body = {\"ietf-interfaces:interface\": {\"description\": \"to spine2\"}}\nr = requests.{0}(f\"{BASE}/interface=GigabitEthernet2\",\n                   {1}=body, headers=HEADERS, auth=AUTH, timeout=5)\nprint(r.status_code)",
+       "tokens": [
+        "get",
+        "patch",
+        "params",
+        "json"
+       ],
+       "answer": [
+        "patch",
+        "json"
+       ],
+       "setup": "import requests\n\nBASE = \"https://core1/restconf/data/ietf-interfaces:interfaces\"\nAUTH = (\"netops\", \"lab123\")\nHEADERS = {\n    \"Accept\": \"application/yang-data+json\",\n    \"Content-Type\": \"application/yang-data+json\",\n}\n",
+       "note": "<ul><li><code>requests.patch</code> changes only the fields you send. <code>requests.get</code> only reads.</li><li>A successful change answers with status 204, which means \"done, nothing to send back\".</li><li><code>json=</code> sends a dict as the request's content. <code>params=</code> adds filters to the end of the address.</li></ul>",
+       "given": {
+        "Already set for you": "BASE     # interfaces address\nAUTH     # user and password\nHEADERS  # asks for JSON"
+       },
+       "type": "tap_fill"
+      },
+      {
+       "id": "apis-l06-bug",
+       "prompt": "This should shut down GigabitEthernet2 and print 204. It prints 400, which means core1 couldn't make sense of the body. Tap the broken line.",
+       "code": "url = f\"{BASE}/interface=GigabitEthernet2\"\nbody = {\"enabled\": False}\nr = requests.patch(url, json=body, headers=HEADERS, auth=AUTH, timeout=5)\nprint(r.status_code)",
+       "bug_line": 1,
+       "fixed_line": "body = {\"ietf-interfaces:interface\": {\"enabled\": False}}",
+       "explanation": "The field was sent without its wrapper, so the device can't tell what it belongs to.",
+       "setup": "import requests\n\nBASE = \"https://core1/restconf/data/ietf-interfaces:interfaces\"\nAUTH = (\"netops\", \"lab123\")\nHEADERS = {\n    \"Accept\": \"application/yang-data+json\",\n    \"Content-Type\": \"application/yang-data+json\",\n}\n",
+       "note": "<ul><li>The body needs the same shape as the answer to a get: the fields sit inside <code>\"ietf-interfaces:interface\"</code>.</li><li><code>enabled</code> is False when an interface is shut down.</li><li>A successful change answers with status 204, which means \"done, nothing to send back\".</li></ul>",
+       "given": {
+        "Already set for you": "BASE     # interfaces address\nAUTH     # user and password\nHEADERS  # asks for JSON",
+        "What a get answers": "{\n  \"ietf-interfaces:interface\": {\n    \"name\": \"GigabitEthernet2\",\n    \"type\": \"iana-if-type:ethernetCsmacd\",\n    \"description\": \"\",\n    \"enabled\": true\n  }\n}"
+       },
+       "type": "spot_bug"
+      },
+      {
+       "id": "apis-l06-reorder",
+       "prompt": "GigabitEthernet3 is shut down. Put the lines in order so it's enabled first and then checked, printing: True",
+       "lines": [
+        "url = f\"{BASE}/interface=GigabitEthernet3\"",
+        "body = {\"ietf-interfaces:interface\": {\"enabled\": True}}",
+        "requests.patch(url, json=body, headers=HEADERS, auth=AUTH, timeout=5)",
+        "r = requests.get(url, headers=HEADERS, auth=AUTH, timeout=5)",
+        "print(r.json()[\"ietf-interfaces:interface\"][\"enabled\"])"
+       ],
+       "setup": "import requests\n\nBASE = \"https://core1/restconf/data/ietf-interfaces:interfaces\"\nAUTH = (\"netops\", \"lab123\")\nHEADERS = {\n    \"Accept\": \"application/yang-data+json\",\n    \"Content-Type\": \"application/yang-data+json\",\n}\n",
+       "note": "<ul><li><code>requests.patch</code> changes only the fields you send. <code>requests.get</code> only reads.</li><li>Read the interface after the change, or you'll see its old state.</li><li>A line can only use a variable after the line that creates it.</li></ul>",
+       "given": {
+        "Already set for you": "BASE     # interfaces address\nAUTH     # user and password\nHEADERS  # asks for JSON"
+       },
+       "type": "reorder"
+      },
+      {
+       "id": "apis-l06-another",
+       "prompt": "Different ways to read the description of GigabitEthernet1. Which ones give the same text?",
+       "setup": "import requests\n\nBASE = \"https://core1/restconf/data/ietf-interfaces:interfaces\"\nAUTH = (\"netops\", \"lab123\")\nHEADERS = {\n    \"Accept\": \"application/yang-data+json\",\n    \"Content-Type\": \"application/yang-data+json\",\n}\nurl = f\"{BASE}/interface=GigabitEthernet1\"\nKEY = \"ietf-interfaces:interface\"\n",
+       "target": "text",
+       "reference": "r = requests.get(url, headers=HEADERS, auth=AUTH, timeout=5)\ntext = r.json()[KEY][\"description\"]",
+       "variants": [
+        {
+         "code": "s = requests.Session()\ns.headers.update(HEADERS)\ns.auth = AUTH\ntext = s.get(url, timeout=5).json()[KEY][\"description\"]",
+         "same": true,
+         "why": "The session adds the headers and login by itself."
+        },
+        {
+         "code": "r = requests.get(url, auth=AUTH, timeout=5)\ntext = r.json()[KEY][\"description\"]",
+         "same": false,
+         "why": "No Accept header, so the answer is XML and .json() fails."
+        },
+        {
+         "code": "intf = requests.get(url, headers=HEADERS, auth=AUTH, timeout=5).json()[KEY]\ntext = intf[\"description\"]",
+         "same": true,
+         "why": "The same request, with a name for the interface."
+        }
+       ],
+       "when_to_use": "Use a Session when you make several requests to the same device. It's less typing, and faster because it keeps the connection open.",
+       "note": "<ul><li><code>requests.Session()</code> remembers headers and a login, and uses them for each request you make with it.</li><li>The <code>Accept</code> header asks for JSON. Without it, core1 answers in XML, and <code>r.json()</code> raises an error.</li></ul>",
+       "given": {
+        "Already set for you": "BASE     # interfaces address\nAUTH     # user and password\nHEADERS  # asks for JSON\nurl      # address of Gi1\nKEY = \"ietf-interfaces:interface\""
+       },
+       "type": "another_way",
+       "result": "text = 'to spine1'"
+      },
+      {
+       "id": "apis-l06-code",
+       "prompt": "Finish <code>describe(name, text)</code>. It sets the description of one interface on core1, and <b>returns</b> <code>True</code> if the device answers with status 204, or <code>False</code> for any other status. GigabitEthernet2 exists, so the first call should give True. GigabitEthernet9 doesn't, so the second should give False.",
+       "starter": "import requests\n\nBASE = \"https://core1/restconf/data/ietf-interfaces:interfaces\"\nAUTH = (\"netops\", \"lab123\")\nHEADERS = {\n    \"Accept\": \"application/yang-data+json\",\n    \"Content-Type\": \"application/yang-data+json\",\n}\n\n\ndef describe(name, text):\n    url = f\"{BASE}/interface={name}\"\n    # your code here\n    return None\n\n\nprint(describe(\"GigabitEthernet2\", \"to spine2\"))\nprint(describe(\"GigabitEthernet9\", \"no such port\"))\n",
+       "solution": "import requests\n\nBASE = \"https://core1/restconf/data/ietf-interfaces:interfaces\"\nAUTH = (\"netops\", \"lab123\")\nHEADERS = {\n    \"Accept\": \"application/yang-data+json\",\n    \"Content-Type\": \"application/yang-data+json\",\n}\n\n\ndef describe(name, text):\n    url = f\"{BASE}/interface={name}\"\n    body = {\"ietf-interfaces:interface\": {\"description\": text}}\n    r = requests.patch(url, json=body, headers=HEADERS, auth=AUTH, timeout=5)\n    return r.status_code == 204\n\n\nprint(describe(\"GigabitEthernet2\", \"to spine2\"))\nprint(describe(\"GigabitEthernet9\", \"no such port\"))\n",
+       "checks": "check(\"a real interface\", describe(\"GigabitEthernet2\", \"to spine2\"), True)\ncheck(\"one that doesn't exist\", describe(\"GigabitEthernet9\", \"x\"), False)\ndescribe(\"GigabitEthernet3\", \"to leaf9\")\n_r = requests.get(f\"{BASE}/interface=GigabitEthernet3\", headers=HEADERS, auth=AUTH, timeout=5)\ncheck(\"the description really changed\", _r.json()[\"ietf-interfaces:interface\"][\"description\"], \"to leaf9\")\n",
+       "hints": [
+        "Build the body first: body = {\"ietf-interfaces:interface\": {\"description\": text}}",
+        "r = requests.patch(url, json=body, headers=HEADERS, auth=AUTH, timeout=5)",
+        "return r.status_code == 204 gives True or False by itself."
+       ],
+       "alternatives": [],
+       "setup": "",
+       "note": "<ul><li><code>requests.patch</code> changes only the fields you send. <code>requests.get</code> only reads.</li><li>A successful change answers with status 204, which means \"done, nothing to send back\".</li><li>The body has this shape: <code>{\"ietf-interfaces:interface\": {\"description\": \"...\"}}</code></li><li>Send <code>json=</code>, <code>headers=HEADERS</code> and <code>auth=AUTH</code>.</li></ul>",
+       "given": {},
+       "type": "code"
+      }
+     ]
+    }
+   ],
+   "labs": [
+    {
+     "id": "lab-apis-drift",
+     "title": "Version drift: controller vs reality",
+     "prompt": "<p>The controller says which software version every device <b>should</b> run. The switches know what they <b>actually</b> run. Find the differences. The controller and switches are simulated.</p>\n<p><code>get_leaves(token)</code> returns a list of the controller's devices (dicts) whose role is <code>leaf</code> and status is <code>active</code>. Ask <code>/devices</code>, which takes the filters\n<code>role</code> and <code>status</code> and wants the header <code>Authorization: Token ...</code>, with the token in place of the dots. Answers come in pages: the devices are under <code>results</code>, and <code>next</code> is the next page's address, or <code>None</code>\non the last page. Each device has a <code>name</code> and an <code>os_version</code>. If the token is refused, let <code>raise_for_status()</code> raise its error.</p>\n<p><code>drift(devices)</code> takes a list of those dicts and returns a dict with an entry only for devices with a problem:</p>\n<ul><li>a different version: <code>\"runs 4.30.5M, should run 4.32.1F\"</code></li>\n<li>no answer, or any other failed request: <code>\"unreachable\"</code></li></ul>\n<p>The helper <code>run(host, cmds)</code> is written for you. It sends show commands to a switch and returns the answer. For <code>show version</code>, the version is at\n<code>answer[\"result\"][0][\"version\"]</code>. When the request fails it raises a <code>requests.exceptions.RequestException</code>.</p>\n<p>The token is in <code>token.txt</code>.</p>",
+     "files": {
+      "token.txt": "lab-token\n"
+     },
+     "starter": "import requests\n\nAPI = \"https://controller.lab.example/api\"\n\n\ndef run(host, cmds):\n    payload = {\n        \"jsonrpc\": \"2.0\",\n        \"method\": \"runCmds\",\n        \"params\": {\"version\": 1, \"cmds\": cmds, \"format\": \"json\"},\n        \"id\": \"1\",\n    }\n    r = requests.post(\n        f\"https://{host}/command-api\",\n        json=payload, auth=(\"netops\", \"lab123\"), timeout=5,\n    )\n    r.raise_for_status()\n    return r.json()\n\n\ndef get_leaves(token):\n    # your code here\n    return []\n\n\ndef drift(devices):\n    problems = {}\n    # your code here\n    return problems\n\n\ntoken = open(\"token.txt\").read().strip()\nleaves = get_leaves(token)\nprint([d[\"name\"] for d in leaves])\nprint(drift(leaves))\n",
+     "solution": "import requests\n\nAPI = \"https://controller.lab.example/api\"\n\n\ndef run(host, cmds):\n    payload = {\n        \"jsonrpc\": \"2.0\",\n        \"method\": \"runCmds\",\n        \"params\": {\"version\": 1, \"cmds\": cmds, \"format\": \"json\"},\n        \"id\": \"1\",\n    }\n    r = requests.post(\n        f\"https://{host}/command-api\",\n        json=payload, auth=(\"netops\", \"lab123\"), timeout=5,\n    )\n    r.raise_for_status()\n    return r.json()\n\n\ndef get_leaves(token):\n    headers = {\"Authorization\": f\"Token {token}\"}\n    url = f\"{API}/devices?role=leaf&status=active\"\n    leaves = []\n    while url:\n        r = requests.get(url, headers=headers, timeout=5)\n        r.raise_for_status()\n        data = r.json()\n        leaves.extend(data[\"results\"])\n        url = data[\"next\"]\n    return leaves\n\n\ndef drift(devices):\n    problems = {}\n    for dev in devices:\n        try:\n            answer = run(dev[\"name\"], [\"show version\"])\n        except requests.exceptions.RequestException:\n            problems[dev[\"name\"]] = \"unreachable\"\n            continue\n        actual = answer[\"result\"][0][\"version\"]\n        if actual != dev[\"os_version\"]:\n            problems[dev[\"name\"]] = f\"runs {actual}, should run {dev['os_version']}\"\n    return problems\n\n\ntoken = open(\"token.txt\").read().strip()\nleaves = get_leaves(token)\nprint([d[\"name\"] for d in leaves])\nprint(drift(leaves))\n",
+     "checks": "leaves = get_leaves(\"lab-token\")\ncheck(\"the active leaves\", [d[\"name\"] for d in leaves], [\"leaf1\", \"leaf2\", \"leaf3\"])\ncheck(\"drift\", drift(leaves), {\"leaf2\": \"runs 4.30.5M, should run 4.32.1F\", \"leaf3\": \"unreachable\"})\ncheck(\"drift uses the version it is given\", drift([{\"name\": \"leaf1\", \"os_version\": \"4.33.0F\"}]), {\"leaf1\": \"runs 4.32.1F, should run 4.33.0F\"})\ntry:\n    get_leaves(\"wrong\")\n    _refused = \"no error\"\nexcept requests.exceptions.HTTPError:\n    _refused = \"HTTPError\"\ncheck(\"a refused token raises HTTPError\", _refused, \"HTTPError\")\n",
+     "hints": [
+      "Build the header from the token: <code>headers = {\"Authorization\": f\"Token {token}\"}</code>. Start at <code>f\"{API}/devices?role=leaf&amp;status=active\"</code>.",
+      "Loop with <code>while url:</code>, call <code>r.raise_for_status()</code>, add the <code>results</code> and move on to <code>data[\"next\"]</code>.",
+      "In <code>drift</code>, put only the <code>run(...)</code> call in a <code>try</code>. On a <code>RequestException</code>, note <code>\"unreachable\"</code> and <code>continue</code>. Then compare the two versions."
+     ]
+    }
+   ],
+   "quiz": [
+    {
+     "id": "apis-quiz-get",
+     "prompt": "Fill the blanks so it sends the token and prints leaf1's software version: 4.32.1F",
+     "code": "r = requests.get(f\"{API}/devices/leaf1\", {0}=HEADERS, timeout=5)\nprint(r.{1}[\"os_version\"])",
+     "tokens": [
+      "params",
+      "headers",
+      "text",
+      "json()"
+     ],
+     "answer": [
+      "headers",
+      "json()"
+     ],
+     "setup": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}\n",
+     "note": "<ul><li>This controller wants its token in the request's headers. <code>params=</code> adds filters to the end of the address.</li><li><code>r.json()</code> is the answer as a dict. <code>r.text</code> is the answer as plain text.</li></ul>",
+     "given": {
+      "Already set for you": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}",
+      "What /devices/leaf1 answers": "{\n  \"name\": \"leaf1\",\n  \"role\": \"leaf\",\n  \"site\": \"dc1\",\n  \"status\": \"active\",\n  \"mgmt_ip\": \"10.0.0.11\",\n  \"os_version\": \"4.32.1F\"\n}"
+     },
+     "type": "tap_fill"
+    },
+    {
+     "id": "apis-quiz-status",
+     "prompt": "This request is sent without a token, and the controller answers with status 401. What does this print?",
+     "code": "try:\n    r = requests.get(f\"{API}/devices\", timeout=5)\n    r.raise_for_status()\n    print(\"ok\")\nexcept requests.exceptions.RequestException:\n    print(\"refused\")",
+     "options": [
+      "refused",
+      "ok",
+      "401",
+      "ok refused"
+     ],
+     "answer": 0,
+     "setup": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}\n",
+     "note": "<ul><li><code>r.raise_for_status()</code> does nothing for a good answer, and raises an <code>HTTPError</code> for a status of 400 or more.</li><li><code>HTTPError</code> is a kind of <code>RequestException</code>.</li><li>When a line in <code>try</code> raises an error, Python skips the rest of the <code>try</code> and runs the matching <code>except</code>.</li></ul>",
+     "given": {
+      "Already set for you": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}"
+     },
+     "type": "predict"
+    },
+    {
+     "id": "apis-quiz-pages",
+     "prompt": "There are 7 devices, 3 to a page, so this should print 7. It prints 1 instead. Tap the broken line.",
+     "code": "url = f\"{API}/devices\"\ntotal = 0\nwhile url:\n    data = requests.get(url, headers=HEADERS, timeout=5).json()\n    total = len(data[\"results\"])\n    url = data[\"next\"]\nprint(total)",
+     "bug_line": 4,
+     "fixed_line": "    total += len(data[\"results\"])",
+     "explanation": "Each page overwrote the total, so only the last page's 1 device was left. Add to it instead.",
+     "setup": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}\n",
+     "note": "<ul><li><code>while url:</code> repeats until <code>url</code> is <code>None</code>.</li><li><code>data[\"next\"]</code> is the address of the next page, or <code>None</code> on the last page. <code>data[\"results\"]</code> is this page's devices.</li><li><code>x = y</code> replaces the old value of x. <code>x += y</code> adds to it.</li></ul>",
+     "given": {
+      "Already set for you": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}"
+     },
+     "type": "spot_bug"
+    },
+    {
+     "id": "apis-quiz-eapi",
+     "prompt": "What does this print?",
+     "code": "answer = run(\"leaf2\", [\"show hostname\", \"show version\"])\nprint(answer[\"result\"][-1][\"version\"])",
+     "options": [
+      "4.30.5M",
+      "leaf2",
+      "KeyError",
+      "2"
+     ],
+     "answer": 0,
+     "setup": "import requests\n\ndef run(host, cmds):\n    payload = {\n        \"jsonrpc\": \"2.0\",\n        \"method\": \"runCmds\",\n        \"params\": {\"version\": 1, \"cmds\": cmds, \"format\": \"json\"},\n        \"id\": \"1\",\n    }\n    r = requests.post(\n        f\"https://{host}/command-api\",\n        json=payload, auth=(\"netops\", \"lab123\"), timeout=5,\n    )\n    r.raise_for_status()\n    return r.json()\n",
+     "note": "<ul><li><code>answer[\"result\"]</code> is a list with one item per command, in the order they were sent.</li><li><code>[-1]</code> is the last item in a list.</li></ul>",
+     "given": {
+      "Already set for you": "run(host, cmds)\n# sends a list of show commands\n# to a switch, returns the answer",
+      "What each command gives": "\"show version\":\n  {\"version\": \"4.30.5M\", ...}\n\"show hostname\":\n  {\"hostname\": \"leaf2\", ...}"
+     },
+     "type": "predict"
+    },
+    {
+     "id": "apis-quiz-code",
+     "prompt": "Finish <code>names_at(site)</code>: it <b>returns</b> the names of <b>all</b> devices at a site, in the order the controller gives them. The address is <code>/devices</code> with the filter <code>site</code>. It sends 3 devices per page: they're under <code>results</code>, and the next page's address is under <code>next</code> (<code>None</code> on the last page). For dc1 it should return <code>[\"spine1\", \"leaf1\", \"leaf2\", \"leaf3\"]</code>.",
+     "starter": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}\n\n\ndef names_at(site):\n    names = []\n    # your code here\n    return names\n\n\nprint(names_at(\"dc1\"))\n",
+     "solution": "import requests\n\nAPI = \"https://controller.lab.example/api\"\nHEADERS = {\"Authorization\": \"Token lab-token\"}\n\n\ndef names_at(site):\n    names = []\n    url = f\"{API}/devices?site={site}\"\n    while url:\n        r = requests.get(url, headers=HEADERS, timeout=5)\n        r.raise_for_status()\n        data = r.json()\n        for dev in data[\"results\"]:\n            names.append(dev[\"name\"])\n        url = data[\"next\"]\n    return names\n\n\nprint(names_at(\"dc1\"))\n",
+     "checks": "check(\"dc1, over two pages\", names_at(\"dc1\"), [\"spine1\", \"leaf1\", \"leaf2\", \"leaf3\"])\ncheck(\"dc2\", names_at(\"dc2\"), [\"leaf4\", \"oob1\", \"spine2\"])\n",
+     "hints": [
+      "Start with url = f\"{API}/devices?site={site}\", then loop with while url:",
+      "In the loop: data = requests.get(url, headers=HEADERS, timeout=5).json(), then add each dev[\"name\"] from data[\"results\"].",
+      "End the loop with url = data[\"next\"]"
+     ],
+     "alternatives": [],
+     "setup": "",
+     "note": "<ul><li>Send <code>headers=HEADERS</code> with every request, since each one needs the token.</li><li>The first address can include the filter: <code>f\"{API}/devices?site={site}\"</code>. The <code>next</code> address already has it.</li><li><code>while url:</code> repeats until <code>url</code> is <code>None</code>. <code>r.json()</code> turns the answer into Python dicts and lists.</li></ul>",
      "given": {},
      "type": "code"
     }

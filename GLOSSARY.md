@@ -1,6 +1,6 @@
 # Glossary
 
-- **Unit**: a section of the course, drawn as one device on the skill map (Access, Distribution, Core, Automation, then the network Python units: Regex, IP addresses, Netmiko).
+- **Unit**: a section of the course, drawn as one device on the skill map (Access, Distribution, Core, Automation, then the network Python units: Regex, IP addresses, Netmiko, APIs).
 - **Lesson**: 3 to 8 minutes; a sequence of steps.
 - **Step**: one screen. Types: explain, tap-fill, reorder, predict-output, spot-bug, code.
 - **Lab**: a longer, real-world coding challenge that works on whole files.

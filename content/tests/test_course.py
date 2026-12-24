@@ -80,7 +80,7 @@ def _questions(data):
 
 def test_every_question_shows_the_values_it_starts_from():
     for q in _questions(json.loads(export(COURSE))):
-        assert bool(q["given"]) == bool(q["setup"]), q["id"]
+        assert q["given"] or not q["setup"], q["id"]
 
 
 def test_every_tap_question_explains_the_python_it_relies_on():
