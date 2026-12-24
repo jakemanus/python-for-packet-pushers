@@ -22,9 +22,12 @@ export type ReviewAnswered = Base & { type: 'review_answered'; cardId: string; c
 export type ReviewSessionCompleted = Base & { type: 'review_session_completed' }
 /** Passed a unit's test-out quiz: its lessons count as done, without lesson bonuses. */
 export type UnitTestedOut = Base & { type: 'unit_tested_out'; unitId: string }
+/** Saved a lesson the learner wrote. The whole draft each time; the last save wins. The engine never looks inside (see src/author/drafts.ts). */
+export type LessonSaved = Base & { type: 'lesson_saved'; lessonId: string; lesson: unknown }
+export type LessonDeleted = Base & { type: 'lesson_deleted'; lessonId: string }
 export type ProgressEvent =
   | StepAnswered | LessonCompleted | GoalSet | LabCompleted | ReviewAnswered | ReviewSessionCompleted | UnitTestedOut | IncidentCompleted
-  | StreakModeSet
+  | StreakModeSet | LessonSaved | LessonDeleted
 
 export type UnitStatus = 'locked' | 'current' | 'done'
 

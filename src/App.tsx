@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import './App.css'
 import { type Course, type Lab, type Lesson, type Unit, fetchCourse } from './course/course'
 import { type ProgressEvent, type StreakMode, progress } from './engine/engine'
@@ -23,9 +23,12 @@ import { syncLogs } from './store/sync'
 import type { Account, AccountState } from './account/account'
 import { downloadFile, exportJson } from './account/export'
 import { PrivacyLink } from './account/PrivacyLink'
+import { type LessonDraft, myLessons } from './author/drafts'
 import { InstallCard } from './pwa/InstallCard'
 import type { Pwa } from './pwa/pwa'
 import type { ReminderState, Reminders } from './reminders/reminders'
+
+const Author = lazy(() => import('./author/Author')) // loaded when opened: most visits never write a lesson
 
 const newEventId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`
 
@@ -61,7 +64,7 @@ export default function App({
   const [ticketDay, setTicketDay] = useState<string | null>(null) // set while playingLab is the daily ticket
   const [playRecord, setPlayRecord] = useState<{ fn: (e: ProgressEvent) => Promise<void> | void } | null>(null)
   const [pickingGoal, setPickingGoal] = useState(false)
-  const [view, setView] = useState<'home' | 'profile'>('home')
+  const [view, setView] = useState<'home' | 'profile' | 'author'>('home')
   // set when a lesson starts, so its end can be compared with how things stood before
   const [before, setBefore] = useState<
     { lesson: Lesson | null; lab?: Lab; ticket?: boolean; xp: number; rank: string; goalMet: boolean; quiz?: { unit: Unit; result: () => QuizResult } } | null
@@ -282,6 +285,17 @@ export default function App({
       ? { iphone: { account: account && accountState.status } }
       : undefined
 
+  if (view === 'author' && runner) {
+    const saveLesson = (lesson: LessonDraft, at = clock().toISOString()) =>
+      record({ id: newEventId(), at, type: 'lesson_saved', lessonId: lesson.id, lesson })
+    const removeLesson = (lessonId: string) => record({ id: newEventId(), at: clock().toISOString(), type: 'lesson_deleted', lessonId })
+    return (
+      <Suspense fallback={<main className="shell"><p className="notice">Loading…</p></main>}>
+        <Author lessons={myLessons(events)} runner={runner} save={saveLesson} remove={removeLesson} saveFile={saveFile} onBack={() => setView('home')} />
+      </Suspense>
+    )
+  }
+
   if (view === 'profile' && course && state && day) {
     return (
       <Profile
@@ -394,6 +408,9 @@ export default function App({
             )}
           </>
         )}
+        <button type="button" className="secondary secondary--wide" onClick={() => setView('author')} disabled={!runner}>
+          My lessons: write your own
+        </button>
         <PrivacyLink />
       </section>
 

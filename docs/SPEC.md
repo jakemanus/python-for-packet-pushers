@@ -108,7 +108,7 @@ I'm a network engineer learning Python. Apps like Mimo and Brilliant are fun and
 - iPhone-specific polish (it should work, but Android Chrome and desktop are the targets).
 - New content beyond the existing course (regex, `ipaddress`, Netmiko, REST APIs come next).
 - Push notifications for streak reminders (first thing after v1).
-- An authoring UI for content (content is edited as Python files).
+- An authoring UI for content (content is edited as Python files). Added after v1 as My lessons: see ADR 0004.
 - Paid features of any kind.
 
 ## Further Notes

@@ -246,7 +246,9 @@ def _check_runnable(item_id, what, code, checks, setup="", files=None):
     with _in_dir_with(files or {}):
         result = run(code, checks, setup=setup)
     if not result["ok"]:
-        detail = result["error"]["traceback"] if result["error"] else [c for c in result["checks"] if not c["passed"]]
+        detail = result["error"]["traceback"] if result["error"] else "; ".join(
+            f"{c['name']}: got {c['got']}, expected {c['expected']}" for c in result["checks"] if not c["passed"]
+        )
         _fail(item_id, f"{what} does not pass: {detail}")
     return result
 

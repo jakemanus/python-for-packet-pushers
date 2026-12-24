@@ -605,3 +605,28 @@ describe('App: daily incident ticket', () => {
     expect(within(tomorrow).getByRole('button', { name: /open ticket/i })).toBeInTheDocument()
   })
 })
+
+describe('App: my lessons', () => {
+  it('keeps a lesson you write in the event log, and lists it next time', async () => {
+    const store = new MemoryStore()
+    const app = () => render(<App load={async () => course} openStore={async () => store} makeRunner={fakeRunner} />)
+    const first = app()
+    await userEvent.click(await screen.findByRole('button', { name: /my lessons/i }))
+    await userEvent.click(await screen.findByRole('button', { name: /new lesson/i }))
+    await userEvent.type(screen.getByLabelText(/lesson title/i), 'VLANs')
+    await userEvent.click(screen.getByRole('button', { name: /back to my lessons/i }))
+    expect(await screen.findByRole('button', { name: 'Edit VLANs' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /back to the map/i }))
+    expect(screen.getByText('0 XP')).toBeInTheDocument()
+    expect((await store.all()).map((e) => e.type)).toEqual(['lesson_saved'])
+    first.unmount()
+
+    app()
+    await userEvent.click(await screen.findByRole('button', { name: /my lessons/i }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit VLANs' }))
+    await userEvent.click(screen.getByRole('button', { name: /delete this lesson/i }))
+    await userEvent.click(screen.getByRole('button', { name: /delete for good/i }))
+    expect(await screen.findByRole('heading', { name: /my lessons/i })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit VLANs' })).not.toBeInTheDocument()
+  })
+})
