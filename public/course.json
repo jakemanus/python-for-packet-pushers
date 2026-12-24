@@ -1,6 +1,6 @@
 {
  "version": 1,
- "harness": "\"\"\"Run learner code, then its checks, and report what happened.\n\nThis file has no imports outside the standard library so the app can load\nthe very same source into Pyodide. Keep it that way.\n\"\"\"\nimport contextlib\nimport io\nimport sys\nimport traceback\n\nLEARNER_FILE = \"<your code>\"\n\n\ndef _traceback(exc, sources):\n    \"\"\"A normal Python traceback, minus this harness's own frames.\"\"\"\n    frames = [f for f in traceback.extract_tb(exc.__traceback__) if f.filename in sources]\n    out = []\n    if frames:\n        out.append(\"Traceback (most recent call last):\")\n        for f in frames:\n            out.append(f'  File \"{f.filename}\", line {f.lineno}, in {f.name}')\n            lines = sources[f.filename].splitlines()\n            if f.lineno and 0 < f.lineno <= len(lines):\n                out.append(\"    \" + lines[f.lineno - 1].strip())\n    out.append(\"\".join(traceback.format_exception_only(type(exc), exc)).rstrip())\n    return \"\\n\".join(out)\n\n\ndef _describe_error(exc, sources):\n    line = None\n    for frame in traceback.extract_tb(exc.__traceback__):\n        if frame.filename == LEARNER_FILE:\n            line = frame.lineno\n    if isinstance(exc, SyntaxError) and exc.filename == LEARNER_FILE:\n        line = exc.lineno\n    return {\n        \"type\": type(exc).__name__,\n        \"message\": str(exc),\n        \"line\": line,\n        \"traceback\": _traceback(exc, sources),\n    }\n\n\ndef run(code, checks, setup=\"\"):\n    \"\"\"Execute setup, then code, then checks. Never raises.\n\n    Returns {\"ok\", \"stdout\", \"error\", \"checks\": [{\"name\", \"passed\", \"got\", \"expected\"}]}.\n    \"\"\"\n    results = []\n\n    def check(name, got, expected):\n        results.append({\"name\": name, \"passed\": got == expected, \"got\": repr(got), \"expected\": repr(expected)})\n\n    namespace = {\"__name__\": \"__learner__\", \"check\": check}\n    out = io.StringIO()\n    error = None\n    with contextlib.redirect_stdout(out):\n        try:\n            if setup:\n                exec(compile(setup, \"<setup>\", \"exec\"), namespace)\n            exec(compile(code, LEARNER_FILE, \"exec\"), namespace)\n            if checks:\n                exec(compile(checks, \"<checks>\", \"exec\"), namespace)\n        except BaseException as exc:  # learner code can raise anything, including SystemExit\n            if isinstance(exc, KeyboardInterrupt):\n                raise\n            error = _describe_error(exc, {\"<setup>\": setup, LEARNER_FILE: code, \"<checks>\": checks})\n            if _came_from_learner(exc):\n                results = []  # checks never ran against working code\n    ok = error is None and all(r[\"passed\"] for r in results)\n    return {\"ok\": ok, \"stdout\": out.getvalue(), \"error\": error, \"checks\": results}\n\n\ndef _came_from_learner(exc):\n    if isinstance(exc, SyntaxError):\n        return exc.filename == LEARNER_FILE\n    return any(f.filename == LEARNER_FILE for f in traceback.extract_tb(exc.__traceback__))\n\n\nif __name__ == \"__main__\":  # tiny manual smoke test\n    print(run(sys.argv[1] if len(sys.argv) > 1 else \"x = 1\", \"\"))\n",
+ "harness": "\"\"\"Run learner code, then its checks, and report what happened.\n\nThis file has no imports outside the standard library so the app can load\nthe very same source into Pyodide. Keep it that way.\n\"\"\"\nimport ast\nimport contextlib\nimport io\nimport sys\nimport traceback\n\nLEARNER_FILE = \"<your code>\"\n\n\n\ndef _calls(node):\n    return isinstance(node, ast.Call)\n\n\ndef _calls_method(name):\n    return lambda n: _calls(n) and isinstance(n.func, ast.Attribute) and n.func.attr == name\n\n\n# Ways to write something, by the name learners see, and how to spot each one in parsed code.\nSTYLES = {\n    \"an f-string\": lambda n: isinstance(n, ast.JoinedStr),\n    \"a list comprehension\": lambda n: isinstance(n, ast.ListComp),\n    \"a dict comprehension\": lambda n: isinstance(n, ast.DictComp),\n    \"a for loop\": lambda n: isinstance(n, ast.For),\n    \"an if statement\": lambda n: isinstance(n, ast.If),\n    \"a conditional expression\": lambda n: isinstance(n, ast.IfExp),\n    \"try / except\": lambda n: isinstance(n, ast.Try),\n    \"a with block\": lambda n: isinstance(n, ast.With),\n    \"chained methods\": lambda n: (\n        _calls(n) and isinstance(n.func, ast.Attribute) and _calls(n.func.value) and isinstance(n.func.value.func, ast.Attribute)\n    ),\n    \"unpacking\": lambda n: isinstance(n, ast.Assign) and any(isinstance(t, (ast.Tuple, ast.List)) for t in n.targets),\n    \".format()\": _calls_method(\"format\"),\n    \".get()\": _calls_method(\"get\"),\n    \".isdigit()\": _calls_method(\"isdigit\"),\n    \"Counter()\": lambda n: _calls(n) and getattr(n.func, \"id\", getattr(n.func, \"attr\", None)) == \"Counter\",\n}\n\n\ndef _style_results(code, uses, avoids):\n    \"\"\"Check how code is written, not what it does. Comments and strings don't count.\"\"\"\n    nodes = list(ast.walk(ast.parse(code)))\n    results = []\n    for style in uses:\n        found = any(STYLES[style](n) for n in nodes)\n        results.append({\"name\": f\"Uses {style}\", \"passed\": found, \"got\": style if found else \"none in your code\", \"expected\": style})\n    for style in avoids:\n        line = min((n.lineno for n in nodes if STYLES[style](n)), default=None)\n        got = \"none\" if line is None else f\"{style} on line {line}\"\n        results.append({\"name\": f\"Doesn't use {style}\", \"passed\": line is None, \"got\": got, \"expected\": \"none\"})\n    return results\n\n\ndef _traceback(exc, sources):\n    \"\"\"A normal Python traceback, minus this harness's own frames.\"\"\"\n    frames = [f for f in traceback.extract_tb(exc.__traceback__) if f.filename in sources]\n    out = []\n    if frames:\n        out.append(\"Traceback (most recent call last):\")\n        for f in frames:\n            out.append(f'  File \"{f.filename}\", line {f.lineno}, in {f.name}')\n            lines = sources[f.filename].splitlines()\n            if f.lineno and 0 < f.lineno <= len(lines):\n                out.append(\"    \" + lines[f.lineno - 1].strip())\n    out.append(\"\".join(traceback.format_exception_only(type(exc), exc)).rstrip())\n    return \"\\n\".join(out)\n\n\ndef _describe_error(exc, sources):\n    line = None\n    for frame in traceback.extract_tb(exc.__traceback__):\n        if frame.filename == LEARNER_FILE:\n            line = frame.lineno\n    if isinstance(exc, SyntaxError) and exc.filename == LEARNER_FILE:\n        line = exc.lineno\n    return {\n        \"type\": type(exc).__name__,\n        \"message\": str(exc),\n        \"line\": line,\n        \"traceback\": _traceback(exc, sources),\n    }\n\n\ndef run(code, checks, setup=\"\"):\n    \"\"\"Execute setup, then code, then checks. Never raises.\n\n    Returns {\"ok\", \"stdout\", \"error\", \"checks\": [{\"name\", \"passed\", \"got\", \"expected\"}]}.\n    \"\"\"\n    results = []\n\n    def check(name, got, expected):\n        results.append({\"name\": name, \"passed\": got == expected, \"got\": repr(got), \"expected\": repr(expected)})\n\n    def check_style(uses=(), avoids=()):\n        results.extend(_style_results(code, uses, avoids))\n\n    namespace = {\"__name__\": \"__learner__\", \"check\": check}\n    out = io.StringIO()\n    error = None\n    with contextlib.redirect_stdout(out):\n        try:\n            if setup:\n                exec(compile(setup, \"<setup>\", \"exec\"), namespace)\n            exec(compile(code, LEARNER_FILE, \"exec\"), namespace)\n            if checks:\n                namespace[\"check_style\"] = check_style\n                exec(compile(checks, \"<checks>\", \"exec\"), namespace)\n        except BaseException as exc:  # learner code can raise anything, including SystemExit\n            if isinstance(exc, KeyboardInterrupt):\n                raise\n            error = _describe_error(exc, {\"<setup>\": setup, LEARNER_FILE: code, \"<checks>\": checks})\n            if _came_from_learner(exc):\n                results = []  # checks never ran against working code\n    ok = error is None and all(r[\"passed\"] for r in results)\n    return {\"ok\": ok, \"stdout\": out.getvalue(), \"error\": error, \"checks\": results}\n\n\ndef _came_from_learner(exc):\n    if isinstance(exc, SyntaxError):\n        return exc.filename == LEARNER_FILE\n    return any(f.filename == LEARNER_FILE for f in traceback.extract_tb(exc.__traceback__))\n\n\nif __name__ == \"__main__\":  # tiny manual smoke test\n    print(run(sys.argv[1] if len(sys.argv) > 1 else \"x = 1\", \"\"))\n",
  "units": [
   {
    "id": "access",
@@ -4699,6 +4699,334 @@
   }
  ],
  "drills_unlock_after": "access",
+ "rewrites": [
+  {
+   "id": "rw-acc-l01-format",
+   "prompt": "<p><b>Write it another way.</b> This answer already works. Build <code>msg</code> with <code>.format()</code> instead of the f-string.</p><p><code>msg</code> should still be <code>\"spine2 uses AS65001\"</code>, with both values taken from the variables.</p>",
+   "starter": "device = \"spine2\"\nasn = 65001\n\nmsg = f\"{device} uses AS{asn}\"\n\nprint(msg)\n",
+   "solution": "device = \"spine2\"\nasn = 65001\n\nmsg = \"{} uses AS{}\".format(device, asn)\n\nprint(msg)\n",
+   "checks": "check(\"msg is right\", msg, \"spine2 uses AS65001\")\ncheck_style(uses=['.format()'], avoids=['an f-string'])\n",
+   "hints": [
+    "Take the f away and leave empty braces: \"{} uses AS{}\"",
+    "Then add .format(device, asn) right after the closing quote."
+   ],
+   "alternatives": [],
+   "setup": "",
+   "note": "<p><code>.format()</code> goes after a normal string, with no <code>f</code> in front. Each empty <code>{}</code> is filled by the next value in the brackets. Numbers are fine as they are.</p><pre><code>port = \"Et7\"\nvlan = 30\ntext = \"{} is in VLAN {}\".format(port, vlan)\n# text is \"Et7 is in VLAN 30\"</code></pre>",
+   "given": {},
+   "type": "code",
+   "of": "acc-l01-code",
+   "when_to_use": "Use f-strings in new code: each value sits where it's used. You'll meet .format() in older scripts, and it suits a template you fill in later."
+  },
+  {
+   "id": "rw-acc-l02-steps",
+   "prompt": "<p><b>Write it another way.</b> This answer already works. Split the chained line into separate steps, one method per line, with a variable in between.</p><p><code>clean</code> should still be <code>\"et5   connected\"</code> (no outer spaces, all lowercase), and <code>words</code> stays as it is.</p>",
+   "starter": "raw = \"  ET5   Connected  \"\n\nclean = raw.strip().lower()\nwords = raw.split()\n\nprint(repr(clean))\nprint(words)\n",
+   "solution": "raw = \"  ET5   Connected  \"\n\nstripped = raw.strip()\nclean = stripped.lower()\nwords = raw.split()\n\nprint(repr(clean))\nprint(words)\n",
+   "checks": "check(\"clean\", clean, \"et5   connected\")\ncheck(\"words\", words, [\"ET5\", \"Connected\"])\ncheck_style(uses=[], avoids=['chained methods'])\n",
+   "hints": [
+    "First line: stripped = raw.strip()",
+    "Second line: call .lower() on stripped and store it in clean."
+   ],
+   "alternatives": [],
+   "setup": "",
+   "note": "<p><b>Chained methods</b> run left to right, each on the result of the one before. You can store each result in its own variable instead.</p><pre><code># chained\nname = \" Leaf1.lab \".strip().upper()\n\n# one step at a time\ntrimmed = \" Leaf1.lab \".strip()\nname = trimmed.upper()</code></pre>",
+   "given": {},
+   "type": "code",
+   "of": "acc-l02-code",
+   "when_to_use": "Chain two or three short steps. Use separate variables when you want to print the middle result, which makes debugging easier."
+  },
+  {
+   "id": "rw-acc-l02-chain",
+   "prompt": "<p><b>Write it another way.</b> This answer already works. Chain the two steps for <code>clean</code> into one line, without the <code>stripped</code> variable.</p><p><code>clean</code> should still be <code>\"et5   connected\"</code> (no outer spaces, all lowercase), and <code>words</code> stays as it is.</p>",
+   "starter": "raw = \"  ET5   Connected  \"\n\nstripped = raw.strip()\nclean = stripped.lower()\nwords = raw.split()\n\nprint(repr(clean))\nprint(words)\n",
+   "solution": "raw = \"  ET5   Connected  \"\n\nclean = raw.strip().lower()\nwords = raw.split()\n\nprint(repr(clean))\nprint(words)\n",
+   "checks": "check(\"clean\", clean, \"et5   connected\")\ncheck(\"words\", words, [\"ET5\", \"Connected\"])\ncheck_style(uses=['chained methods'], avoids=[])\n",
+   "hints": [
+    "Start from raw and add .strip()",
+    "Then add the second method straight after the brackets of the first."
+   ],
+   "alternatives": [],
+   "setup": "",
+   "note": "<p>A method can be called straight on the result of another one. Python runs the <b>chain</b> from left to right.</p><pre><code># one step at a time\ntrimmed = \" Leaf1.lab \".strip()\nname = trimmed.upper()\n\n# chained\nname = \" Leaf1.lab \".strip().upper()</code></pre>",
+   "given": {},
+   "type": "code",
+   "of": "acc-l02-code",
+   "when_to_use": "Chain two or three short steps. Use separate variables when you want to print the middle result, which makes debugging easier."
+  },
+  {
+   "id": "rw-acc-l03-unpack",
+   "prompt": "<p><b>Write it another way.</b> This answer already works. Use unpacking to name all five fields at once, instead of picking them by position.</p><p><code>neighbor</code> should still be <code>\"10.1.1.2\"</code>, <code>state</code> <code>\"Estab\"</code> and <code>prefixes</code> the number <code>120</code>. The five fields are the neighbor, the BGP version, the AS number, the state and the prefix count.</p>",
+   "starter": "line = \"10.1.1.2   4   65101   Estab   120\"\nparts = line.split()\n\nneighbor = parts[0]\nstate = parts[3]\nprefixes = int(parts[-1])\n\nprint(neighbor, state, prefixes)\n",
+   "solution": "line = \"10.1.1.2   4   65101   Estab   120\"\n\nneighbor, version, asn, state, pfx = line.split()\nprefixes = int(pfx)\n\nprint(neighbor, state, prefixes)\n",
+   "checks": "check(\"neighbor\", neighbor, \"10.1.1.2\")\ncheck(\"state\", state, \"Estab\")\ncheck(\"prefixes is the number 120\", prefixes, 120)\ncheck_style(uses=['unpacking'], avoids=[])\n",
+   "hints": [
+    "The left side needs five names with commas between them, even for the fields you won't use.",
+    "neighbor, version, asn, state, pfx = line.split()  and then turn pfx into a number for prefixes."
+   ],
+   "alternatives": [],
+   "setup": "",
+   "note": "<p><b>Unpacking</b> puts several names on the left of one <code>=</code>. Each takes one item from the list, in order. There must be exactly as many names as items, or Python raises a ValueError. The values stay text until you convert them with <code>int()</code>.</p><pre><code>port, status, vlan = \"Et1 up 10\".split()\n# port is \"Et1\", status is \"up\", vlan is the text \"10\"</code></pre>",
+   "given": {},
+   "type": "code",
+   "of": "acc-l03-code",
+   "when_to_use": "Unpack when every line has the same number of fields: the names explain themselves. Use positions like parts[0] and parts[-1] when the number of fields varies."
+  },
+  {
+   "id": "rw-acc-l04-comp",
+   "prompt": "<p><b>Write it another way.</b> This answer already works. Replace the <code>for</code> loop with a list comprehension.</p><p><code>vlans</code> should still be the second word of each line as a number: <code>[10, 20, 10, 30]</code>.</p>",
+   "starter": "text = \"\"\"Et1 10\nEt2 20\nEt3 10\nEt4 30\"\"\"\n\nvlans = []\nfor line in text.splitlines():\n    parts = line.split()\n    vlans.append(int(parts[1]))\n\nprint(vlans)\n",
+   "solution": "text = \"\"\"Et1 10\nEt2 20\nEt3 10\nEt4 30\"\"\"\n\nvlans = [int(line.split()[1]) for line in text.splitlines()]\n\nprint(vlans)\n",
+   "checks": "check(\"vlans\", vlans, [10, 20, 10, 30])\ncheck_style(uses=['a list comprehension'], avoids=['a for loop'])\n",
+   "hints": [
+    "The loop part goes last, inside the brackets: for line in text.splitlines()",
+    "The front part is what you would have appended: int(line.split()[1])"
+   ],
+   "alternatives": [],
+   "setup": "",
+   "note": "<p>A <b>list comprehension</b> builds a whole list in one line: what to keep, then the loop, then an optional <code>if</code>. It replaces the empty list, the <code>for</code> and the <code>append</code>.</p><pre><code>text = \"leaf1 4\\nleaf2 8\"   # \\n is a line break\nnames = [line.split()[0] for line in text.splitlines()]\n# names is [\"leaf1\", \"leaf2\"]</code></pre>",
+   "given": {},
+   "type": "code",
+   "of": "acc-l04-code",
+   "when_to_use": "Use a comprehension when the loop only picks or converts items. Keep the plain loop when each item needs several steps."
+  },
+  {
+   "id": "rw-acc-l05-get",
+   "prompt": "<p><b>Write it another way.</b> This answer already works. Replace the <code>if</code> / <code>elif</code> / <code>else</code> with a dict and <code>.get()</code>. Keep the loop.</p><p><code>actions</code> should still have <code>\"ignore\"</code> for connected, <code>\"page\"</code> for errdisabled and <code>\"ticket\"</code> for anything else.</p>",
+   "starter": "statuses = [\"connected\", \"errdisabled\", \"notconnect\", \"disabled\"]\n\nactions = []\nfor s in statuses:\n    if s == \"connected\":\n        actions.append(\"ignore\")\n    elif s == \"errdisabled\":\n        actions.append(\"page\")\n    else:\n        actions.append(\"ticket\")\n\nprint(actions)\n",
+   "solution": "statuses = [\"connected\", \"errdisabled\", \"notconnect\", \"disabled\"]\n\naction_for = {\"connected\": \"ignore\", \"errdisabled\": \"page\"}\nactions = []\nfor s in statuses:\n    actions.append(action_for.get(s, \"ticket\"))\n\nprint(actions)\n",
+   "checks": "check(\"actions\", actions, [\"ignore\", \"page\", \"ticket\", \"ticket\"])\ncheck_style(uses=['.get()'], avoids=['an if statement'])\n",
+   "hints": [
+    "Above the loop, make a dict with two entries: connected and errdisabled, each with its action.",
+    "Inside the loop, append one lookup: the dict's .get(s, \"ticket\")"
+   ],
+   "alternatives": [],
+   "setup": "",
+   "note": "<p>A dict can hold the answer for each value. <code>d.get(key, default)</code> looks up <code>key</code> and gives <code>default</code> when it isn't in the dict, so the default does the job of <code>else</code>.</p><pre><code>colors = {\"up\": \"green\", \"down\": \"amber\"}\ncolors.get(\"up\", \"grey\")        # \"green\"\ncolors.get(\"testing\", \"grey\")   # \"grey\"</code></pre>",
+   "given": {},
+   "type": "code",
+   "of": "acc-l05-code",
+   "when_to_use": "Use a dict when each value simply maps to an answer: adding a case is one more entry. Use if when the conditions are more than \"equals this\"."
+  },
+  {
+   "id": "rw-acc-quiz-comp",
+   "prompt": "<p><b>Write it another way.</b> This answer already works. Replace the <code>for</code> loop with a list comprehension that has an <code>if</code>.</p><p><code>bad</code> should still be the port (first word) of every line whose last word is not <code>connected</code>: <code>[\"Et2\", \"Et4\"]</code>.</p>",
+   "starter": "text = \"\"\"Et1 server-a connected\nEt2 server-b notconnect\nEt3 uplink connected\nEt4 server-c errdisabled\"\"\"\n\nbad = []\nfor line in text.splitlines():\n    parts = line.split()\n    if parts[-1] != \"connected\":\n        bad.append(parts[0])\n\nprint(bad)\n",
+   "solution": "text = \"\"\"Et1 server-a connected\nEt2 server-b notconnect\nEt3 uplink connected\nEt4 server-c errdisabled\"\"\"\n\nbad = [line.split()[0] for line in text.splitlines() if line.split()[-1] != \"connected\"]\n\nprint(bad)\n",
+   "checks": "check(\"bad\", bad, [\"Et2\", \"Et4\"])\ncheck_style(uses=['a list comprehension'], avoids=['a for loop'])\n",
+   "hints": [
+    "Three parts inside the brackets: line.split()[0], then the for, then the if.",
+    "The if part: if line.split()[-1] != \"connected\""
+   ],
+   "alternatives": [],
+   "setup": "",
+   "note": "<p>A <b>list comprehension</b> builds a whole list in one line: what to keep, then the loop, then an optional <code>if</code>. It replaces the empty list, the <code>for</code> and the <code>append</code>.</p><pre><code>rows = [\"leaf1 ok\", \"leaf2 failed\"]\nfailed = [row.split()[0] for row in rows if row.split()[-1] == \"failed\"]\n# failed is [\"leaf2\"]</code></pre>",
+   "given": {},
+   "type": "code",
+   "of": "acc-quiz-code",
+   "when_to_use": "Use a comprehension when the loop only picks or converts items. Keep the plain loop when each item needs several steps."
+  },
+  {
+   "id": "rw-dist-l01-comp",
+   "prompt": "<p><b>Write it another way.</b> This answer already works. Replace the <code>for</code> loop with a list comprehension that has an <code>if</code>.</p><p><code>went_down</code> should still be the interface (second word) of every line that ends in <code>down</code>: <code>[\"Et5\", \"Et9\"]</code>.</p>",
+   "starter": "log = \"\"\"# log start\n10:01 Et5 down\n10:02 Et5 up\n\n10:03 Et9 down\n10:04 Et2 up\"\"\"\n\nwent_down = []\nfor line in log.splitlines():\n    if not line.strip() or line.startswith(\"#\"):\n        continue\n    time, port, event = line.split()\n    if event == \"down\":\n        went_down.append(port)\n\nprint(went_down)\n",
+   "solution": "log = \"\"\"# log start\n10:01 Et5 down\n10:02 Et5 up\n\n10:03 Et9 down\n10:04 Et2 up\"\"\"\n\nwent_down = [line.split()[1] for line in log.splitlines() if line.endswith(\"down\")]\n\nprint(went_down)\n",
+   "checks": "check(\"went_down\", went_down, [\"Et5\", \"Et9\"])\ncheck_style(uses=['a list comprehension'], avoids=['a for loop'])\n",
+   "hints": [
+    "The if part: if line.endswith(\"down\")",
+    "The front part is the second word: line.split()[1]"
+   ],
+   "alternatives": [],
+   "setup": "",
+   "note": "<p>A <b>list comprehension</b> builds a whole list in one line: what to keep, then the loop, then an optional <code>if</code>. It replaces the empty list, the <code>for</code> and the <code>append</code>.</p><p><code>line.endswith(\"down\")</code> is True only for lines that end with that word, so blank lines and the comment are left out without a separate check.</p><pre><code>rows = [\"Et1 mtu 9214\", \"\", \"Et2 mtu 1500\"]\nsmall = [row.split()[0] for row in rows if row.endswith(\"1500\")]\n# small is [\"Et2\"]</code></pre>",
+   "given": {},
+   "type": "code",
+   "of": "dist-l01-code",
+   "when_to_use": "Use a comprehension when the loop only picks or converts items. Keep the plain loop when each item needs several steps."
+  },
+  {
+   "id": "rw-dist-l02-comp",
+   "prompt": "<p><b>Write it another way.</b> This answer already works. Replace the <code>for</code> loop with a dict comprehension.</p><p><code>port_vlan</code> should still map each port (first word) to its VLAN (second word, as text), and <code>vlan_of_et2</code> stays <code>\"20\"</code>.</p>",
+   "starter": "text = \"\"\"Et1 10\nEt2 20\nEt3 10\"\"\"\n\nport_vlan = {}\nfor line in text.splitlines():\n    port, vlan = line.split()\n    port_vlan[port] = vlan\n\nvlan_of_et2 = port_vlan[\"Et2\"]\n\nprint(port_vlan)\nprint(vlan_of_et2)\n",
+   "solution": "text = \"\"\"Et1 10\nEt2 20\nEt3 10\"\"\"\n\nport_vlan = {line.split()[0]: line.split()[1] for line in text.splitlines()}\n\nvlan_of_et2 = port_vlan[\"Et2\"]\n\nprint(port_vlan)\nprint(vlan_of_et2)\n",
+   "checks": "check(\"port_vlan\", port_vlan, {\"Et1\": \"10\", \"Et2\": \"20\", \"Et3\": \"10\"})\ncheck(\"vlan_of_et2\", vlan_of_et2, \"20\")\ncheck_style(uses=['a dict comprehension'], avoids=['a for loop'])\n",
+   "hints": [
+    "The key is line.split()[0] and the value is line.split()[1], with a colon between them.",
+    "Then the loop, still inside the braces: for line in text.splitlines()"
+   ],
+   "alternatives": [],
+   "setup": "",
+   "note": "<p>A <b>dict comprehension</b> builds a whole dict in one line: <code>key: value</code>, then the loop, inside braces. It replaces the empty dict and the <code>for</code> loop that fills it.</p><pre><code>rows = [\"leaf1 dc1\", \"leaf2 dc2\"]\nsite = {row.split()[0]: row.split()[1] for row in rows}\n# site is {\"leaf1\": \"dc1\", \"leaf2\": \"dc2\"}</code></pre>",
+   "given": {},
+   "type": "code",
+   "of": "dist-l02-code",
+   "when_to_use": "Use a comprehension when the loop only picks or converts items. Keep the plain loop when each item needs several steps."
+  },
+  {
+   "id": "rw-dist-l02-get",
+   "prompt": "<p><b>Write it another way.</b> This answer already works. Look Et2 up with <code>.get()</code> instead of square brackets. Keep the loop as it is.</p><p><code>vlan_of_et2</code> should still be the text <code>\"20\"</code>.</p>",
+   "starter": "text = \"\"\"Et1 10\nEt2 20\nEt3 10\"\"\"\n\nport_vlan = {}\nfor line in text.splitlines():\n    port, vlan = line.split()\n    port_vlan[port] = vlan\n\nvlan_of_et2 = port_vlan[\"Et2\"]\n\nprint(port_vlan)\nprint(vlan_of_et2)\n",
+   "solution": "text = \"\"\"Et1 10\nEt2 20\nEt3 10\"\"\"\n\nport_vlan = {}\nfor line in text.splitlines():\n    port, vlan = line.split()\n    port_vlan[port] = vlan\n\nvlan_of_et2 = port_vlan.get(\"Et2\")\n\nprint(port_vlan)\nprint(vlan_of_et2)\n",
+   "checks": "check(\"port_vlan\", port_vlan, {\"Et1\": \"10\", \"Et2\": \"20\", \"Et3\": \"10\"})\ncheck(\"vlan_of_et2\", vlan_of_et2, \"20\")\ncheck_style(uses=['.get()'], avoids=[])\n",
+   "hints": [
+    "Only the vlan_of_et2 line changes.",
+    "Swap the square brackets for .get(\"Et2\")"
+   ],
+   "alternatives": [],
+   "setup": "",
+   "note": "<p><code>d[key]</code> crashes with a KeyError when the key is missing. <code>d.get(key)</code> gives <code>None</code> instead, and <code>d.get(key, default)</code> gives your default.</p><pre><code>site = {\"leaf1\": \"dc1\"}\nsite.get(\"leaf1\")              # \"dc1\"\nsite.get(\"leaf9\", \"unknown\")   # \"unknown\"</code></pre>",
+   "given": {},
+   "type": "code",
+   "of": "dist-l02-code",
+   "when_to_use": "Use d[key] when the key must be there, so a missing one is a loud error. Use .get() when missing is normal, like a MAC that hasn't been learned yet."
+  },
+  {
+   "id": "rw-dist-l03-counter",
+   "prompt": "<p><b>Write it another way.</b> This answer already works. Count with <code>Counter</code> instead of the first loop. The second loop can stay.</p><p><code>flappers</code> should still be the sorted interfaces that appear 2 or more times: <code>[\"Et5\", \"Et9\"]</code>.</p>",
+   "starter": "downs = [\"Et5\", \"Et9\", \"Et5\", \"Et2\", \"Et5\", \"Et9\"]\n\ncounts = {}\nfor port in downs:\n    counts[port] = counts.get(port, 0) + 1\n\nflappers = []\nfor port, n in counts.items():\n    if n >= 2:\n        flappers.append(port)\nflappers = sorted(flappers)\n\nprint(counts)\nprint(flappers)\n",
+   "solution": "from collections import Counter\n\ndowns = [\"Et5\", \"Et9\", \"Et5\", \"Et2\", \"Et5\", \"Et9\"]\n\ncounts = Counter(downs)\n\nflappers = []\nfor port, n in counts.items():\n    if n >= 2:\n        flappers.append(port)\nflappers = sorted(flappers)\n\nprint(counts)\nprint(flappers)\n",
+   "checks": "check(\"flappers\", flappers, [\"Et5\", \"Et9\"])\ncheck_style(uses=['Counter()'], avoids=[])\n",
+   "hints": [
+    "Put this at the top: from collections import Counter",
+    "Then one line replaces counts = {} and the first loop: counts = Counter(downs)"
+   ],
+   "alternatives": [],
+   "setup": "",
+   "note": "<p><code>Counter(items)</code> counts how often each item appears and gives you a dict of the counts, so <code>.items()</code> works on it. It has to be imported first.</p><pre><code>from collections import Counter\n\nsites = Counter([\"dc1\", \"dc2\", \"dc1\"])\nsites[\"dc1\"]   # 2</code></pre>",
+   "given": {},
+   "type": "code",
+   "of": "dist-l03-code",
+   "when_to_use": "Use Counter when all you do is count. Use a dict with .get() when you also add up other numbers, or can't rely on an import."
+  },
+  {
+   "id": "rw-dist-l04-ifexp",
+   "prompt": "<p><b>Write it another way.</b> This answer already works. Replace the <code>if</code> statement with a conditional expression, so the function has a single <code>return</code>.</p><p><code>short_name</code> should still turn <code>\"Ethernet12\"</code> into <code>\"Et12\"</code> and leave other names, like <code>\"Et3\"</code>, unchanged.</p>",
+   "starter": "def short_name(port):\n    if port.startswith(\"Ethernet\"):\n        return \"Et\" + port[8:]\n    return port\n\n\nprint(short_name(\"Ethernet12\"))\nprint(short_name(\"Et3\"))\n",
+   "solution": "def short_name(port):\n    return \"Et\" + port[8:] if port.startswith(\"Ethernet\") else port\n\n\nprint(short_name(\"Ethernet12\"))\nprint(short_name(\"Et3\"))\n",
+   "checks": "check(\"Ethernet12\", short_name(\"Ethernet12\"), \"Et12\")\ncheck(\"Ethernet1/1\", short_name(\"Ethernet1/1\"), \"Et1/1\")\ncheck(\"Et3 unchanged\", short_name(\"Et3\"), \"Et3\")\ncheck_style(uses=['a conditional expression'], avoids=['an if statement'])\n",
+   "hints": [
+    "Start with return, then the value for names that begin with Ethernet: \"Et\" + port[8:]",
+    "Then: if port.startswith(\"Ethernet\") else port"
+   ],
+   "alternatives": [],
+   "setup": "",
+   "note": "<p>A <b>conditional expression</b> chooses between two values in one line: <code>A if condition else B</code> is <code>A</code> when the condition is true and <code>B</code> when it isn't.</p><pre><code>def label(up):\n    return \"in service\" if up else \"down\"\n\nlabel(True)    # \"in service\"\nlabel(False)   # \"down\"</code></pre>",
+   "given": {},
+   "type": "code",
+   "of": "dist-l04-code",
+   "when_to_use": "Use a conditional expression to choose between two short values. Use a full if when a branch does more than give a value."
+  },
+  {
+   "id": "rw-dist-l05-with",
+   "prompt": "<p><b>Write it another way.</b> This answer already works. Open the file with a <code>with</code> block, so you don't need <code>f.close()</code>.</p><p><code>port_count</code> should still be <code>7</code>, the number of interface lines, and <code>ports</code> the list of their names. Only the lines that read the file change.</p>",
+   "starter": "f = open(\"status.txt\")\ntext = f.read()\nf.close()\n\nport_count = 0\nports = []\nfor line in text.splitlines():\n    if not line.strip() or line.startswith(\"Port\"):\n        continue\n    ports.append(line.split()[0])\nport_count = len(ports)\n\nprint(port_count)\nprint(ports)\n",
+   "solution": "with open(\"status.txt\") as f:\n    text = f.read()\n\nport_count = 0\nports = []\nfor line in text.splitlines():\n    if not line.strip() or line.startswith(\"Port\"):\n        continue\n    ports.append(line.split()[0])\nport_count = len(ports)\n\nprint(port_count)\nprint(ports)\n",
+   "checks": "check(\"port_count\", port_count, 7)\ncheck(\"ports\", ports, [\"Et1\", \"Et2\", \"Et3\", \"Et4\", \"Et5\", \"Et6\", \"Et7\"])\ncheck_style(uses=['a with block'], avoids=[])\n",
+   "hints": [
+    "The first line becomes: with open(\"status.txt\") as f:",
+    "Indent text = f.read() under it and delete f.close()."
+   ],
+   "alternatives": [],
+   "setup": "import io\n_FILES = {'status.txt': 'Port   Name        Status       Vlan\\nEt1    server-a    connected    10\\nEt2    server-b    connected    10\\nEt3    server-c    notconnect   20\\n\\nEt4    uplink-1    connected    routed\\nEt5    server-d    errdisabled  20\\nEt6    server-e    connected    30\\nEt7    spare       notconnect   1\\n'}\ndef open(name, mode='r'):\n    return io.StringIO(_FILES[name])\n",
+   "note": "<p><code>with open(...) as f:</code> opens the file, runs the indented lines, then closes the file for you, even if one of them crashes.</p><pre><code>with open(\"vlans.txt\") as f:\n    vlans = f.read()\n# the file is closed here, and vlans still holds its text</code></pre>",
+   "given": {
+    "status.txt": "Port   Name        Status       Vlan\nEt1    server-a    connected    10\nEt2    server-b    connected    10\nEt3    server-c    notconnect   20\n\nEt4    uplink-1    connected    routed\nEt5    server-d    errdisabled  20\nEt6    server-e    connected    30\nEt7    spare       notconnect   1\n"
+   },
+   "type": "code",
+   "of": "dist-l05-code",
+   "when_to_use": "Use with open every time. You'll meet open and close in older scripts, where a crash in between leaves the file open."
+  },
+  {
+   "id": "rw-dist-quiz-isdigit",
+   "prompt": "<p><b>Write it another way.</b> This answer already works. Test the VLAN with <code>.isdigit()</code> before converting it, instead of using <code>try</code> / <code>except</code>.</p><p><code>vlan_counts(text)</code> should still return <code>{10: 2, 20: 1}</code>: ports per VLAN number, skipping blank lines and VLANs that aren't numbers.</p>",
+   "starter": "def vlan_counts(text):\n    counts = {}\n    for line in text.splitlines():\n        if not line.strip():\n            continue\n        port, vlan = line.split()\n        try:\n            v = int(vlan)\n        except ValueError:\n            continue\n        counts[v] = counts.get(v, 0) + 1\n    return counts\n\n\ntext = \"\"\"Et1 10\nEt2 20\n\nEt3 routed\nEt4 10\"\"\"\nprint(vlan_counts(text))\n",
+   "solution": "def vlan_counts(text):\n    counts = {}\n    for line in text.splitlines():\n        if not line.strip():\n            continue\n        port, vlan = line.split()\n        if not vlan.isdigit():\n            continue\n        v = int(vlan)\n        counts[v] = counts.get(v, 0) + 1\n    return counts\n\n\ntext = \"\"\"Et1 10\nEt2 20\n\nEt3 routed\nEt4 10\"\"\"\nprint(vlan_counts(text))\n",
+   "checks": "check(\"vlan_counts\", vlan_counts(text), {10: 2, 20: 1})\ncheck(\"empty text\", vlan_counts(\"\"), {})\ncheck_style(uses=['.isdigit()'], avoids=['try / except'])\n",
+   "hints": [
+    "Before converting, skip bad values: if not vlan.isdigit(): and continue on the next line.",
+    "After that, v = int(vlan) can't fail, so try and except can go."
+   ],
+   "alternatives": [],
+   "setup": "",
+   "note": "<p><code>s.isdigit()</code> is True when the text <code>s</code> is made only of digits, so <code>int(s)</code> is safe. <code>continue</code> skips to the next turn of the loop.</p><pre><code>\"9214\".isdigit()   # True\n\"auto\".isdigit()   # False</code></pre>",
+   "given": {},
+   "type": "code",
+   "of": "dist-quiz-code",
+   "when_to_use": "Use .isdigit() for plain whole numbers like VLAN IDs. Use try / except when values can be negative or have decimals, which .isdigit() turns away."
+  },
+  {
+   "id": "rw-core-l02-comp",
+   "prompt": "<p><b>Write it another way.</b> This answer already works. Replace the <code>for</code> loop with a list comprehension that has an <code>if</code>.</p><p><code>missing</code> should still be the settings from <code>required</code> whose text isn't in <code>config</code>: <code>[\"logging host\", \"snmp-server\"]</code>.</p>",
+   "starter": "config = \"\"\"hostname leaf2\nntp server 10.0.0.50\nspanning-tree mode mstp\n\"\"\"\nrequired = [\"ntp server\", \"logging host\", \"spanning-tree mode\", \"snmp-server\"]\n\nmissing = []\nfor req in required:\n    if req not in config:\n        missing.append(req)\n\nprint(missing)\n",
+   "solution": "config = \"\"\"hostname leaf2\nntp server 10.0.0.50\nspanning-tree mode mstp\n\"\"\"\nrequired = [\"ntp server\", \"logging host\", \"spanning-tree mode\", \"snmp-server\"]\n\nmissing = [req for req in required if req not in config]\n\nprint(missing)\n",
+   "checks": "check(\"missing\", missing, [\"logging host\", \"snmp-server\"])\ncheck_style(uses=['a list comprehension'], avoids=['a for loop'])\n",
+   "hints": [
+    "You keep the item itself, so the front part is just req.",
+    "The rest: for req in required if req not in config"
+   ],
+   "alternatives": [],
+   "setup": "",
+   "note": "<p>A <b>list comprehension</b> builds a whole list in one line: what to keep, then the loop, then an optional <code>if</code>. It replaces the empty list, the <code>for</code> and the <code>append</code>.</p><p><code>a not in b</code> is True when the text <code>a</code> doesn't appear anywhere in <code>b</code>.</p><pre><code>allowed = \"10 20 30\"\nextra = [v for v in [\"10\", \"99\"] if v not in allowed]\n# extra is [\"99\"]</code></pre>",
+   "given": {},
+   "type": "code",
+   "of": "core-l02-code",
+   "when_to_use": "Use a comprehension when the loop only picks or converts items. Keep the plain loop when each item needs several steps."
+  },
+  {
+   "id": "rw-core-l06-comp",
+   "prompt": "<p><b>Write it another way.</b> This answer already works. Replace the <code>for</code> loop with a list comprehension that has an <code>if</code>.</p><p><code>down</code> should still be the names of the interfaces whose status is down: <code>[\"Ethernet2\", \"Ethernet3\"]</code>. <code>eth1_mtu</code> stays as it is.</p>",
+   "starter": "import json\n\ntext = \"\"\"{\"interfaces\": {\n  \"Ethernet1\": {\"status\": \"up\", \"mtu\": 9214},\n  \"Ethernet2\": {\"status\": \"down\", \"mtu\": 1500},\n  \"Ethernet3\": {\"status\": \"down\", \"mtu\": 9214}\n}}\"\"\"\ndata = json.loads(text)\n\ndown = []\nfor name, info in data[\"interfaces\"].items():\n    if info[\"status\"] == \"down\":\n        down.append(name)\neth1_mtu = data[\"interfaces\"][\"Ethernet1\"][\"mtu\"]\n\nprint(down, eth1_mtu)\n",
+   "solution": "import json\n\ntext = \"\"\"{\"interfaces\": {\n  \"Ethernet1\": {\"status\": \"up\", \"mtu\": 9214},\n  \"Ethernet2\": {\"status\": \"down\", \"mtu\": 1500},\n  \"Ethernet3\": {\"status\": \"down\", \"mtu\": 9214}\n}}\"\"\"\ndata = json.loads(text)\n\ndown = [name for name, info in data[\"interfaces\"].items() if info[\"status\"] == \"down\"]\neth1_mtu = data[\"interfaces\"][\"Ethernet1\"][\"mtu\"]\n\nprint(down, eth1_mtu)\n",
+   "checks": "check(\"down\", down, [\"Ethernet2\", \"Ethernet3\"])\ncheck(\"eth1_mtu\", eth1_mtu, 9214)\ncheck_style(uses=['a list comprehension'], avoids=['a for loop'])\n",
+   "hints": [
+    "The loop part is the same as before: for name, info in data[\"interfaces\"].items()",
+    "Put name in front of it, and if info[\"status\"] == \"down\" after it."
+   ],
+   "alternatives": [],
+   "setup": "",
+   "note": "<p>A <b>list comprehension</b> builds a whole list in one line: what to keep, then the loop, then an optional <code>if</code>. It replaces the empty list, the <code>for</code> and the <code>append</code>.</p><p><code>for key, value in d.items()</code> works inside a comprehension too.</p><pre><code>peers = {\"10.0.0.1\": {\"asn\": 65001}, \"10.0.0.2\": {\"asn\": 65002}}\nfar = [ip for ip, info in peers.items() if info[\"asn\"] == 65002]\n# far is [\"10.0.0.2\"]</code></pre>",
+   "given": {},
+   "type": "code",
+   "of": "core-l06-code",
+   "when_to_use": "Use a comprehension when the loop only picks or converts items. Keep the plain loop when each item needs several steps."
+  },
+  {
+   "id": "rw-core-l07-comp",
+   "prompt": "<p><b>Write it another way.</b> This answer already works. Replace the <code>for</code> loop with a dict comprehension. Keep the <code>try</code> / <code>except</code>.</p><p><code>sites(text)</code> should still return hostname to site, with <code>\"unknown\"</code> for a device that has no site, and <code>None</code> when the text isn't valid JSON.</p>",
+   "starter": "import json\n\n\ndef sites(text):\n    try:\n        data = json.loads(text)\n    except json.JSONDecodeError as e:\n        print(\"Inventory isn't valid JSON:\", e)\n        return None\n    results = {}\n    for dev in data:\n        results[dev[\"hostname\"]] = dev.get(\"site\", \"unknown\")\n    return results\n\n\ninventory = \"\"\"[\n  {\"hostname\": \"leaf1\", \"site\": \"dc1\"},\n  {\"hostname\": \"leaf2\", \"site\": \"dc2\"},\n  {\"hostname\": \"oob1\"}\n]\"\"\"\nprint(sites(inventory))\nprint(sites(\"[{oops\"))\n",
+   "solution": "import json\n\n\ndef sites(text):\n    try:\n        data = json.loads(text)\n    except json.JSONDecodeError as e:\n        print(\"Inventory isn't valid JSON:\", e)\n        return None\n    return {dev[\"hostname\"]: dev.get(\"site\", \"unknown\") for dev in data}\n\n\ninventory = \"\"\"[\n  {\"hostname\": \"leaf1\", \"site\": \"dc1\"},\n  {\"hostname\": \"leaf2\", \"site\": \"dc2\"},\n  {\"hostname\": \"oob1\"}\n]\"\"\"\nprint(sites(inventory))\nprint(sites(\"[{oops\"))\n",
+   "checks": "check(\"sites\", sites(inventory), {\"leaf1\": \"dc1\", \"leaf2\": \"dc2\", \"oob1\": \"unknown\"})\ncheck(\"broken JSON gives None\", sites(\"[{oops\"), None)\ncheck_style(uses=['a dict comprehension'], avoids=['a for loop'])\n",
+   "hints": [
+    "The key is dev[\"hostname\"] and the value is dev.get(\"site\", \"unknown\").",
+    "You can return it straight away: return {key: value for dev in data}"
+   ],
+   "alternatives": [],
+   "setup": "",
+   "note": "<p>A <b>dict comprehension</b> builds a whole dict in one line: <code>key: value</code>, then the loop, inside braces. It replaces the empty dict and the <code>for</code> loop that fills it.</p><pre><code>ports = [{\"name\": \"Et1\", \"mtu\": 9214}, {\"name\": \"Et2\"}]\nmtus = {p[\"name\"]: p.get(\"mtu\", 1500) for p in ports}\n# mtus is {\"Et1\": 9214, \"Et2\": 1500}</code></pre>",
+   "given": {},
+   "type": "code",
+   "of": "core-l07-code",
+   "when_to_use": "Use a comprehension when the loop only picks or converts items. Keep the plain loop when each item needs several steps."
+  },
+  {
+   "id": "rw-core-quiz-comp",
+   "prompt": "<p><b>Write it another way.</b> This answer already works. Replace the <code>for</code> loop with a list comprehension that has an <code>if</code>. Keep the <code>try</code> / <code>except</code>.</p><p><code>down_peers(text)</code> should still return the IPs of peers whose <code>peerState</code> isn't <code>Established</code>, here <code>[\"10.0.0.2\"]</code>, and <code>None</code> when the text isn't valid JSON.</p>",
+   "starter": "import json\n\n\ndef down_peers(text):\n    try:\n        data = json.loads(text)\n    except json.JSONDecodeError:\n        return None\n    out = []\n    for ip, info in data[\"vrfs\"][\"default\"][\"peers\"].items():\n        if info[\"peerState\"] != \"Established\":\n            out.append(ip)\n    return out\n\n\ntext = '{\"vrfs\": {\"default\": {\"peers\": {\"10.0.0.1\": {\"peerState\": \"Established\"}, \"10.0.0.2\": {\"peerState\": \"Active\"}}}}}'\nprint(down_peers(text))\n",
+   "solution": "import json\n\n\ndef down_peers(text):\n    try:\n        data = json.loads(text)\n    except json.JSONDecodeError:\n        return None\n    return [\n        ip for ip, info in data[\"vrfs\"][\"default\"][\"peers\"].items()\n        if info[\"peerState\"] != \"Established\"\n    ]\n\n\ntext = '{\"vrfs\": {\"default\": {\"peers\": {\"10.0.0.1\": {\"peerState\": \"Established\"}, \"10.0.0.2\": {\"peerState\": \"Active\"}}}}}'\nprint(down_peers(text))\n",
+   "checks": "check(\"down_peers\", down_peers(text), [\"10.0.0.2\"])\ncheck(\"broken JSON gives None\", down_peers(\"{nope\"), None)\ncheck_style(uses=['a list comprehension'], avoids=['a for loop'])\n",
+   "hints": [
+    "The loop part is the same as before, ending in [\"peers\"].items()",
+    "Put ip in front of it, and if info[\"peerState\"] != \"Established\" after it."
+   ],
+   "alternatives": [],
+   "setup": "",
+   "note": "<p>A <b>list comprehension</b> builds a whole list in one line: what to keep, then the loop, then an optional <code>if</code>. It replaces the empty list, the <code>for</code> and the <code>append</code>.</p><p><code>for key, value in d.items()</code> works inside a comprehension too.</p><pre><code>mtus = {\"Et1\": {\"mtu\": 9214}, \"Et2\": {\"mtu\": 1500}}\nwrong = [name for name, info in mtus.items() if info[\"mtu\"] != 9214]\n# wrong is [\"Et2\"]</code></pre>",
+   "given": {},
+   "type": "code",
+   "of": "core-quiz-code",
+   "when_to_use": "Use a comprehension when the loop only picks or converts items. Keep the plain loop when each item needs several steps."
+  }
+ ],
  "incidents": [
   {
    "id": "inc-errdisabled",

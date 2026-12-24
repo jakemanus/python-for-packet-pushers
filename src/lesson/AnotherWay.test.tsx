@@ -92,3 +92,19 @@ describe('other solutions card', () => {
     expect(within(card).getByText('x = int("1")')).toBeInTheDocument()
   })
 })
+
+describe('rewrite card', () => {
+  it('starts from the old answer and, once passed, shows before and after with when to use which', async () => {
+    play([{ ...code, starter: 'x = 0 + 1', alternatives: [], when_to_use: 'Pick the short one.' }])
+    const editor = screen.getByRole('textbox', { name: /your code/i })
+    expect(editor).toHaveValue('x = 0 + 1')
+    expect(screen.queryByText('Pick the short one.')).not.toBeInTheDocument()
+    await userEvent.clear(editor)
+    await userEvent.type(editor, 'x = 1')
+    await userEvent.click(screen.getByRole('button', { name: /^check$/i }))
+    const card = await screen.findByRole('region', { name: /before and after/i })
+    expect(within(card).getByRole('figure', { name: /before/i })).toHaveTextContent('x = 0 + 1')
+    expect(within(card).getByRole('figure', { name: /yours/i })).toHaveTextContent('x = 1')
+    expect(card).toHaveTextContent('Pick the short one.')
+  })
+})

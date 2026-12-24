@@ -2,7 +2,7 @@
 import pytest
 
 from pfpp.schema import (
-    AnotherWay, Code, ContentError, Course, Drill, Explain, Lab, Lesson, Predict, Reorder, SpotBug, TapFill, Unit,
+    AnotherWay, Code, ContentError, Course, Drill, Explain, Lab, Lesson, Predict, Reorder, Rewrite, SpotBug, TapFill, Unit,
     Variant, validate,
 )
 
@@ -219,3 +219,45 @@ def test_setup_with_helper_code_must_say_what_the_learner_sees():
     with pytest.raises(ContentError, match="given"):
         validate(course_with(code_step(setup=setup)))
     validate(course_with(code_step(setup=setup, given={"a.txt": "hello"})))
+def rewrite(**kw):
+    base = dict(
+        id="rw-c1", of="c1", prompt="Use an f-string.", starter='msg = "h" + "i"\n', solution='x = "i"\nmsg = f"h{x}"\n',
+        checks='check("msg", msg, "hi")\n', uses=["an f-string"], when_to_use="Mostly f-strings.",
+    )
+    base.update(kw)
+    return Rewrite(**base)
+
+
+def course_with_rewrite(**kw):
+    course = course_with(code_step())
+    course.rewrites = [rewrite(**kw)]
+    return course
+
+
+def test_a_good_rewrite_card_validates():
+    validate(course_with_rewrite())
+
+
+def test_a_rewrite_must_name_an_existing_code_step():
+    with pytest.raises(ContentError, match="rw-c1.*nope"):
+        validate(course_with_rewrite(of="nope"))
+
+
+def test_a_rewrite_starts_from_an_answer_that_already_works():
+    with pytest.raises(ContentError, match="rw-c1.*starter"):
+        validate(course_with_rewrite(starter='msg = "no"\n'))
+
+
+def test_a_rewrite_must_not_start_in_the_style_it_asks_for():
+    with pytest.raises(ContentError, match="starter already passes"):
+        validate(course_with_rewrite(starter='msg = f"hi"\n'))
+
+
+def test_a_rewrite_solution_must_be_in_the_style_it_asks_for():
+    with pytest.raises(ContentError, match="rw-c1.*solution"):
+        validate(course_with_rewrite(solution='msg = "hi"\n'))
+
+
+def test_a_rewrite_must_ask_for_a_style():
+    with pytest.raises(ContentError, match="rw-c1.*style"):
+        validate(course_with_rewrite(uses=[]))

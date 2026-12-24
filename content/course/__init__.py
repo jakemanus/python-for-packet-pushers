@@ -6,6 +6,7 @@ from course.distribution import DISTRIBUTION
 from course.incidents import INCIDENTS
 from course.ipaddr import IPADDR
 from course.recall import DRILLS
+from course.rewrites import REWRITES
 from course.regex import REGEX
 from pfpp.schema import Course
 
@@ -21,6 +22,7 @@ COURSE = Course(
     ],
     drills=DRILLS,
     drills_unlock_after="access",
+    rewrites=REWRITES,
     incidents=INCIDENTS,
     incidents_unlock_after="access",
 )

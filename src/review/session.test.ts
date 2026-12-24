@@ -23,6 +23,17 @@ describe('review session', () => {
     expect(reviewLesson(withQuiz, [{ id: 'acc-quiz-code', kind: 'step' }]).lesson.steps.map((s) => s.id)).toEqual(['acc-quiz-code'])
   })
 
+  it('plays a rewrite card as its rewrite and records the answer against the original step', () => {
+    const withRewrite: Course = { ...course, rewrites: [{ ...code('rw-c1'), of: 'c1', when_to_use: 'Either.' }] }
+    const { lesson, cardOf } = reviewLesson(withRewrite, [{ id: 'c1', kind: 'rewrite', rewriteId: 'rw-c1' }])
+    expect(lesson.steps.map((s) => s.id)).toEqual(['rw-c1'])
+    const out: ProgressEvent[] = []
+    reviewRecorder(cardOf, (e) => { out.push(e) })({
+      id: '1', at: '2026-12-20T18:00:00Z', type: 'step_answered', lessonId: 'review', stepId: 'rw-c1', kind: 'code', correct: true, firstTry: true,
+    })
+    expect(out).toEqual([{ id: '1', at: '2026-12-20T18:00:00Z', type: 'review_answered', cardId: 'c1', correct: true }])
+  })
+
   it('records only the first answer per card, a shown answer counts as wrong, and the end as a session', () => {
     const { cardOf } = reviewLesson(course, [{ id: 'recall-01', kind: 'drill', level: 3 }])
     const out: ProgressEvent[] = []

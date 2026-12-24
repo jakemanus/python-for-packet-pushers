@@ -52,6 +52,38 @@ describe('review cards', () => {
   })
 })
 
+describe('rewrite cards', () => {
+  const withRewrites: ReviewOutline = {
+    ...course, rewrites: [{ id: 'rw-c1-a', of: 'c1' }, { id: 'rw-c1-b', of: 'c1' }, { id: 'rw-c3', of: 'c3' }],
+  }
+  const cards = (events: ProgressEvent[], d: number) => review(withRewrites, events, on(d), TZ).due
+
+  it('an old code answer comes back as itself first, then as a rewrite, alternating up the boxes', () => {
+    let events = [answered(1, 'c1', 'code', true)]
+    expect(cards(events, 2)).toEqual([{ id: 'c1', kind: 'step' }])
+    events = [...events, reviewed(2, 'c1', true)]
+    expect(cards(events, 5)).toEqual([{ id: 'c1', kind: 'rewrite', rewriteId: 'rw-c1-a' }])
+    events = [...events, reviewed(5, 'c1', true)]
+    expect(cards(events, 12)).toEqual([{ id: 'c1', kind: 'step' }])
+    events = [...events, reviewed(12, 'c1', true)]
+    expect(cards(events, 26)).toEqual([{ id: 'c1', kind: 'rewrite', rewriteId: 'rw-c1-b' }])
+  })
+
+  it('a step with one rewrite reuses it', () => {
+    const events = [answered(1, 'c3', 'code', true), reviewed(2, 'c3', true), reviewed(5, 'c3', true), reviewed(12, 'c3', true)]
+    expect(cards(events, 26)).toEqual([{ id: 'c3', kind: 'rewrite', rewriteId: 'rw-c3' }])
+  })
+
+  it('a step with no rewrite stays the original step', () => {
+    expect(cards([answered(1, 'c2', 'code', true), reviewed(2, 'c2', true)], 5)).toEqual([{ id: 'c2', kind: 'step' }])
+  })
+
+  it('a missed rewrite sends the card back to the original step the next day', () => {
+    const events = [answered(1, 'c1', 'code', true), reviewed(2, 'c1', true), reviewed(5, 'c1', false)]
+    expect(cards(events, 6)).toEqual([{ id: 'c1', kind: 'step' }])
+  })
+})
+
 describe('recall drills', () => {
   it('testing out of the unit unlocks them too', () => {
     const events: ProgressEvent[] = [{ id: `e${n++}`, type: 'unit_tested_out', at: day(1), unitId: 'access' }]
