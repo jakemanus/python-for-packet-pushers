@@ -39,6 +39,7 @@ export default defineConfig({
         // These paths change when their content does, so the copy the page just downloaded can be reused.
         dontCacheBustURLsMatching: /^(assets|pyodide-[^/]+)\//,
         clientsClaim: true,
+        importScripts: ['push-sw.js'], // streak reminders
       },
       manifest: {
         id: base, // permanent: it's how a phone knows an installed copy is this app
@@ -62,7 +63,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
-    include: ['src/**/*.test.{ts,tsx}'],
+    include: ['src/**/*.test.{ts,tsx}', 'supabase/functions/**/*.test.ts'],
     exclude: ['src/**/*.supabase.test.ts', 'node_modules/**'],
   },
 })

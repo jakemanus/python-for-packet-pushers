@@ -2,6 +2,7 @@
 import type { ProgressEvent } from '../engine/engine'
 import { MemoryStore } from '../store/store'
 import type { AccountStore } from '../store/supabaseStore'
+import type { Reminders } from '../reminders/reminders'
 import type { Account, AccountState } from './account'
 
 export class FakeAccount implements Account {
@@ -11,6 +12,7 @@ export class FakeAccount implements Account {
   google = false
   googleStarted = 0
   deleted = false
+  remindersHere: Reminders | null = null
   cloud = new MemoryStore()
   private listeners = new Set<(s: AccountState) => void>()
   private cloudStore: AccountStore = {
@@ -53,6 +55,7 @@ export class FakeAccount implements Account {
     this.set({ status: 'guest' })
   }
   store = () => (this.current.status === 'signed_in' ? this.cloudStore : null)
+  reminders = () => (this.current.status === 'signed_in' ? this.remindersHere : null)
   /** The learner opened the emailed link. */
   signIn(email: string) {
     this.set({ status: 'signed_in', email })

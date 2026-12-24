@@ -2,6 +2,7 @@
 // row-level security, not the key, is what keeps each learner's rows private.
 import { type Session, createClient } from '@supabase/supabase-js'
 import { supabaseStore } from '../store/supabaseStore'
+import { createBrowserReminders, supabaseReminders } from '../reminders/browserReminders'
 import type { Account, AccountState } from './account'
 
 const URL = import.meta.env.VITE_SUPABASE_URL ?? 'https://uancawjqyolhwozohgox.supabase.co'
@@ -22,6 +23,7 @@ export function createSupabaseAccount(): Account {
     if (was !== s?.user?.id) for (const l of listeners) l(state())
   })
   const store = supabaseStore(client)
+  const reminders = createBrowserReminders(supabaseReminders(client))
   return {
     state,
     subscribe(listener) {
@@ -44,6 +46,7 @@ export function createSupabaseAccount(): Account {
       if (error) throw new Error(error.message)
     },
     async signOut() {
+      await reminders.turnOff() // while still signed in, so the server forgets this device
       await client.auth.signOut()
     },
     details() {
@@ -55,8 +58,10 @@ export function createSupabaseAccount(): Account {
     async deleteAccount() {
       const { error } = await client.rpc('delete_account')
       if (error) throw new Error(error.message)
+      await reminders.turnOff()
       await client.auth.signOut({ scope: 'local' })
     },
     store: () => (session?.user ? store : null),
+    reminders: () => (session?.user ? reminders : null),
   }
 }
