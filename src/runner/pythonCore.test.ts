@@ -2,7 +2,6 @@
 // Integration test against real Pyodide (real CPython compiled to WebAssembly).
 import { loadPyodide } from 'pyodide'
 import { beforeAll, describe, expect, it } from 'vitest'
-import harness from '../../content/pfpp/harness.py?raw'
 import { type PythonCore, createPythonCore } from './pythonCore'
 import courseJson from '../../public/course.json'
 import { type CodeStep, parseCourse } from '../course/course'
@@ -12,7 +11,7 @@ const course = parseCourse(courseJson)
 let core: PythonCore
 
 beforeAll(async () => {
-  core = await createPythonCore(() => loadPyodide(), harness)
+  core = await createPythonCore(() => loadPyodide(), course.harness)
 }, 60_000)
 
 describe('real Python via Pyodide', () => {

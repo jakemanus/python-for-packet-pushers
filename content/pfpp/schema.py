@@ -13,13 +13,18 @@ import re
 import tempfile
 import warnings
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Union
 
-from pfpp.harness import STYLES, run
+from pfpp.harness import STYLES, fresh_simulators, run, simulate
 
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 BLANK_RE = re.compile(r"\{(\d+)\}")
 MAX_HINTS = 3
+
+# Pretend versions of libraries that need a network, one file each. They ship inside course.json.
+SIMULATED = {p.stem: p.read_text(encoding="utf-8") for p in sorted((Path(__file__).resolve().parent.parent / "sim").glob("*.py"))}
+simulate(SIMULATED)
 
 
 class ContentError(Exception):
@@ -228,6 +233,7 @@ def _in_dir_with(files):
 
 def value_of(setup, code, target):
     ns: dict = {}
+    fresh_simulators()
     try:
         exec(setup, ns)
         exec(code, ns)
@@ -248,6 +254,7 @@ def _check_runnable(item_id, what, code, checks, setup="", files=None):
 def _outcome(code, setup):
     """What a learner can tell apart: the printed output, or the final variables when nothing is printed."""
     ns: dict = {}
+    fresh_simulators()
     out = io.StringIO()
     try:
         with contextlib.redirect_stdout(out), warnings.catch_warnings():
