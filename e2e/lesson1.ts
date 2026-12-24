@@ -12,20 +12,25 @@ export async function expectPass(page: Page) {
   }
 }
 
-/** Replace everything in the editor. fill() alone can leave the starter behind on CI's Chromium. */
-/** The editor follows the device the page thinks it's on, so an iPhone selects all with Cmd even when the test runs on Linux. */
-export async function selectAll(page: Page) {
-  const apple = await page.evaluate(() => /iPhone|iPad|Mac/.test(navigator.userAgent))
-  await page.keyboard.press(apple ? 'Meta+a' : 'Control+a')
-}
-
-export async function replaceCode(page: Page, text: string) {
+/** Empty the editor the way a person would: select all, delete. */
+export async function clearEditor(page: Page) {
   const editor = page.getByRole('textbox', { name: /your code/i })
   await editor.click()
-  await selectAll(page)
-  await page.keyboard.press('Delete')
+  if (await page.evaluate(() => navigator.userAgent.includes('iPhone'))) {
+    // Playwright's WebKit doesn't select all from the keyboard as an iPhone; there you'd use the touch menu anyway
+    await editor.fill('')
+  } else {
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('Delete')
+  }
   await expect(editor.locator('.cm-line')).toHaveCount(1)
   await expect(editor).toHaveText('')
+}
+
+/** Replace everything in the editor. fill() alone can leave the starter behind on CI's Chromium. */
+export async function replaceCode(page: Page, text: string) {
+  const editor = page.getByRole('textbox', { name: /your code/i })
+  await clearEditor(page)
   await editor.fill(text)
   await expect(editor.locator('.cm-line')).toHaveCount(text.split('\n').length)
 }

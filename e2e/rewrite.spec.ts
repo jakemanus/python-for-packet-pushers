@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test'
-import { selectAll } from './lesson1'
 
 test('review asks for an old answer in another style, and checks the style with real Python', async ({ page }) => {
   test.setTimeout(120_000)
@@ -34,7 +33,7 @@ test('review asks for an old answer in another style, and checks the style with 
   await expect(page.getByText('got an f-string on line 4, expected none')).toBeVisible()
 
   await editor.click()
-  await selectAll(page)
+  await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.press('Delete')
   await expect(editor).toHaveText('')
   await editor.fill('device = "spine2"\nasn = 65001\nmsg = "{} uses AS{}".format(device, asn)\n')
