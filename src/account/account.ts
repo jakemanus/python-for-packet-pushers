@@ -13,6 +13,8 @@ export interface Account {
   subscribe(listener: (s: AccountState) => void): () => void
   /** Email a one-time sign-in link: no passwords. */
   sendSignInLink(email: string): Promise<void>
+  /** Sign in with the code from that email, where the link would open the wrong app. Throws if it's wrong or expired. */
+  signInWithCode(email: string, code: string): Promise<void>
   /** Whether Google sign-in is switched on for this project. */
   googleAvailable(): Promise<boolean>
   /** Leave for Google's sign-in page; it comes back to the app signed in. */

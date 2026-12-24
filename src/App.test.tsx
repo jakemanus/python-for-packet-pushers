@@ -509,6 +509,47 @@ describe('App: installing and updating', () => {
     expect(installButton()).toBeInTheDocument()
   })
 
+  it('on an iPhone, shows how to add it by hand instead of an Install button', async () => {
+    await open(new FakePwa({ iphone: 'browser' }), await lesson1Done())
+    const card = screen.getByRole('region', { name: /install the app/i })
+    expect(card).toHaveTextContent(/share.*add to home screen/i)
+    expect(installButton()).not.toBeInTheDocument()
+    await userEvent.click(within(card).getByRole('button', { name: /not now/i }))
+    expect(screen.queryByRole('region', { name: /install the app/i })).not.toBeInTheDocument()
+  })
+
+  it('warns an iPhone guest that the installed app starts empty, until they sign in', async () => {
+    const account = new FakeAccount()
+    const store = await lesson1Done()
+    render(<App load={async () => course} openStore={async () => store} makeRunner={fakeRunner} pwa={new FakePwa({ iphone: 'browser' })} account={account} />)
+    const card = await screen.findByRole('region', { name: /install the app/i })
+    expect(card).toHaveTextContent(/sign in on your profile first/i)
+    act(() => account.signIn('jake@example.com'))
+    expect(card).toHaveTextContent(/sign in again/i)
+    expect(card).not.toHaveTextContent(/first/i)
+  })
+
+  it('says nothing about installing once it is on the home screen', async () => {
+    await open(new FakePwa({ iphone: 'installed' }), await lesson1Done())
+    expect(screen.queryByRole('region', { name: /install the app/i })).not.toBeInTheDocument()
+  })
+
+  it('in the installed iPhone app, signs in with the emailed code, because the link opens Safari', async () => {
+    const account = new FakeAccount()
+    render(<App load={async () => course} openStore={async () => new MemoryStore()} makeRunner={fakeRunner} pwa={new FakePwa({ iphone: 'installed' })} account={account} />)
+    await userEvent.click(await screen.findByRole('button', { name: /profile/i }))
+    await userEvent.type(screen.getByLabelText('Email'), 'jake@example.com')
+    await userEvent.click(screen.getByRole('button', { name: /email me a sign-in code/i }))
+    const code = await screen.findByLabelText(/code/i)
+    await userEvent.type(code, '000000')
+    await userEvent.click(screen.getByRole('button', { name: /^sign in$/i }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/didn't work/i)
+    await userEvent.clear(code)
+    await userEvent.type(code, '123 456')
+    await userEvent.click(screen.getByRole('button', { name: /^sign in$/i }))
+    expect(await screen.findByText(/signed in as jake@example.com/i)).toBeInTheDocument()
+  })
+
   it('offers a new version when one is ready, and switches only when asked', async () => {
     const pwa = new FakePwa()
     await open(pwa)

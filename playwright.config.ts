@@ -18,6 +18,8 @@ export default defineConfig({
         launchOptions: process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {},
       },
     },
+    // Safari's engine, for the parts that differ most: running Python and the editor. CI only: it needs `playwright install webkit`.
+    ...(process.env.CI ? [{ name: 'iphone', testMatch: '**/lesson.spec.ts', use: { ...devices['iPhone 15'] } }] : []),
   ],
   webServer: {
     command: 'npm run build && npm run preview -- --port 4173 --strictPort',

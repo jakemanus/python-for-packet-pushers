@@ -7,7 +7,7 @@ export class FakePwa implements Pwa {
   private current: PwaState
   private listeners = new Set<(s: PwaState) => void>()
   constructor(state: Partial<PwaState> = {}) {
-    this.current = { canInstall: false, installDismissed: false, updateReady: false, ...state }
+    this.current = { canInstall: false, iphone: null, installDismissed: false, updateReady: false, ...state }
   }
   state = () => this.current
   subscribe(l: (s: PwaState) => void) {

@@ -275,6 +275,13 @@ export default function App({
     )
   }
 
+  // how this browser can put the app on the home screen, if it can
+  const install = pwaState?.canInstall
+    ? { onInstall: () => void pwa?.install() }
+    : pwaState?.iphone === 'browser'
+      ? { iphone: { account: account && accountState.status } }
+      : undefined
+
   if (view === 'profile' && course && state && day) {
     return (
       <Profile
@@ -288,11 +295,12 @@ export default function App({
         onPickGoal={pickGoal}
         onPickMode={pickMode}
         onBack={() => setView('home')}
-        onInstall={pwaState?.canInstall ? () => void pwa?.install() : undefined}
+        install={install}
         account={
           account && {
             state: accountState,
             onSendLink: (email) => account.sendSignInLink(email),
+            onCode: pwaState?.iphone === 'installed' ? (email, code) => account.signInWithCode(email, code) : undefined,
             onSignOut: () => void account.signOut(),
             googleAvailable,
             onGoogle: () => account.signInWithGoogle(),
@@ -335,8 +343,8 @@ export default function App({
             Update ready: restart the app
           </button>
         )}
-        {started && pwaState?.canInstall && !pwaState.installDismissed && (
-          <InstallCard onInstall={() => void pwa?.install()} onDismiss={() => pwa?.dismissInstall()} />
+        {started && install && !pwaState?.installDismissed && (
+          <InstallCard {...install} onDismiss={() => pwa?.dismissInstall()} />
         )}
         {error && (
           <p role="alert" className="notice">

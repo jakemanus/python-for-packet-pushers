@@ -37,6 +37,11 @@ export class FakeAccount implements Account {
   async sendSignInLink(email: string) {
     this.linksSent.push(email)
   }
+  /** The emailed code is 123456. */
+  async signInWithCode(email: string, code: string) {
+    if (code !== '123456') throw new Error('Token has expired or is invalid')
+    this.signIn(email)
+  }
   async googleAvailable() {
     return this.google
   }

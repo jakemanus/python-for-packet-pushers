@@ -9,8 +9,10 @@ import './index.css'
 import App from './App.tsx'
 import { createSupabaseAccount } from './account/supabaseAccount'
 import { createBrowserPwa } from './pwa/browserPwa'
+import { trackKeyboard } from './pwa/keyboard'
 import { watchServiceWorker } from './pwa/serviceWorker'
 
+trackKeyboard()
 const pwa = createBrowserPwa(watchServiceWorker)
 // Python used to be kept in its own cache; it's now saved with the rest of the app.
 void globalThis.caches?.delete('pyodide')
