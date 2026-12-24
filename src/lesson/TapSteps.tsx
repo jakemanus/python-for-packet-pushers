@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import type { AnotherWayStep, PredictStep, ReorderStep, SpotBugStep, TapFillStep } from '../course/course'
 import { pieces } from './answers'
+import { Given } from './Given'
 import type { PythonRunner } from './LessonPlayer'
 
 type StepProps<S> = { step: S; locked: boolean; onCheck: (correct: boolean) => void }
@@ -22,6 +23,7 @@ export function Predict({ step, locked, onCheck }: StepProps<PredictStep>) {
   return (
     <>
       <p className="prompt">{step.prompt}</p>
+      <Given step={step} />
       <pre className="codeblock">{step.code}</pre>
       <div className="options" role="group" aria-label="Answers">
         {step.options.map((o, i) => (
@@ -56,6 +58,7 @@ export function TapFill({ step, locked, onCheck }: StepProps<TapFillStep>) {
   return (
     <>
       <p className="prompt">{step.prompt}</p>
+      <Given step={step} />
       <pre className="codeblock" role="group" aria-label="Code with blanks">
         {parts.map((p, i) =>
           typeof p === 'string' ? (
@@ -136,6 +139,7 @@ export function Reorder({ step, locked, onCheck, runner }: StepProps<ReorderStep
   return (
     <>
       <p className="prompt">{step.prompt}</p>
+      <Given step={step} />
       <ol className="built" aria-label="Your program">
         {shown.map((li) => (
           <li key={li}>
@@ -175,6 +179,7 @@ export function SpotBug({ step, locked, onCheck }: StepProps<SpotBugStep>) {
   return (
     <>
       <p className="prompt">{step.prompt}</p>
+      <Given step={step} />
       <div className="codeblock codeblock--lines" role="group" aria-label="Code">
         {lines.map((l, i) => (
           <button
@@ -202,10 +207,15 @@ export function AnotherWay({ step, locked, onCheck }: StepProps<AnotherWayStep>)
   return (
     <>
       <p className="prompt">{step.prompt}</p>
+      <Given step={step} />
       <figure className="terminal">
-        <figcaption>The way you know</figcaption>
+        <figcaption>Compare with this</figcaption>
         <pre className="terminal__code">{step.reference}</pre>
+        {step.result && <pre className="terminal__out">{step.result}</pre>}
       </figure>
+      <p className="variants__rule">
+        Pick Same if {step.target} ends up equal to that. Text never equals a number. Pick Different for anything else, including code that crashes.
+      </p>
       <ul className="variants">
         {step.variants.map((v, i) => (
           <li key={i} className="variant" role="group" aria-label={v.code}>

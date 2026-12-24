@@ -6,6 +6,7 @@ import type { RunInput, RunResult } from '../runner/protocol'
 import { CodeEditor } from '../editor/CodeEditor'
 import './LessonPlayer.css'
 import { predictAnswer, tapFillAnswer } from './answers'
+import { Given } from './Given'
 import { AnotherWay, Predict, Reorder, SpotBug, TapFill } from './TapSteps'
 import { Dock, RunResultView } from './RunResultView'
 
@@ -220,6 +221,7 @@ function Code({ step, lessonId, runner, record, onNext, last, finishLabel, now, 
   return (
     <>
       <div className="prose" dangerouslySetInnerHTML={{ __html: step.prompt }} />
+      <Given step={step} />
       <CodeEditor initial={step.starter} onChange={changed} onRun={() => !running && !passed && void check()} label="Your code" />
       {!passed && (hintsShown > 0 || answerShown) && (
         <div className="help">

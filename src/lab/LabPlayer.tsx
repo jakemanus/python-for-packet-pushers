@@ -1,4 +1,4 @@
-// A boss lab: a real task with files. Read the brief and the files, write the code, run the checks.
+// A boss lab, or the daily incident ticket: a real task with files. Read the brief and the files, write the code, run the checks.
 import { useRef, useState } from 'react'
 import type { Lab } from '../course/course'
 import type { ProgressEvent } from '../engine/engine'
@@ -16,11 +16,13 @@ type Props = {
   onDone: () => void
   onExit: () => void
   clock?: () => Date
+  /** Set for the daily incident ticket: the local day it belongs to. */
+  ticketDay?: string
 }
 
 const newId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`)
 
-export function LabPlayer({ lab, runner, record, onDone, onExit, clock = () => new Date() }: Props) {
+export function LabPlayer({ lab, runner, record, onDone, onExit, clock = () => new Date(), ticketDay }: Props) {
   // Read at Run time, not from this render's state: Android can report the last edit in the same tap.
   const latestCode = useRef(lab.starter)
   const [result, setResult] = useState<RunResult | null>(null)
@@ -39,7 +41,12 @@ export function LabPlayer({ lab, runner, record, onDone, onExit, clock = () => n
       setResult(r)
       setTries((t) => t + 1)
       if (r.ok) {
-        await record({ id: newId(), at: clock().toISOString(), type: 'lab_completed', labId: lab.id, ...(answerShown && { help: 'answer' as const }) })
+        const base = { id: newId(), at: clock().toISOString(), ...(answerShown && { help: 'answer' as const }) }
+        await record(
+          ticketDay
+            ? { ...base, type: 'incident_completed', incidentId: lab.id, day: ticketDay }
+            : { ...base, type: 'lab_completed', labId: lab.id },
+        )
       }
     } catch (e) {
       const message = `Python didn't start, so your code wasn't checked. Check your connection and try again. (${e instanceof Error ? e.message : String(e)})`
@@ -52,10 +59,10 @@ export function LabPlayer({ lab, runner, record, onDone, onExit, clock = () => n
   return (
     <main className="player lab">
       <header className="player__top">
-        <button type="button" className="player__exit" onClick={onExit} aria-label="Leave lab">
+        <button type="button" className="player__exit" onClick={onExit} aria-label={ticketDay ? 'Leave ticket' : 'Leave lab'}>
           ✕
         </button>
-        <p className="lab__kind">Boss lab</p>
+        <p className="lab__kind">{ticketDay ? 'Incident ticket' : 'Boss lab'}</p>
       </header>
       <h1 className="player__title">{lab.title}</h1>
       <section className="step">
@@ -107,7 +114,7 @@ export function LabPlayer({ lab, runner, record, onDone, onExit, clock = () => n
             )}
           </div>
         )}
-        {cleared && <p className="lab__cleared">Lab cleared. Every check passed against the real files.</p>}
+        {cleared && <p className="lab__cleared">{ticketDay ? 'Ticket closed' : 'Lab cleared'}. Every check passed against the real files.</p>}
         {result && <RunResultView result={result} />}
         {cleared ? (
           <Dock onClick={onDone}>Back to the map</Dock>

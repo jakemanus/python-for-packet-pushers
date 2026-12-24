@@ -12,16 +12,22 @@ from pathlib import Path
 
 from pfpp import harness
 from pfpp.harness import run
-from pfpp.schema import Course, Explain, validate
+from pfpp.schema import AnotherWay, Course, Explain, validate, value_of
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent.parent / "public" / "course.json"
+GIVEN_LABEL = "Already set for you"
 
 
 def _step_dict(step):
     d = dataclasses.asdict(step)
     if isinstance(step, Explain) and step.example:
         d["example_output"] = run(step.example, "")["stdout"]
+    if not isinstance(step, Explain):
+        # Whatever the hidden setup provides is always shown, so no question relies on something unseen.
+        d["given"] = step.given or ({GIVEN_LABEL: step.setup} if step.setup else {})
+    if isinstance(step, AnotherWay):
+        d["result"] = f"{step.target} = {value_of(step.setup, step.reference, step.target)[1]!r}"
     return d
 
 
@@ -45,6 +51,8 @@ def export(course: Course) -> str:
         ],
         "drills": [{"id": d.id, "title": d.title, "levels": [_step_dict(s) for s in d.levels]} for d in course.drills],
         "drills_unlock_after": course.drills_unlock_after,
+        "incidents": [dataclasses.asdict(ticket) for ticket in course.incidents],
+        "incidents_unlock_after": course.incidents_unlock_after,
     }
     return json.dumps(data, indent=1, ensure_ascii=False) + "\n"
 

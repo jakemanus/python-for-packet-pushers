@@ -30,20 +30,31 @@ LESSON = Lesson(
         Predict(
             id="core-l02-predict",
             prompt="What does this print?",
+            note="<p><code>\"text\" in config</code> is True when that text appears <b>anywhere</b> in the string. It doesn't know what a comment is. <code>\\n</code> is a line break.</p>",
             code='config = "hostname leaf1\\n! logging host 10.0.0.9 removed"\nprint("logging host" in config)',
             options=["True", "False"],
             answer=0,
         ),
         TapFill(
             id="core-l02-tap",
-            prompt="Fill the blanks to collect what's missing",
+            prompt="Fill the blanks so missing ends up as ['snmp-server'], the setting that isn't in the config",
+            note=(
+                "<ul><li><code>a in b</code> is True when text <code>a</code> appears inside <code>b</code>. <code>not in</code> is the opposite.</li>"
+                "<li>Lists have <code>.append(x)</code> to add an item. They have no <code>.add()</code>.</li></ul>"
+            ),
             code='config = "ntp server 10.0.0.50"\nmissing = []\nfor req in ["ntp server", "snmp-server"]:\n    if req {0} config:\n        missing.{1}(req)',
             tokens=["not in", "in", "append", "add", "=="],
             answer=["not in", "append"],
         ),
         AnotherWay(
             id="core-l02-another",
-            prompt="The simple check, written three ways. Which ones build the same missing list?",
+            prompt="Different ways to find the missing settings. Which ones end up with the same missing list for this config?",
+            note=(
+                "<ul><li><code>\\n</code> is a line break, so <code>config</code> has two lines.</li>"
+                "<li><code>[x for x in items if test]</code> keeps the items that pass the test.</li>"
+                "<li><code>any(test for l in lines)</code> is True when at least one line passes. <code>not any(...)</code> means none did.</li>"
+                "<li><code>l.startswith(req)</code> is True when the line begins with that text.</li></ul>"
+            ),
             setup='config = "hostname leaf2\\nntp server 10.0.0.50"\nrequired = ["ntp server", "logging host", "snmp-server"]',
             target="missing",
             reference="missing = []\nfor req in required:\n    if req not in config:\n        missing.append(req)",
@@ -59,7 +70,7 @@ LESSON = Lesson(
         ),
         Code(
             id="core-l02-code",
-            prompt="Make <code>missing</code> the list of required settings not in <code>config</code>, in the order of <code>required</code>.",
+            prompt="Make <code>missing</code> the list of settings from <code>required</code> whose text doesn't appear in <code>config</code>, in the same order as <code>required</code>.",
             starter='config = """hostname leaf2\nntp server 10.0.0.50\nspanning-tree mode mstp\n"""\nrequired = ["ntp server", "logging host", "spanning-tree mode", "snmp-server"]\n\nmissing = []\n# loop over required here\n\nprint(missing)\n',
             solution='config = """hostname leaf2\nntp server 10.0.0.50\nspanning-tree mode mstp\n"""\nrequired = ["ntp server", "logging host", "spanning-tree mode", "snmp-server"]\n\nmissing = []\nfor req in required:\n    if req not in config:\n        missing.append(req)\n\nprint(missing)\n',
             checks='check("missing", missing, ["logging host", "snmp-server"])\n',

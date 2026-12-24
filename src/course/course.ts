@@ -2,17 +2,26 @@
 // Ids are permanent: progress is stored against them.
 
 export type ExplainStep = { id: string; type: 'explain'; body: string; example?: string; example_output?: string }
-export type TapFillStep = { id: string; type: 'tap_fill'; prompt: string; code: string; tokens: string[]; answer: string[]; setup?: string }
-export type ReorderStep = { id: string; type: 'reorder'; prompt: string; lines: string[]; setup?: string }
-export type PredictStep = { id: string; type: 'predict'; prompt: string; code: string; options: string[]; answer: number; setup?: string }
-export type SpotBugStep = {
+/** What a question shows besides itself, so nothing it relies on is hidden. */
+type Shown = {
+  /** the Python rules it relies on; trusted HTML from our own content pipeline */
+  note?: string
+  /** starting values, files and sample data, by label */
+  given?: Record<string, string>
+}
+export type TapFillStep = Shown & { id: string; type: 'tap_fill'; prompt: string; code: string; tokens: string[]; answer: string[]; setup?: string }
+export type ReorderStep = Shown & { id: string; type: 'reorder'; prompt: string; lines: string[]; setup?: string }
+export type PredictStep = Shown & { id: string; type: 'predict'; prompt: string; code: string; options: string[]; answer: number; setup?: string }
+export type SpotBugStep = Shown & {
   id: string; type: 'spot_bug'; prompt: string; code: string; bug_line: number; fixed_line: string; explanation: string; setup?: string
 }
-export type AnotherWayStep = {
+export type AnotherWayStep = Shown & {
   id: string; type: 'another_way'; prompt: string; setup: string; target: string; reference: string
+  /** what the reference leaves in target, e.g. msg = 'hi' */
+  result?: string
   variants: { code: string; same: boolean; why: string }[]; when_to_use: string
 }
-export type CodeStep = {
+export type CodeStep = Shown & {
   id: string; type: 'code'; prompt: string; starter: string; solution: string; checks: string
   hints: string[]; alternatives: string[]; setup?: string
 }
@@ -25,7 +34,11 @@ export type Lab = {
 }
 export type Unit = { id: string; title: string; host: string; lessons: Lesson[]; labs: Lab[]; quiz?: Step[] }
 export type Drill = { id: string; title: string; levels: CodeStep[] }
-export type Course = { version: number; harness: string; units: Unit[]; drills?: Drill[]; drills_unlock_after?: string }
+export type Course = {
+  version: number; harness: string; units: Unit[]; drills?: Drill[]; drills_unlock_after?: string
+  /** The daily incident tickets: same shape as a lab, one a day in turn. */
+  incidents?: Lab[]; incidents_unlock_after?: string
+}
 
 function fail(why: string): never {
   throw new Error(`course.json: ${why}`)

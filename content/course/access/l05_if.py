@@ -26,20 +26,26 @@ LESSON = Lesson(
         Predict(
             id="acc-l05-predict",
             prompt="What does this print?",
+            note="<p><code>x in [a, b]</code> is True when <code>x</code> equals one of the items in the list. <code>if</code> runs its indented lines when the test is True, otherwise <code>else</code> runs.</p>",
             code='status = "errdisabled"\nif status in ["notconnect", "errdisabled"]:\n    print("needs attention")\nelse:\n    print("fine")',
-            options=["needs attention", "fine", "nothing"],
+            options=["needs attention", "fine", "Nothing at all"],
             answer=0,
         ),
         TapFill(
             id="acc-l05-tap",
-            prompt="Fill the blanks so it prints down for anything but connected",
-            code='status = "notconnect"\n{1} status {0} "connected":\n    print("down")',
+            prompt="Fill the blanks so it prints down whenever status is anything other than connected",
+            note=(
+                "<ul><li><code>if</code> runs its indented lines once, only when the test is True. <code>for</code> loops over items.</li>"
+                "<li><code>==</code> tests for equal, <code>!=</code> tests for not equal. A single <code>=</code> stores a value and can't be used as a test.</li></ul>"
+            ),
+            code='status = "notconnect"\n{0} status {1} "connected":\n    print("down")',
             tokens=["!=", "==", "=", "if", "for"],
-            answer=["!=", "if"],
+            answer=["if", "!="],
         ),
         SpotBug(
             id="acc-l05-bug",
-            prompt="This should print page. Tap the broken line.",
+            prompt="This should print page, because s is errdisabled. Instead it stops with a SyntaxError. Tap the broken line.",
+            note="<p>A single <code>=</code> stores a value. <code>==</code> tests whether two values are equal, which is what an <code>if</code> needs.</p>",
             code='s = "errdisabled"\nif s = "errdisabled":\n    print("page")',
             bug_line=1,
             fixed_line='if s == "errdisabled":',
@@ -47,7 +53,11 @@ LESSON = Lesson(
         ),
         AnotherWay(
             id="acc-l05-another",
-            prompt="Same decision, written differently. Which ones set the same action?",
+            prompt="Same decision, written differently. Which ones give the same action for the status shown, and for any other status too?",
+            note=(
+                "<ul><li><code>A if test else B</code> on one line gives <code>A</code> when the test is True, and <code>B</code> when it's False.</li>"
+                "<li>Storing a new value in a variable replaces the old one.</li></ul>"
+            ),
             setup='status = "connected"',
             target="action",
             reference='if status == "connected":\n    action = "ignore"\nelse:\n    action = "ticket"',
@@ -65,7 +75,7 @@ LESSON = Lesson(
             id="acc-l05-code",
             prompt=(
                 "For each status, append an action to <code>actions</code>: <code>\"ignore\"</code> for connected, "
-                "<code>\"page\"</code> for errdisabled, <code>\"ticket\"</code> for anything else."
+                "<code>\"page\"</code> for errdisabled, <code>\"ticket\"</code> for anything else. Keep them in the same order as <code>statuses</code>."
             ),
             starter='statuses = ["connected", "errdisabled", "notconnect", "disabled"]\n\nactions = []\nfor s in statuses:\n    pass   # replace this line with your if / elif / else\n\nprint(actions)\n',
             solution='statuses = ["connected", "errdisabled", "notconnect", "disabled"]\n\nactions = []\nfor s in statuses:\n    if s == "connected":\n        actions.append("ignore")\n    elif s == "errdisabled":\n        actions.append("page")\n    else:\n        actions.append("ticket")\n\nprint(actions)\n',

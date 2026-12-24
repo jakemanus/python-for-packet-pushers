@@ -19,7 +19,8 @@ ex(
     minutes=15,
     prompt="""<p><code>status.txt</code> holds <code>show interfaces status</code> output from an Arista leaf.
 Write <code>parse_status(text)</code> that returns a list of dicts with keys <code>port</code>, <code>name</code>, <code>status</code> and <code>vlan</code>, one per interface.
-Then write <code>needs_attention(rows)</code> that returns the ports whose status is <code>notconnect</code> or <code>errdisabled</code>, in the order they appear.</p>
+Then write <code>needs_attention(rows)</code> that returns a list of the port names whose status is <code>notconnect</code> or <code>errdisabled</code>, in the order they appear.</p>
+<p>All values are text with no spaces around them. A blank Name becomes an empty string <code>""</code>. Empty input gives an empty list.</p>
 <p>Watch the blank descriptions on Et4 and Et7: what does <code>line.split()</code> do to those rows?</p>""",
     files={"status.txt": """Port       Name              Status       Vlan     Duplex Speed  Type
 Et1        spine1-uplink     connected    routed   full   100G   100GBASE-SR4
@@ -89,7 +90,7 @@ ex(
 <p>Then write <code>problems(peers)</code> returning a sorted list of strings:</p>
 <ul><li><code>"10.1.1.4 AS65101 is Active"</code> for any peer not in <code>Estab</code></li>
 <li><code>"10.1.1.8 AS65102 established but 0 prefixes received"</code> for an established peer with 0 prefixes</li></ul>
-<p>Only lines that start with an IP address are neighbor rows. Ignore the banner and header lines.</p>""",
+<p>Only lines that start with an IP address are neighbor rows. Ignore the banner and header lines. <code>asn</code> is the AS column, <code>state</code> the State column and <code>pfx</code> the PfxRcd column, which is empty when the session is down.</p>""",
     files={"bgp.txt": """BGP summary information for VRF default
 Router identifier 10.0.0.1, local AS number 65001
 Neighbor Status Codes: m - Under maintenance
@@ -169,7 +170,7 @@ ex(
     prompt="""<p><code>leaf1.cfg</code> is a running config. Write <code>audit(config_text, required_global)</code> that returns a sorted list of findings:</p>
 <ul><li><code>"global: missing 'aaa authorization exec default'"</code> for each required global line prefix that no top-level line starts with</li>
 <li>For every interface with <code>switchport access vlan</code>: <code>"Ethernet3: missing description"</code> and/or <code>"Ethernet4: missing spanning-tree portfast"</code></li></ul>
-<p>Top-level lines start in column 0. Indented lines belong to the block above them. <code>!</code> lines are separators.</p>""",
+<p>Top-level lines start in column 0. Indented lines belong to the block above them. <code>!</code> lines are separators. An interface without <code>switchport access vlan</code>, like Ethernet1, gets no findings.</p>""",
     files={"leaf1.cfg": """hostname leaf1
 ntp server 10.0.0.50
 logging host 10.0.0.60
@@ -263,7 +264,8 @@ ex(
 <ul><li><code>"down_counts"</code>: interface name &rarr; number of <em>line protocol down</em> events</li>
 <li><code>"flapping"</code>: sorted interfaces with at least <code>threshold</code> down events</li>
 <li><code>"skipped"</code>: number of non-blank lines that aren't well-formed</li></ul>
-<p>A well-formed line starts with a timestamp like <code>Dec  9 10:01:12</code>, then a hostname, a process name ending in <code>:</code>, then a message starting with <code>%</code>. Blank lines are neither counted nor skipped.</p>""",
+<p>A well-formed line starts with a timestamp like <code>Dec  9 10:01:12</code>, then a hostname, a process name ending in <code>:</code>, then a message starting with <code>%</code>. Leave blank lines out of <code>"skipped"</code>. <code>lines</code> is a list of strings, one per log line.</p>
+<p>You can do this with string methods, or with a pattern: <code>re.search(r"Interface (\\S+), changed state to down", line)</code> gives a match whose <code>.group(1)</code> is the interface name, or <code>None</code>.</p>""",
     files={"switch.log": """Dec  9 10:01:12 leaf1 Ebra: %LINEPROTO-5-UPDOWN: Line protocol on Interface Ethernet7, changed state to down
 Dec  9 10:01:15 leaf1 Ebra: %LINEPROTO-5-UPDOWN: Line protocol on Interface Ethernet7, changed state to up
 Dec  9 10:02:40 leaf1 Ebra: %LINEPROTO-5-UPDOWN: Line protocol on Interface Ethernet3, changed state to down
@@ -338,7 +340,7 @@ ex(
     title="Debug: the utilization report is lying",
     skill="Debugging and error handling",
     minutes=15,
-    prompt="""<p>A teammate wrote <code>hot_links(rows)</code>. It's supposed to return interfaces whose <code>max(in, out) / speed</code> is <strong>at or above 80%</strong>, as <code>(interface, percent)</code> tuples with percent rounded to 1 decimal, <strong>busiest first</strong>. Rows have no header. Rows with missing, non-numeric or extra/too few fields, or a speed of 0, should be skipped, not crash the script.</p>
+    prompt="""<p>A teammate wrote <code>hot_links(rows)</code>. It's supposed to return interfaces whose <code>max(in, out) / speed</code> is <strong>at or above 80%</strong>, as <code>(interface, percent)</code> tuples with percent rounded to 1 decimal, <strong>busiest first</strong>. Each row is interface, in, out, speed, separated by commas, with no header. Spaces around a value should be removed. Rows with missing, non-numeric or extra/too few fields, or a speed of 0, should be skipped, not crash the script.</p>
 <p>It fails on almost every count. Run it, read the traceback, and fix it one bug at a time. Before you change each line, be sure you can explain what's wrong with it.</p>""",
     files={"util.csv": """Ethernet1,85000,40000,100000
 Ethernet2,79000,10,100000
@@ -395,7 +397,8 @@ ex(
 <ul><li>a missing or invalid <code>mgmt_ip</code> (use the <code>ipaddress</code> module)</li>
 <li>a <code>vlan</code> that isn't an integer from 1 to 4094</li>
 <li>a duplicate <code>hostname</code> or a duplicate <code>mgmt_ip</code> (mention the line it was first seen on)</li></ul>
-<p>If the file doesn't exist, return <code>[(0, "...not found...")]</code> instead of a traceback. The tests check line numbers and a keyword in each message, so word the messages however you like.</p>""",
+<p>If the file doesn't exist, return <code>[(0, "...not found...")]</code> instead of a traceback. Word the messages however you like, but each must name the column at fault (<code>mgmt_ip</code>, <code>vlan</code> or <code>hostname</code>), and a duplicate must include the first line number.</p>
+<p><code>ipaddress.ip_address(text)</code> raises a <code>ValueError</code> when the text isn't a valid IP. <code>csv.DictReader(f)</code> gives each row as a dict, and its <code>line_num</code> is the current line number. Opening a missing file raises <code>FileNotFoundError</code>.</p>""",
     files={"inventory.csv": """hostname,mgmt_ip,vlan
 leaf1,10.0.0.11,100
 leaf2,10.0.0.12,100
@@ -476,7 +479,8 @@ ex(
     title="Overlapping subnets",
     skill="Validation with ipaddress",
     minutes=10,
-    prompt="""<p>Given a list of <code>(interface, "ip/prefix")</code> pairs, write <code>find_overlaps(entries)</code> that returns every pair of interfaces whose <em>networks</em> overlap. Each pair is a sorted tuple and the whole list is sorted. Entries that aren't valid addresses are ignored, but <code>bad_entries(entries)</code> should return their interface names so the operator knows.</p>""",
+    prompt="""<p>Given a list of <code>(interface, "ip/prefix")</code> pairs, write <code>find_overlaps(entries)</code> that returns every pair of interfaces whose <em>networks</em> overlap. Each pair is a sorted tuple and the whole list is sorted. Entries that aren't valid addresses are ignored, but <code>bad_entries(entries)</code> should return their interface names so the operator knows, as a list in the order given.</p>
+<p><code>ipaddress.ip_interface("10.1.1.1/31").network</code> gives the network an address sits in, or raises a <code>ValueError</code> if it isn't valid. <code>net_a.overlaps(net_b)</code> is True when two networks share addresses. For the entries below, the answer is <code>[("Ethernet1", "Ethernet9"), ("Vlan10", "Vlan20")]</code>.</p>""",
     files={},
     starter='''import ipaddress
 
@@ -545,7 +549,7 @@ ex(
     skill="Combining two outputs",
     minutes=15,
     prompt="""<p><code>arp.txt</code> maps IPs to MACs; <code>mac.txt</code> maps MACs to ports. Write <code>locate(arp_text, mac_text)</code> returning a dict of <code>ip &rarr; port</code> for every ARP entry whose MAC is learned on an <strong>Ethernet</strong> port (skip entries learned only on Port-Channels or the CPU).</p>
-<p>The two outputs format MACs differently (<code>0050.56aa.0001</code> vs <code>00:50:56:aa:00:01</code>). Normalize before you compare.</p>""",
+<p>The two outputs format MACs differently (<code>0050.56aa.0001</code> vs <code>00:50:56:aa:00:01</code>). Write <code>normalize_mac(mac)</code> so every format comes out as the same 12 lowercase hex digits, and use it before you compare. Give each port the way <code>mac.txt</code> writes it, like <code>Et3</code>.</p>""",
     files={
         "arp.txt": """Address         Age (sec)  Hardware Addr   Interface
 10.10.10.11       0:01:12  0050.56aa.0001  Vlan10, Ethernet3
