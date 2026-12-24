@@ -1,5 +1,6 @@
 """The course. Units appear on the skill map bottom to top: Access first."""
 from course.access import ACCESS
+from course.apis import APIS
 from course.automation import AUTOMATION
 from course.core import CORE
 from course.distribution import DISTRIBUTION
@@ -21,6 +22,7 @@ COURSE = Course(
         REGEX,
         IPADDR,
         NETMIKO,
+        APIS,
     ],
     drills=DRILLS,
     drills_unlock_after="access",
