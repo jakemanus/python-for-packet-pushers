@@ -46,6 +46,17 @@ export function createSupabaseAccount(): Account {
     async signOut() {
       await client.auth.signOut()
     },
+    details() {
+      const user = session?.user
+      if (!user) return null
+      const { full_name: name, avatar_url: picture } = user.user_metadata as { full_name?: string; avatar_url?: string } // from Google
+      return { id: user.id, email: user.email ?? '', created_at: user.created_at, name, picture }
+    },
+    async deleteAccount() {
+      const { error } = await client.rpc('delete_account')
+      if (error) throw new Error(error.message)
+      await client.auth.signOut({ scope: 'local' })
+    },
     store: () => (session?.user ? store : null),
   }
 }

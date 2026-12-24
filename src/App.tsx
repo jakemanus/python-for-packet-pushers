@@ -19,6 +19,8 @@ import { createBrowserRunner } from './runner/browser'
 import { type ProgressStore, openDeviceStore } from './store/store'
 import { syncLogs } from './store/sync'
 import type { Account, AccountState } from './account/account'
+import { downloadFile, exportJson } from './account/export'
+import { PrivacyLink } from './account/PrivacyLink'
 
 const newEventId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`
 
@@ -30,13 +32,15 @@ type Props = {
   timeZone?: string
   /** Sign-in and cloud sync; without one the app is guest-only. */
   account?: Account | null
+  /** Hands an exported file to the learner. */
+  saveFile?: (name: string, text: string) => void
 }
 
 const deviceTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
 export default function App({
   load = fetchCourse, openStore = openDeviceStore, makeRunner = createBrowserRunner, clock = () => new Date(), timeZone = deviceTimeZone(),
-  account = null,
+  account = null, saveFile = downloadFile,
 }: Props) {
   const [accountState, setAccountState] = useState<AccountState>(() => account?.state() ?? { status: 'guest' })
   useEffect(() => account?.subscribe(setAccountState), [account])
@@ -86,14 +90,17 @@ export default function App({
   const googleAvailable = useCallback(() => account?.googleAvailable() ?? Promise.resolve(false), [account])
 
   // Sync is a union of the two logs: it merges a guest's progress on sign-in and catches up after offline use.
-  const sync = useCallback(async () => {
+  // False when the account couldn't be reached.
+  const sync = useCallback(async (): Promise<boolean> => {
     const cloud = account?.store()
-    if (!store || !cloud) return
+    if (!store || !cloud) return true
     try {
       const { downloaded } = await syncLogs(store, cloud)
       if (downloaded) setEvents(await store.all())
+      return true
     } catch {
       // offline or the backend is unreachable: the device keeps everything, and we try again later
+      return false
     }
   }, [account, store])
   useEffect(() => {
@@ -121,6 +128,18 @@ export default function App({
   const pickGoal = async (goal: number) => {
     setPickingGoal(false)
     await record({ id: newEventId(), at: clock().toISOString(), type: 'goal_set', goal })
+  }
+
+  const exportData = async () => {
+    if (!course || !store) throw new Error('still loading')
+    const complete = await sync() // so progress from the learner's other devices is in the file
+    const all = await store.all()
+    const at = clock()
+    const json = exportJson({
+      at, account: account?.details() ?? null, progress: progress(course, all), daily: dailyStatus(all, at, timeZone), events: all,
+    })
+    saveFile(`python-for-packet-pushers-${localDay(at, timeZone)}.json`, json)
+    return { complete }
   }
 
   const reviewToday = course
@@ -224,6 +243,7 @@ export default function App({
             onGoogle: () => account.signInWithGoogle(),
           }
         }
+        yourData={{ onExport: exportData, onDelete: account && accountState.status === 'signed_in' ? () => account.deleteAccount() : null }}
       />
     )
   }
@@ -284,6 +304,7 @@ export default function App({
             )}
           </>
         )}
+        <PrivacyLink />
       </section>
 
       <footer className="dock dock--stack">

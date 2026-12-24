@@ -10,6 +10,7 @@ export class FakeAccount implements Account {
   offline = false
   google = false
   googleStarted = 0
+  deleted = false
   cloud = new MemoryStore()
   private listeners = new Set<(s: AccountState) => void>()
   private cloudStore: AccountStore = {
@@ -41,6 +42,14 @@ export class FakeAccount implements Account {
     this.googleStarted++
   }
   async signOut() {
+    this.set({ status: 'guest' })
+  }
+  details = () =>
+    this.current.status === 'signed_in' ? { id: 'user-1', email: this.current.email, created_at: '2026-12-01T00:00:00Z' } : null
+  async deleteAccount() {
+    if (this.offline) throw new Error('offline')
+    this.deleted = true
+    this.cloud = new MemoryStore()
     this.set({ status: 'guest' })
   }
   store = () => (this.current.status === 'signed_in' ? this.cloudStore : null)

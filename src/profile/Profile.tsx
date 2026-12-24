@@ -4,6 +4,7 @@ import { type Daily, addDays, weekOf, weeklyTotals } from '../engine/daily'
 import type { Rank } from '../engine/engine'
 import { GoalPicker } from '../home/Today'
 import { AccountPanel } from '../account/AccountPanel'
+import { YourData } from '../account/YourData'
 import './Profile.css'
 
 type Props = {
@@ -18,6 +19,7 @@ type Props = {
   onBack: () => void
   /** null when accounts aren't available (tests, or no backend configured) */
   account?: React.ComponentProps<typeof AccountPanel> | null
+  yourData?: React.ComponentProps<typeof YourData>
 }
 
 const WEEKS = 5
@@ -127,6 +129,8 @@ export function Profile(p: Props) {
       </section>
 
       <GoalPicker current={p.daily.goal} onPick={p.onPickGoal} />
+
+      {p.yourData && <YourData {...p.yourData} />}
     </main>
   )
 }
