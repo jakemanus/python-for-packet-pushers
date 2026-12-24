@@ -175,3 +175,22 @@ def test_predict_options_must_look_different_on_screen():
     step = Predict(id="p1", prompt="?", code='print("ok")', options=["ok", "  ok "], answer=0)
     with pytest.raises(ContentError, match="look the same"):
         validate(course_with(step, code_step()))
+
+
+def test_a_broken_incident_ticket_is_rejected():
+    def with_ticket(unlock="access", **kw):
+        base = dict(id="inc-x", title="T", prompt="P", files={}, starter="x = 0\n", solution="x = 1\n", checks='check("x", x, 1)\n')
+        course = course_with(code_step())
+        course.incidents = [Lab(**{**base, **kw})]
+        course.incidents_unlock_after = unlock
+        return course
+
+    validate(with_ticket())
+    with pytest.raises(ContentError, match="inc-x.*solution"):
+        validate(with_ticket(solution="x = 2\n"))
+    with pytest.raises(ContentError, match="starter"):
+        validate(with_ticket(starter="x = 1\n"))
+    with pytest.raises(ContentError, match="unlock"):
+        validate(with_ticket(unlock="nope"))
+    with pytest.raises(ContentError, match="duplicate id"):
+        validate(with_ticket(id="c1"))

@@ -13,12 +13,14 @@ export type StepAnswered = Base & {
 export type LessonCompleted = Base & { type: 'lesson_completed'; lessonId: string }
 export type GoalSet = Base & { type: 'goal_set'; goal: number }
 export type LabCompleted = Base & { type: 'lab_completed'; labId: string; /** cleared after the answer was shown */ help?: 'answer' }
+/** Solved a day's incident ticket. `day` is the local day the ticket was for: it pays once per day, on any device. */
+export type IncidentCompleted = Base & { type: 'incident_completed'; incidentId: string; day: string; /** solved after the answer was shown */ help?: 'answer' }
 export type ReviewAnswered = Base & { type: 'review_answered'; cardId: string; correct: boolean }
 export type ReviewSessionCompleted = Base & { type: 'review_session_completed' }
 /** Passed a unit's test-out quiz: its lessons count as done, without lesson bonuses. */
 export type UnitTestedOut = Base & { type: 'unit_tested_out'; unitId: string }
 export type ProgressEvent =
-  | StepAnswered | LessonCompleted | GoalSet | LabCompleted | ReviewAnswered | ReviewSessionCompleted | UnitTestedOut
+  | StepAnswered | LessonCompleted | GoalSet | LabCompleted | ReviewAnswered | ReviewSessionCompleted | UnitTestedOut | IncidentCompleted
 
 export type UnitStatus = 'locked' | 'current' | 'done'
 
@@ -49,6 +51,7 @@ export function ledger(events: ProgressEvent[]): { event: ProgressEvent; xp: num
   const seen = new Set<string>()
   const finished = new Set<string>()
   const labs = new Set<string>()
+  const incidentDays = new Set<string>()
   const out: { event: ProgressEvent; xp: number }[] = []
   for (const e of events) {
     if (seen.has(e.id)) continue
@@ -63,6 +66,9 @@ export function ledger(events: ProgressEvent[]): { event: ProgressEvent; xp: num
     } else if (e.type === 'lab_completed' && !labs.has(e.labId)) {
       labs.add(e.labId)
       xp = e.help === 'answer' ? Math.floor(XP.lab * XP.shownAnswerShare) : XP.lab
+    } else if (e.type === 'incident_completed' && !incidentDays.has(e.day)) {
+      incidentDays.add(e.day)
+      xp = e.help === 'answer' ? Math.floor(XP.incident * XP.shownAnswerShare) : XP.incident
     }
     out.push({ event: e, xp })
   }

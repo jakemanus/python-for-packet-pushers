@@ -39,3 +39,4 @@ Single-context: `GLOSSARY.md` at the root and `docs/adr/`. See `docs/agents/doma
 - Lessons live in `content/course/` as Python. `npm run content` validates and regenerates `public/course.json` (commit it). CI fails if it's stale.
 - `npm run test:content` runs the content tests: every reference answer must pass its own checks, every lesson ends with a code step, ids are unique.
 - `content/pfpp/harness.py` is the check runner; it is shipped inside `course.json` and runs in Pyodide too, so it may only use the standard library.
+- Daily incident tickets live in `content/course/incidents.py`, one a day in turn. They open after Access, so each must be solvable with Access skills plus what its own prompt explains. Add new ones at the end of the list.

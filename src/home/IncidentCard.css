@@ -1,0 +1,8 @@
+.incident { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.incident--open { border-color: var(--amber); }
+.incident__kind { margin: 0; color: var(--amber); font-weight: 700; font-size: 14px; }
+.incident--closed .incident__kind { color: var(--signal); }
+.incident--locked .incident__kind { color: var(--muted); }
+.incident h2 { margin: 2px 0; font-size: 17px; line-height: 1.25; }
+.incident__note { margin: 0; color: var(--muted); font-size: 14px; }
+.incident__open { flex: none; }
