@@ -1,6 +1,6 @@
 {
  "version": 1,
- "harness": "\"\"\"Run learner code, then its checks, and report what happened.\n\nThis file has no imports outside the standard library so the app can load\nthe very same source into Pyodide. Keep it that way.\n\"\"\"\nimport ast\nimport contextlib\nimport io\nimport sys\nimport traceback\n\nLEARNER_FILE = \"<your code>\"\n\n\n\ndef _calls(node):\n    return isinstance(node, ast.Call)\n\n\ndef _calls_method(name):\n    return lambda n: _calls(n) and isinstance(n.func, ast.Attribute) and n.func.attr == name\n\n\n# Ways to write something, by the name learners see, and how to spot each one in parsed code.\nSTYLES = {\n    \"an f-string\": lambda n: isinstance(n, ast.JoinedStr),\n    \"a list comprehension\": lambda n: isinstance(n, ast.ListComp),\n    \"a dict comprehension\": lambda n: isinstance(n, ast.DictComp),\n    \"a for loop\": lambda n: isinstance(n, ast.For),\n    \"an if statement\": lambda n: isinstance(n, ast.If),\n    \"a conditional expression\": lambda n: isinstance(n, ast.IfExp),\n    \"try / except\": lambda n: isinstance(n, ast.Try),\n    \"a with block\": lambda n: isinstance(n, ast.With),\n    \"chained methods\": lambda n: (\n        _calls(n) and isinstance(n.func, ast.Attribute) and _calls(n.func.value) and isinstance(n.func.value.func, ast.Attribute)\n    ),\n    \"unpacking\": lambda n: isinstance(n, ast.Assign) and any(isinstance(t, (ast.Tuple, ast.List)) for t in n.targets),\n    \".format()\": _calls_method(\"format\"),\n    \".get()\": _calls_method(\"get\"),\n    \".isdigit()\": _calls_method(\"isdigit\"),\n    \"Counter()\": lambda n: _calls(n) and getattr(n.func, \"id\", getattr(n.func, \"attr\", None)) == \"Counter\",\n}\n\n\ndef _style_results(code, uses, avoids):\n    \"\"\"Check how code is written, not what it does. Comments and strings don't count.\"\"\"\n    nodes = list(ast.walk(ast.parse(code)))\n    results = []\n    for style in uses:\n        found = any(STYLES[style](n) for n in nodes)\n        results.append({\"name\": f\"Uses {style}\", \"passed\": found, \"got\": style if found else \"none in your code\", \"expected\": style})\n    for style in avoids:\n        line = min((n.lineno for n in nodes if STYLES[style](n)), default=None)\n        got = \"none\" if line is None else f\"{style} on line {line}\"\n        results.append({\"name\": f\"Doesn't use {style}\", \"passed\": line is None, \"got\": got, \"expected\": \"none\"})\n    return results\n\n\ndef _traceback(exc, sources):\n    \"\"\"A normal Python traceback, minus this harness's own frames.\"\"\"\n    frames = [f for f in traceback.extract_tb(exc.__traceback__) if f.filename in sources]\n    out = []\n    if frames:\n        out.append(\"Traceback (most recent call last):\")\n        for f in frames:\n            out.append(f'  File \"{f.filename}\", line {f.lineno}, in {f.name}')\n            lines = sources[f.filename].splitlines()\n            if f.lineno and 0 < f.lineno <= len(lines):\n                out.append(\"    \" + lines[f.lineno - 1].strip())\n    out.append(\"\".join(traceback.format_exception_only(type(exc), exc)).rstrip())\n    return \"\\n\".join(out)\n\n\ndef _describe_error(exc, sources):\n    line = None\n    for frame in traceback.extract_tb(exc.__traceback__):\n        if frame.filename == LEARNER_FILE:\n            line = frame.lineno\n    if isinstance(exc, SyntaxError) and exc.filename == LEARNER_FILE:\n        line = exc.lineno\n    return {\n        \"type\": type(exc).__name__,\n        \"message\": str(exc),\n        \"line\": line,\n        \"traceback\": _traceback(exc, sources),\n    }\n\n\ndef run(code, checks, setup=\"\"):\n    \"\"\"Execute setup, then code, then checks. Never raises.\n\n    Returns {\"ok\", \"stdout\", \"error\", \"checks\": [{\"name\", \"passed\", \"got\", \"expected\"}]}.\n    \"\"\"\n    results = []\n\n    def check(name, got, expected):\n        results.append({\"name\": name, \"passed\": got == expected, \"got\": repr(got), \"expected\": repr(expected)})\n\n    def check_style(uses=(), avoids=()):\n        results.extend(_style_results(code, uses, avoids))\n\n    namespace = {\"__name__\": \"__learner__\", \"check\": check}\n    out = io.StringIO()\n    error = None\n    with contextlib.redirect_stdout(out):\n        try:\n            if setup:\n                exec(compile(setup, \"<setup>\", \"exec\"), namespace)\n            exec(compile(code, LEARNER_FILE, \"exec\"), namespace)\n            if checks:\n                namespace[\"check_style\"] = check_style\n                exec(compile(checks, \"<checks>\", \"exec\"), namespace)\n        except BaseException as exc:  # learner code can raise anything, including SystemExit\n            if isinstance(exc, KeyboardInterrupt):\n                raise\n            error = _describe_error(exc, {\"<setup>\": setup, LEARNER_FILE: code, \"<checks>\": checks})\n            if _came_from_learner(exc):\n                results = []  # checks never ran against working code\n    ok = error is None and all(r[\"passed\"] for r in results)\n    return {\"ok\": ok, \"stdout\": out.getvalue(), \"error\": error, \"checks\": results}\n\n\ndef _came_from_learner(exc):\n    if isinstance(exc, SyntaxError):\n        return exc.filename == LEARNER_FILE\n    return any(f.filename == LEARNER_FILE for f in traceback.extract_tb(exc.__traceback__))\n\n\nif __name__ == \"__main__\":  # tiny manual smoke test\n    print(run(sys.argv[1] if len(sys.argv) > 1 else \"x = 1\", \"\"))\n",
+ "harness": "\"\"\"Run learner code, then its checks, and report what happened.\n\nThis file has no imports outside the standard library so the app can load\nthe very same source into Pyodide. Keep it that way.\n\"\"\"\nimport ast\nimport contextlib\nimport io\nimport sys\nimport traceback\nimport types\n\nLEARNER_FILE = \"<your code>\"\n\n\n\ndef _calls(node):\n    return isinstance(node, ast.Call)\n\n\ndef _calls_method(name):\n    return lambda n: _calls(n) and isinstance(n.func, ast.Attribute) and n.func.attr == name\n\n\n# Ways to write something, by the name learners see, and how to spot each one in parsed code.\nSTYLES = {\n    \"an f-string\": lambda n: isinstance(n, ast.JoinedStr),\n    \"a list comprehension\": lambda n: isinstance(n, ast.ListComp),\n    \"a dict comprehension\": lambda n: isinstance(n, ast.DictComp),\n    \"a for loop\": lambda n: isinstance(n, ast.For),\n    \"an if statement\": lambda n: isinstance(n, ast.If),\n    \"a conditional expression\": lambda n: isinstance(n, ast.IfExp),\n    \"try / except\": lambda n: isinstance(n, ast.Try),\n    \"a with block\": lambda n: isinstance(n, ast.With),\n    \"chained methods\": lambda n: (\n        _calls(n) and isinstance(n.func, ast.Attribute) and _calls(n.func.value) and isinstance(n.func.value.func, ast.Attribute)\n    ),\n    \"unpacking\": lambda n: isinstance(n, ast.Assign) and any(isinstance(t, (ast.Tuple, ast.List)) for t in n.targets),\n    \".format()\": _calls_method(\"format\"),\n    \".get()\": _calls_method(\"get\"),\n    \".isdigit()\": _calls_method(\"isdigit\"),\n    \"Counter()\": lambda n: _calls(n) and getattr(n.func, \"id\", getattr(n.func, \"attr\", None)) == \"Counter\",\n}\n\n\ndef _style_results(code, uses, avoids):\n    \"\"\"Check how code is written, not what it does. Comments and strings don't count.\"\"\"\n    nodes = list(ast.walk(ast.parse(code)))\n    results = []\n    for style in uses:\n        found = any(STYLES[style](n) for n in nodes)\n        results.append({\"name\": f\"Uses {style}\", \"passed\": found, \"got\": style if found else \"none in your code\", \"expected\": style})\n    for style in avoids:\n        line = min((n.lineno for n in nodes if STYLES[style](n)), default=None)\n        got = \"none\" if line is None else f\"{style} on line {line}\"\n        results.append({\"name\": f\"Doesn't use {style}\", \"passed\": line is None, \"got\": got, \"expected\": \"none\"})\n    return results\n\n\ndef _traceback(exc, sources):\n    \"\"\"A normal Python traceback, minus this harness's own frames.\"\"\"\n    frames = [f for f in traceback.extract_tb(exc.__traceback__) if f.filename in sources]\n    out = []\n    if frames:\n        out.append(\"Traceback (most recent call last):\")\n        for f in frames:\n            out.append(f'  File \"{f.filename}\", line {f.lineno}, in {f.name}')\n            lines = sources[f.filename].splitlines()\n            if f.lineno and 0 < f.lineno <= len(lines):\n                out.append(\"    \" + lines[f.lineno - 1].strip())\n    out.append(\"\".join(traceback.format_exception_only(type(exc), exc)).rstrip())\n    return \"\\n\".join(out)\n\n\ndef _describe_error(exc, sources):\n    line = None\n    for frame in traceback.extract_tb(exc.__traceback__):\n        if frame.filename == LEARNER_FILE:\n            line = frame.lineno\n    if isinstance(exc, SyntaxError) and exc.filename == LEARNER_FILE:\n        line = exc.lineno\n    return {\n        \"type\": type(exc).__name__,\n        \"message\": str(exc),\n        \"line\": line,\n        \"traceback\": _traceback(exc, sources),\n    }\n\n\n_SIMULATED = {}  # module name -> compiled source\n\n\ndef simulate(modules):\n    \"\"\"Stand-ins for libraries that need a network (name -> Python source), importable by learner code.\"\"\"\n    for name, source in modules.items():\n        _SIMULATED[name] = compile(source, f\"<{name}>\", \"exec\")\n\n\ndef fresh_simulators():\n    \"\"\"Put every simulated module back to its starting state, so no run sees what the last one changed.\"\"\"\n    for name, compiled in _SIMULATED.items():\n        module = types.ModuleType(name)\n        sys.modules[name] = module\n        exec(compiled, module.__dict__)\n\n\ndef run(code, checks, setup=\"\"):\n    \"\"\"Execute setup, then code, then checks. Never raises.\n\n    Returns {\"ok\", \"stdout\", \"error\", \"checks\": [{\"name\", \"passed\", \"got\", \"expected\"}]}.\n    \"\"\"\n    results = []\n    fresh_simulators()\n\n    def check(name, got, expected):\n        results.append({\"name\": name, \"passed\": got == expected, \"got\": repr(got), \"expected\": repr(expected)})\n\n    def check_style(uses=(), avoids=()):\n        results.extend(_style_results(code, uses, avoids))\n\n    namespace = {\"__name__\": \"__learner__\", \"check\": check}\n    out = io.StringIO()\n    error = None\n    with contextlib.redirect_stdout(out):\n        try:\n            if setup:\n                exec(compile(setup, \"<setup>\", \"exec\"), namespace)\n            exec(compile(code, LEARNER_FILE, \"exec\"), namespace)\n            if checks:\n                namespace[\"check_style\"] = check_style\n                exec(compile(checks, \"<checks>\", \"exec\"), namespace)\n        except BaseException as exc:  # learner code can raise anything, including SystemExit\n            if isinstance(exc, KeyboardInterrupt):\n                raise\n            error = _describe_error(exc, {\"<setup>\": setup, LEARNER_FILE: code, \"<checks>\": checks})\n            if _came_from_learner(exc):\n                results = []  # checks never ran against working code\n    ok = error is None and all(r[\"passed\"] for r in results)\n    return {\"ok\": ok, \"stdout\": out.getvalue(), \"error\": error, \"checks\": results}\n\n\ndef _came_from_learner(exc):\n    if isinstance(exc, SyntaxError):\n        return exc.filename == LEARNER_FILE\n    return any(f.filename == LEARNER_FILE for f in traceback.extract_tb(exc.__traceback__))\n\n\nif __name__ == \"__main__\":  # tiny manual smoke test\n    print(run(sys.argv[1] if len(sys.argv) > 1 else \"x = 1\", \"\"))\n\n\nsimulate({'netmiko': '\"\"\"A pretend Netmiko, so lessons can log in to devices from a phone with no network.\\n\\nIt copies the small part of the real library the course teaches: same names, same arguments, same\\nexceptions. Behind it is a tiny Arista-style fabric. Every run starts from a fresh fabric, and config\\nchanges last until the run ends. Standard library only: this file also runs in the browser\\'s Python.\\n\"\"\"\\nimport re\\n\\nUSERNAME = \"netops\"\\nPASSWORD = \"lab123\"\\n\\n\\nclass NetmikoTimeoutException(Exception):\\n    \"\"\"The device didn\\'t answer.\"\"\"\\n\\n\\nclass NetmikoAuthenticationException(Exception):\\n    \"\"\"The device answered but refused the login.\"\"\"\\n\\n\\nclass ReadTimeout(Exception):\\n    \"\"\"The device took too long to answer a command.\"\"\"\\n\\n\\nNetMikoTimeoutException = NetmikoTimeoutException  # the older spellings still work in the real library\\nNetMikoAuthenticationException = NetmikoAuthenticationException\\n\\n_PLATFORMS = (\"arista_eos\", \"cisco_ios\", \"cisco_nxos\", \"cisco_xe\", \"cisco_xr\", \"juniper_junos\", \"nokia_srl\")\\n_GLOBAL = (\"hostname \", \"ntp \", \"logging \", \"snmp-server \", \"ip name-server \", \"username \")\\n_BLOCK = (\"interface \", \"vlan \", \"router bgp \")\\n_ONE_VALUE = (\"description\", \"mtu\", \"speed\")  # setting these again replaces the old line\\n\\n\\nclass _Device:\\n    def __init__(self, name, ip, version, config, down=(), peers=\"\", login=PASSWORD, reachable=True):\\n        self.name, self.ip, self.version, self.down = name, ip, version, down\\n        self.peers, self.login, self.reachable = peers, login, reachable\\n        self.blocks = {}  # \"\" holds the global lines; the others are interface, vlan and router blocks\\n        self.configure(config.splitlines())\\n        self.startup = self.running()\\n\\n    def running(self):\\n        out = [line for line in self.blocks.get(\"\", [])]\\n        for head, lines in self.blocks.items():\\n            if head:\\n                out += [\"!\", head] + [\"   \" + line for line in lines]\\n        return \"\\\\n\".join(out)\\n\\n    def configure(self, lines):\\n        \"\"\"Apply config lines. Returns the lines the device rejected.\"\"\"\\n        block, rejected = \"\", []\\n        for raw in lines:\\n            line = raw.strip()\\n            bare = line[3:] if line.startswith(\"no \") else line\\n            if not line or line == \"!\":\\n                continue\\n            if line in (\"exit\", \"end\"):\\n                block = \"\"\\n            elif line.startswith(_BLOCK):\\n                block = line\\n                self.blocks.setdefault(block, [])\\n            elif bare.startswith(_GLOBAL):\\n                block = \"\"\\n                self._set(\"\", line, bare)\\n            elif block:\\n                self._set(block, line, bare)\\n            else:\\n                rejected.append(line)\\n        return rejected\\n\\n    def _set(self, block, line, bare):\\n        lines = self.blocks.setdefault(block, [])\\n        if line != bare:  # \"no ...\" removes the line it names\\n            lines[:] = [have for have in lines if not (have + \" \").startswith(bare + \" \")]\\n            return\\n        key = line.split()[0]\\n        for i, have in enumerate(lines):\\n            if have == line or (key in _ONE_VALUE and have.split()[0] == key):\\n                lines[i] = line\\n                return\\n        lines.append(line)\\n\\n    def interfaces_status(self):\\n        rows = [f\"{\\'Port\\':<11}{\\'Name\\':<18}{\\'Status\\':<13}{\\'Vlan\\':<9}{\\'Duplex\\':<7}{\\'Speed\\':<7}Type\"]\\n        for head, lines in self.blocks.items():\\n            if not head.startswith(\"interface Ethernet\"):\\n                continue\\n            port = \"Et\" + head.split(\"Ethernet\")[1]\\n            name = next((l.split(None, 1)[1] for l in lines if l.startswith(\"description \")), \"\")\\n            vlan = next((l.split()[-1] for l in lines if l.startswith(\"switchport access vlan \")), \"routed\")\\n            status = \"disabled\" if \"shutdown\" in lines else \"notconnect\" if port in self.down else \"connected\"\\n            rows.append(f\"{port:<11}{name:<18}{status:<13}{vlan:<9}{\\'full\\':<7}{\\'100G\\':<7}100GBASE-SR4\")\\n        return \"\\\\n\".join(rows)\\n\\n    def section(self, word):\\n        \"\"\"Like `| section word`: matching global lines, and whole blocks that mention the word.\"\"\"\\n        out = [line for line in self.blocks.get(\"\", []) if word in line]\\n        for head, lines in self.blocks.items():\\n            if head and word in \"\\\\n\".join([head] + lines):\\n                out += [head] + [\"   \" + line for line in lines]\\n        return \"\\\\n\".join(out)\\n\\n    def show(self, command):\\n        command = \" \".join(command.split())\\n        if command == \"show version\":\\n            return (\\n                \"Arista DCS-7050SX3-48YC8\\\\n\"\\n                f\"Serial number: JPE{sum(map(ord, self.name)) * 7919 % 10**8:08d}\\\\n\"\\n                f\"Software image version: {self.version}\\\\n\"\\n                \"Architecture: x86_64\\\\n\"\\n                \"Uptime: 12 weeks, 3 days, 4 hours and 10 minutes\"\\n            )\\n        if command == \"show hostname\":\\n            return f\"Hostname: {self.name}\\\\nFQDN:     {self.name}.lab.example\"\\n        if command == \"show interfaces status\":\\n            return self.interfaces_status()\\n        if command == \"show ip bgp summary\":\\n            return self.peers\\n        if command in (\"show running-config\", \"show run\"):\\n            return self.running()\\n        if command == \"show startup-config\":\\n            return self.startup\\n        m = re.fullmatch(r\"show run(?:ning-config)? \\\\| (include|section) (.+)\", command)\\n        if m and m.group(1) == \"include\":\\n            return \"\\\\n\".join(line for line in self.running().splitlines() if m.group(2) in line)\\n        if m:\\n            return self.section(m.group(2))\\n        return \"% Invalid input\"\\n\\n\\ndef _leaf(name, ip, version, asn, uplink_mtus, access, ntp, down=(), **kw):\\n    n = int(name[-1])\\n    config = [f\"hostname {name}\"] + [f\"ntp server {s}\" for s in ntp]\\n    for i, mtu in enumerate(uplink_mtus, 1):\\n        config += [f\"interface Ethernet{i}\", f\"description spine{i}-uplink\"] + ([f\"mtu {mtu}\"] if mtu else [])\\n    for i, (desc, vlan) in enumerate(access, len(uplink_mtus) + 1):\\n        config += [f\"interface Ethernet{i}\", f\"description {desc}\", f\"switchport access vlan {vlan}\"]\\n    config += [f\"router bgp {asn}\"] + [f\"neighbor 10.0.{s}.{n * 2} remote-as 65001\" for s in (1, 2)]\\n    peers = \"\\\\n\".join(\\n        [\"BGP summary information for VRF default\", f\"Router identifier {ip}, local AS number {asn}\",\\n         f\"{\\'Neighbor\\':<11}{\\'V\\':<3}{\\'AS\\':<7}{\\'MsgRcvd\\':<9}{\\'MsgSent\\':<9}{\\'InQ\\':<5}{\\'OutQ\\':<6}{\\'Up/Down\\':<9}{\\'State\\':<8}{\\'PfxRcd\\':<8}PfxAcc\"]\\n        + [f\"10.0.{s}.{n * 2:<4}{4:<3}{65001:<7}{8123:<9}{8101:<9}{0:<5}{0:<6}{\\'5d03h\\':<9}\"\\n           + (f\"{\\'Estab\\':<8}{42:<8}42\" if f\"Et{s}\" not in down else \"Active\") for s in (1, 2)]\\n    )\\n    return _Device(name, ip, version, \"\\\\n\".join(config), down=down, peers=peers, **kw)\\n\\n\\n_FABRIC = [\\n    _leaf(\"leaf1\", \"10.0.0.11\", \"4.32.1F\", 65101, (9214, None), ((\"server-a\", 10), (\"server-b\", 10)), (\"10.9.9.1\",), down=(\"Et4\",)),\\n    _leaf(\"leaf2\", \"10.0.0.12\", \"4.30.5M\", 65102, (1500, 9214), ((\"server-c\", 20), (\"printer\", 30)), (), down=(\"Et2\",)),\\n    _leaf(\"leaf3\", \"10.0.0.13\", \"4.32.1F\", 65103, (9214, 9214), ((\"server-d\", 20),), (\"10.9.9.1\",), reachable=False),\\n    _leaf(\"leaf4\", \"10.0.0.14\", \"4.32.1F\", 65104, (9214, 9214), ((\"server-e\", 20),), (\"10.9.9.1\",), login=\"something-else\"),\\n]\\n_BY_HOST = {key: d for d in _FABRIC for key in (d.name, d.ip)}\\n\\n\\nclass _Connection:\\n    def __init__(self, device, host, device_type):\\n        self._device, self.host, self.device_type = device, host, device_type\\n\\n    def _live(self):\\n        if self._device is None:\\n            raise OSError(\"Attempt to write data, but there is no active channel.\")\\n        return self._device\\n\\n    def find_prompt(self):\\n        return self._live().name + \"#\"\\n\\n    def send_command(self, command_string, **options):\\n        if options.get(\"use_textfsm\") or options.get(\"use_ttp\") or options.get(\"use_genie\"):\\n            raise NotImplementedError(\"The practice devices can\\'t parse output for you. On a real network this works.\")\\n        return self._live().show(command_string)\\n\\n    def send_config_set(self, config_commands=None, **options):\\n        device = self._live()\\n        lines = [config_commands] if isinstance(config_commands, str) else list(config_commands or [])\\n        rejected = device.configure(lines)\\n        out = [\"configure terminal\"]\\n        for line in lines:\\n            out.append(f\"{device.name}(config)#{line}\")\\n            if line.strip() in rejected:\\n                out.append(\"% Invalid input\")\\n        return \"\\\\n\".join(out + [f\"{device.name}(config)#end\", f\"{device.name}#\"])\\n\\n    def save_config(self, *args, **options):\\n        device = self._live()\\n        device.startup = device.running()\\n        return \"Copy completed successfully.\"\\n\\n    def disconnect(self):\\n        self._device = None\\n\\n    def __enter__(self):\\n        return self\\n\\n    def __exit__(self, *exc):\\n        self.disconnect()\\n\\n\\ndef ConnectHandler(*, device_type, host=\"\", ip=\"\", username=\"\", password=\"\", **options):\\n    \"\"\"Log in to one of the practice devices.\"\"\"\\n    if device_type not in _PLATFORMS:\\n        raise ValueError(\"Unsupported \\'device_type\\' currently supported platforms are: \\\\n\" + \"\\\\n\".join(_PLATFORMS))\\n    target = host or ip\\n    device = _BY_HOST.get(target)\\n    if device is None or not device.reachable:\\n        raise NetmikoTimeoutException(\\n            f\"TCP connection to device failed.\\\\n\\\\nDevice settings: {device_type} {target}:22\")\\n    if username != USERNAME or password != device.login:\\n        raise NetmikoAuthenticationException(\\n            f\"Authentication to device failed.\\\\n\\\\nDevice settings: {device_type} {target}:22\")\\n    return _Connection(device, target, device_type)\\n'})\n",
  "units": [
   {
    "id": "access",
@@ -3630,6 +3630,793 @@
      ],
      "setup": "",
      "note": "<ul><li><code>pool.subnets(new_prefix=24)</code> gives the /24s in order.</li><li><code>a.overlaps(b)</code> is True when two networks share any address. The items in <code>used</code> are text, so make them networks first.</li><li><code>str(net)</code> turns a network into text.</li></ul>",
+     "given": {},
+     "type": "code"
+    }
+   ]
+  },
+  {
+   "id": "netmiko",
+   "title": "Netmiko",
+   "host": "jump-01",
+   "lessons": [
+    {
+     "id": "netmiko-l01",
+     "title": "Log in and run a show command",
+     "minutes": 9,
+     "steps": [
+      {
+       "id": "netmiko-l01-explain",
+       "body": "<p>So far the show output was pasted into your script. <b>Netmiko</b> fetches it: it logs in over SSH, runs commands and hands you the text.</p><ul><li>Describe the device in a dict. <code>device_type</code> tells Netmiko which CLI to expect, such as <code>arista_eos</code>, <code>cisco_ios</code> or <code>juniper_junos</code>.</li><li><code>ConnectHandler(**leaf1)</code> logs in. The <code>**</code> hands over everything in the dict as settings.</li><li><code>conn.send_command(\"...\")</code> runs one command and returns its output as text.</li><li><code>conn.disconnect()</code> logs out.</li></ul><p><b>The devices here are simulated.</b> Nothing you run in this app touches a real network, but the code is the same code you'd use on one.</p>",
+       "example": "from netmiko import ConnectHandler\n\nleaf1 = {\n    \"device_type\": \"arista_eos\",\n    \"host\": \"10.0.0.11\",\n    \"username\": \"netops\",\n    \"password\": \"lab123\",\n}\n\nconn = ConnectHandler(**leaf1)\nprint(conn.send_command(\"show hostname\"))\nconn.disconnect()\n",
+       "type": "explain",
+       "example_output": "Hostname: leaf1\nFQDN:     leaf1.lab.example\n"
+      },
+      {
+       "id": "netmiko-l01-predict",
+       "prompt": "The device answers this command with two lines: \"Hostname: leaf1\" and \"FQDN: leaf1.lab.example\". What does this print?",
+       "code": "conn = ConnectHandler(**leaf1)\noutput = conn.send_command(\"show hostname\")\nfirst = output.splitlines()[0]\nprint(first.split()[1])",
+       "options": [
+        "leaf1",
+        "Hostname:",
+        "leaf1.lab.example",
+        "Hostname: leaf1"
+       ],
+       "answer": 0,
+       "setup": "from netmiko import ConnectHandler\n\nleaf1 = {\n    \"device_type\": \"arista_eos\",\n    \"host\": \"10.0.0.11\",\n    \"username\": \"netops\",\n    \"password\": \"lab123\",\n}\n",
+       "note": "<ul><li><code>ConnectHandler(**leaf1)</code> logs in over SSH. The <code>**</code> hands it everything in the dict as settings.</li><li><code>conn.send_command(\"show ...\")</code> runs one show command and gives back its output as one piece of text.</li><li><code>.splitlines()</code> makes a list of the lines, and <code>[0]</code> is the first one.</li><li><code>.split()</code> makes a list of the words, and <code>[1]</code> is the second one.</li></ul>",
+       "given": {
+        "Already set for you": "from netmiko import ConnectHandler\n\nleaf1 = {\n    \"device_type\": \"arista_eos\",\n    \"host\": \"10.0.0.11\",\n    \"username\": \"netops\",\n    \"password\": \"lab123\",\n}\n"
+       },
+       "type": "predict"
+      },
+      {
+       "id": "netmiko-l01-tap",
+       "prompt": "Fill the blanks so it logs in to the device, runs show hostname and prints the output",
+       "code": "conn = ConnectHandler({0}leaf1)\noutput = conn.{1}(\"show hostname\")\nprint(output)",
+       "tokens": [
+        "*",
+        "**",
+        "disconnect",
+        "send_command"
+       ],
+       "answer": [
+        "**",
+        "send_command"
+       ],
+       "setup": "from netmiko import ConnectHandler\n\nleaf1 = {\n    \"device_type\": \"arista_eos\",\n    \"host\": \"10.0.0.11\",\n    \"username\": \"netops\",\n    \"password\": \"lab123\",\n}\n",
+       "note": "<ul><li><code>ConnectHandler</code> takes settings by name, like <code>host=\"10.0.0.11\"</code>. <code>**</code> in front of a dict turns its keys into those names. <code>*</code> would pass only the keys, without names.</li><li>On a connection, <code>send_command</code> runs a command, and <code>disconnect</code> logs out.</li></ul>",
+       "given": {
+        "Already set for you": "from netmiko import ConnectHandler\n\nleaf1 = {\n    \"device_type\": \"arista_eos\",\n    \"host\": \"10.0.0.11\",\n    \"username\": \"netops\",\n    \"password\": \"lab123\",\n}\n"
+       },
+       "type": "tap_fill"
+      },
+      {
+       "id": "netmiko-l01-reorder",
+       "prompt": "Put the lines in order: log in, get the output, log out, and only then print it",
+       "lines": [
+        "conn = ConnectHandler(**leaf1)",
+        "output = conn.send_command(\"show hostname\")",
+        "conn.disconnect()",
+        "print(output)"
+       ],
+       "setup": "from netmiko import ConnectHandler\n\nleaf1 = {\n    \"device_type\": \"arista_eos\",\n    \"host\": \"10.0.0.11\",\n    \"username\": \"netops\",\n    \"password\": \"lab123\",\n}\n",
+       "note": "<ul><li><code>ConnectHandler(**leaf1)</code> logs in over SSH. The <code>**</code> hands it everything in the dict as settings.</li><li><code>conn.send_command(\"show ...\")</code> runs one show command and gives back its output as one piece of text.</li><li>After <code>conn.disconnect()</code> the connection can't run any more commands, but text you saved is still yours.</li></ul>",
+       "given": {
+        "Already set for you": "from netmiko import ConnectHandler\n\nleaf1 = {\n    \"device_type\": \"arista_eos\",\n    \"host\": \"10.0.0.11\",\n    \"username\": \"netops\",\n    \"password\": \"lab123\",\n}\n"
+       },
+       "type": "reorder"
+      },
+      {
+       "id": "netmiko-l01-explain-with",
+       "body": "<p>If your script crashes halfway, <code>disconnect()</code> never runs, and the session stays open on the device. Devices only allow so many.</p><p><code>with</code> fixes that. It's the same idea as <code>with open(...)</code> for files: when the indented part ends, even because of an error, Netmiko logs out.</p>",
+       "example": "from netmiko import ConnectHandler\n\nleaf1 = {\n    \"device_type\": \"arista_eos\",\n    \"host\": \"10.0.0.11\",\n    \"username\": \"netops\",\n    \"password\": \"lab123\",\n}\n\nwith ConnectHandler(**leaf1) as conn:\n    print(conn.find_prompt())\n    output = conn.send_command(\"show hostname\")\nprint(output.splitlines()[0])\n",
+       "type": "explain",
+       "example_output": "leaf1#\nHostname: leaf1\n"
+      },
+      {
+       "id": "netmiko-l01-bug",
+       "prompt": "This should print the first line of show hostname. It crashes because the command runs after the connection is closed. Tap the broken line.",
+       "code": "with ConnectHandler(**leaf1) as conn:\n    print(\"logged in\")\noutput = conn.send_command(\"show hostname\")\nprint(output.splitlines()[0])",
+       "bug_line": 2,
+       "fixed_line": "    output = conn.send_command(\"show hostname\")",
+       "explanation": "The line isn't indented, so it runs after with has logged out. Move it inside.",
+       "setup": "from netmiko import ConnectHandler\n\nleaf1 = {\n    \"device_type\": \"arista_eos\",\n    \"host\": \"10.0.0.11\",\n    \"username\": \"netops\",\n    \"password\": \"lab123\",\n}\n",
+       "note": "<ul><li><code>with ConnectHandler(...) as conn:</code> logs out for you when the indented part ends.</li><li><code>conn.send_command(\"show ...\")</code> runs one show command and gives back its output as one piece of text.</li><li>Indentation decides what is inside the <code>with</code>.</li></ul>",
+       "given": {
+        "Already set for you": "from netmiko import ConnectHandler\n\nleaf1 = {\n    \"device_type\": \"arista_eos\",\n    \"host\": \"10.0.0.11\",\n    \"username\": \"netops\",\n    \"password\": \"lab123\",\n}\n"
+       },
+       "type": "spot_bug"
+      },
+      {
+       "id": "netmiko-l01-another",
+       "prompt": "Different ways to fetch the hostname output from leaf1. Which ones give the same output?",
+       "setup": "from netmiko import ConnectHandler\n\nleaf1 = {\n    \"device_type\": \"arista_eos\",\n    \"host\": \"10.0.0.11\",\n    \"username\": \"netops\",\n    \"password\": \"lab123\",\n}\n",
+       "target": "output",
+       "reference": "conn = ConnectHandler(**leaf1)\noutput = conn.send_command(\"show hostname\")\nconn.disconnect()",
+       "variants": [
+        {
+         "code": "with ConnectHandler(**leaf1) as conn:\n    output = conn.send_command(\"show hostname\")",
+         "same": true,
+         "why": "with does the disconnect for you."
+        },
+        {
+         "code": "conn = ConnectHandler(device_type=\"arista_eos\", host=\"10.0.0.11\",\n                      username=\"netops\", password=\"lab123\")\noutput = conn.send_command(\"show hostname\")\nconn.disconnect()",
+         "same": true,
+         "why": "These are the same four settings as in the dict, written out by name."
+        },
+        {
+         "code": "with ConnectHandler(**leaf1) as conn:\n    output = conn.find_prompt()",
+         "same": false,
+         "why": "That's only the prompt, leaf1#."
+        }
+       ],
+       "when_to_use": "Use with in every script. Keep settings in a dict once you have more than one device.",
+       "note": "<ul><li><code>with ConnectHandler(...) as conn:</code> logs out for you when the indented part ends.</li><li><code>ConnectHandler</code> also accepts the settings written out, instead of a dict with <code>**</code>.</li><li><code>conn.find_prompt()</code> returns the device's prompt, such as <code>leaf1#</code>.</li></ul>",
+       "given": {
+        "Already set for you": "from netmiko import ConnectHandler\n\nleaf1 = {\n    \"device_type\": \"arista_eos\",\n    \"host\": \"10.0.0.11\",\n    \"username\": \"netops\",\n    \"password\": \"lab123\",\n}\n"
+       },
+       "type": "another_way",
+       "result": "output = 'Hostname: leaf1\\nFQDN:     leaf1.lab.example'"
+      },
+      {
+       "id": "netmiko-l01-code",
+       "prompt": "Log in to <code>leaf1</code>, run <code>show version</code> and set <code>version</code> to the software version as text: <code>\"4.32.1F\"</code>. Get it from the output, don't type it in. In the output, the line you want is <code>Software image version: 4.32.1F</code>.",
+       "starter": "from netmiko import ConnectHandler\n\nleaf1 = {\n    \"device_type\": \"arista_eos\",\n    \"host\": \"10.0.0.11\",\n    \"username\": \"netops\",\n    \"password\": \"lab123\",\n}\n\nversion = None\n# your code here\n\nprint(version)\n",
+       "solution": "from netmiko import ConnectHandler\n\nleaf1 = {\n    \"device_type\": \"arista_eos\",\n    \"host\": \"10.0.0.11\",\n    \"username\": \"netops\",\n    \"password\": \"lab123\",\n}\n\nversion = None\nwith ConnectHandler(**leaf1) as conn:\n    output = conn.send_command(\"show version\")\nfor line in output.splitlines():\n    if line.startswith(\"Software image version:\"):\n        version = line.split()[-1]\n\nprint(version)\n",
+       "checks": "check(\"version\", version, \"4.32.1F\")\n",
+       "hints": [
+        "with ConnectHandler(**leaf1) as conn: and inside it, output = conn.send_command(\"show version\")",
+        "Loop over output.splitlines() and find the line that starts with Software image version:",
+        "On that line: version = line.split()[-1]"
+       ],
+       "alternatives": [
+        "from netmiko import ConnectHandler\n\nleaf1 = {\n    \"device_type\": \"arista_eos\",\n    \"host\": \"10.0.0.11\",\n    \"username\": \"netops\",\n    \"password\": \"lab123\",\n}\n\nversion = None\nimport re\nwith ConnectHandler(**leaf1) as conn:\n    output = conn.send_command(\"show version\")\nversion = re.search(r\"Software image version: (\\S+)\", output).group(1)\n\nprint(version)\n"
+       ],
+       "setup": "",
+       "note": "<ul><li><code>with ConnectHandler(...) as conn:</code> logs out for you when the indented part ends.</li><li><code>conn.send_command(\"show ...\")</code> runs one show command and gives back its output as one piece of text.</li><li><code>line.startswith(\"...\")</code> checks how a line begins, and <code>line.split()[-1]</code> is its last word.</li></ul>",
+       "given": {},
+       "type": "code"
+      }
+     ]
+    },
+    {
+     "id": "netmiko-l02",
+     "title": "One loop, many devices",
+     "minutes": 9,
+     "steps": [
+      {
+       "id": "netmiko-l02-explain",
+       "body": "<p>One device by script saves you nothing. Fifty devices saves you an afternoon. The recipe is the loop you know, with a login inside it.</p><p>The settings are the same for each device except <code>host</code>, so put the login in a small function that takes the host. Then collect one answer per device in a dict.</p>",
+       "example": "from netmiko import ConnectHandler\n\ndef login(host):\n    return ConnectHandler(\n        device_type=\"arista_eos\", host=host,\n        username=\"netops\", password=\"lab123\",\n    )\n\nprompts = {}\nfor host in [\"leaf1\", \"leaf2\"]:\n    with login(host) as conn:\n        prompts[host] = conn.find_prompt()\nprint(prompts)\n",
+       "type": "explain",
+       "example_output": "{'leaf1': 'leaf1#', 'leaf2': 'leaf2#'}\n"
+      },
+      {
+       "id": "netmiko-l02-predict",
+       "prompt": "Each device's prompt is its name and a #, such as leaf1#. What does this print?",
+       "code": "names = []\nfor host in [\"leaf2\", \"leaf1\"]:\n    with login(host) as conn:\n        names.append(conn.find_prompt().strip(\"#\"))\nprint(names)",
+       "options": [
+        "['leaf2', 'leaf1']",
+        "['leaf1', 'leaf2']",
+        "['leaf2#', 'leaf1#']",
+        "['leaf1']"
+       ],
+       "answer": 0,
+       "setup": "from netmiko import ConnectHandler\n\ndef login(host):\n    return ConnectHandler(\n        device_type=\"arista_eos\", host=host,\n        username=\"netops\", password=\"lab123\",\n    )\n",
+       "note": "<ul><li><code>login(host)</code> logs in to a device and gives you the connection.</li><li><code>conn.find_prompt()</code> returns the prompt as text. <code>.strip(\"#\")</code> removes # from both ends.</li><li><code>names.append(x)</code> adds x to the end of the list.</li></ul>",
+       "given": {
+        "Already set for you": "login(host)\n# logs in to a device and\n# returns the connection",
+        "The devices": "leaf1  answers\nleaf2  answers"
+       },
+       "type": "predict"
+      },
+      {
+       "id": "netmiko-l02-tap",
+       "prompt": "Fill the blanks so it logs in to each device in turn and prints: {'leaf1': 'leaf1#', 'leaf2': 'leaf2#'}",
+       "code": "hosts = [\"leaf1\", \"leaf2\"]\nprompts = {}\nfor host in {0}:\n    with login({1}) as conn:\n        prompts[host] = conn.find_prompt()\nprint({2})",
+       "tokens": [
+        "host",
+        "hosts",
+        "prompts",
+        "conn"
+       ],
+       "answer": [
+        "hosts",
+        "host",
+        "prompts"
+       ],
+       "setup": "from netmiko import ConnectHandler\n\ndef login(host):\n    return ConnectHandler(\n        device_type=\"arista_eos\", host=host,\n        username=\"netops\", password=\"lab123\",\n    )\n",
+       "note": "<ul><li><code>login(host)</code> logs in to a device and gives you the connection.</li><li><code>prompts[host] = x</code> stores x under the key host.</li><li><code>hosts</code> is the whole list. <code>host</code> is the one the loop is on now.</li></ul>",
+       "given": {
+        "Already set for you": "login(host)\n# logs in to a device and\n# returns the connection",
+        "The devices": "leaf1  answers\nleaf2  answers"
+       },
+       "type": "tap_fill"
+      },
+      {
+       "id": "netmiko-l02-bug",
+       "prompt": "This should print both prompts: {'leaf1': 'leaf1#', 'leaf2': 'leaf2#'}. It prints {'leaf1': 'leaf1#', 'leaf2': 'leaf1#'} instead. Tap the broken line.",
+       "code": "hosts = [\"leaf1\", \"leaf2\"]\nprompts = {}\nfor host in hosts:\n    with login(hosts[0]) as conn:\n        prompts[host] = conn.find_prompt()\nprint(prompts)",
+       "bug_line": 3,
+       "fixed_line": "    with login(host) as conn:",
+       "explanation": "It logs in to the first device every time. Use host, the one the loop is on.",
+       "setup": "from netmiko import ConnectHandler\n\ndef login(host):\n    return ConnectHandler(\n        device_type=\"arista_eos\", host=host,\n        username=\"netops\", password=\"lab123\",\n    )\n",
+       "note": "<ul><li><code>login(host)</code> logs in to a device and gives you the connection.</li><li><code>host</code> is the device the loop is on now. <code>hosts[0]</code> is always the first one in the list.</li><li><code>conn.find_prompt()</code> returns the prompt of the device you're logged in to.</li></ul>",
+       "given": {
+        "Already set for you": "login(host)\n# logs in to a device and\n# returns the connection",
+        "The devices": "leaf1  answers\nleaf2  answers"
+       },
+       "type": "spot_bug"
+      },
+      {
+       "id": "netmiko-l02-reorder",
+       "prompt": "Put the lines in order so it prints how many lines of show version each device gives: leaf1 5, then leaf2 5",
+       "lines": [
+        "for host in [\"leaf1\", \"leaf2\"]:",
+        "    with login(host) as conn:",
+        "        output = conn.send_command(\"show version\")",
+        "    lines = output.splitlines()",
+        "    print(host, len(lines))"
+       ],
+       "setup": "from netmiko import ConnectHandler\n\ndef login(host):\n    return ConnectHandler(\n        device_type=\"arista_eos\", host=host,\n        username=\"netops\", password=\"lab123\",\n    )\n",
+       "note": "<ul><li><code>login(host)</code> logs in to a device and gives you the connection.</li><li><code>conn.send_command(\"show ...\")</code> runs one show command and gives back its output as one piece of text.</li><li><code>.splitlines()</code> makes a list of the lines, and <code>len()</code> counts them.</li><li>A line can only use a variable after the line that creates it.</li></ul>",
+       "given": {
+        "Already set for you": "login(host)\n# logs in to a device and\n# returns the connection",
+        "The devices": "leaf1  answers\nleaf2  answers"
+       },
+       "type": "reorder"
+      },
+      {
+       "id": "netmiko-l02-another",
+       "prompt": "Different ways to pull the software version out of this output. Which ones give the same version?",
+       "setup": "import re\noutput = \"Serial number: JPE123\\nSoftware image version: 4.32.1F\\nArchitecture: x86_64\"",
+       "target": "version",
+       "reference": "for line in output.splitlines():\n    if line.startswith(\"Software image version:\"):\n        version = line.split()[-1]",
+       "variants": [
+        {
+         "code": "version = re.search(r\"version: (\\S+)\", output).group(1)",
+         "same": true,
+         "why": "The parentheses catch the run of characters after \"version: \"."
+        },
+        {
+         "code": "version = output.split(\"version: \")[1].split()[0]",
+         "same": true,
+         "why": "Cut the text at \"version: \", then take the first word of what follows."
+        },
+        {
+         "code": "version = output.splitlines()[1]",
+         "same": false,
+         "why": "That's the whole second line, label included."
+        }
+       ],
+       "when_to_use": "The regex is short and says what it's looking for. The loop is easier to debug when output differs between models.",
+       "note": "<ul><li><code>re.search(pattern, text).group(1)</code> is what the parentheses matched. <code>\\S+</code> is a run of characters that aren't spaces.</li><li><code>text.split(\"version: \")</code> cuts the text at that phrase. <code>[1]</code> is the part after it, and <code>.split()[0]</code> is the first word of that.</li><li><code>.splitlines()[1]</code> is the second line.</li></ul>",
+       "given": {
+        "Already set for you": "import re\noutput = \"Serial number: JPE123\\nSoftware image version: 4.32.1F\\nArchitecture: x86_64\""
+       },
+       "type": "another_way",
+       "result": "version = '4.32.1F'"
+      },
+      {
+       "id": "netmiko-l02-code",
+       "prompt": "The loop already fetches <code>show interfaces status</code> from both leaves. Finish it so <code>down</code> holds a <code>(host, port)</code> tuple for every port whose status is <code>notconnect</code>: <code>[(\"leaf1\", \"Et4\"), (\"leaf2\", \"Et2\")]</code>. The port is the first word of its line. Run it once to see the output.",
+       "starter": "from netmiko import ConnectHandler\n\ndef login(host):\n    return ConnectHandler(\n        device_type=\"arista_eos\", host=host,\n        username=\"netops\", password=\"lab123\",\n    )\n\n\ndown = []\nfor host in [\"leaf1\", \"leaf2\"]:\n    with login(host) as conn:\n        output = conn.send_command(\"show interfaces status\")\n    print(output)\n    # your code here\n\nprint(down)\n",
+       "solution": "from netmiko import ConnectHandler\n\ndef login(host):\n    return ConnectHandler(\n        device_type=\"arista_eos\", host=host,\n        username=\"netops\", password=\"lab123\",\n    )\n\n\ndown = []\nfor host in [\"leaf1\", \"leaf2\"]:\n    with login(host) as conn:\n        output = conn.send_command(\"show interfaces status\")\n    print(output)\n    for line in output.splitlines():\n        if \"notconnect\" in line:\n            down.append((host, line.split()[0]))\n\nprint(down)\n",
+       "checks": "check(\"down\", down, [(\"leaf1\", \"Et4\"), (\"leaf2\", \"Et2\")])\n",
+       "hints": [
+        "Your code goes inside the for loop, so indent it by four spaces.",
+        "for line in output.splitlines(): then if \"notconnect\" in line:",
+        "down.append((host, line.split()[0]))"
+       ],
+       "alternatives": [],
+       "setup": "",
+       "note": "<ul><li><code>\"notconnect\" in line</code> is True when the line contains that word.</li><li><code>down.append((host, port))</code> adds one tuple. It needs both pairs of parentheses.</li></ul>",
+       "given": {},
+       "type": "code"
+      }
+     ]
+    },
+    {
+     "id": "netmiko-l03",
+     "title": "When a device doesn't answer",
+     "minutes": 9,
+     "steps": [
+      {
+       "id": "netmiko-l03-explain",
+       "body": "<p>In a list of fifty devices, one is always down. Without a guard, that one crashes the script and you get nothing from the other forty-nine.</p><p>Netmiko raises a different error for each problem:</p><ul><li><code>NetmikoTimeoutException</code>: the device never answered. Wrong address, link down or a firewall.</li><li><code>NetmikoAuthenticationException</code>: it answered, but refused the username or password.</li></ul><p>Import both from <code>netmiko</code>, put the login in a <code>try</code>, and note the problem instead of crashing.</p>",
+       "example": "from netmiko import ConnectHandler\nfrom netmiko import NetmikoTimeoutException, NetmikoAuthenticationException\n\ndef login(host):\n    return ConnectHandler(\n        device_type=\"arista_eos\", host=host,\n        username=\"netops\", password=\"lab123\",\n    )\n\nfor host in [\"leaf3\", \"leaf1\"]:\n    try:\n        with login(host) as conn:\n            print(host, conn.find_prompt())\n    except NetmikoTimeoutException:\n        print(host, \"did not answer\")\n",
+       "type": "explain",
+       "example_output": "leaf3 did not answer\nleaf1 leaf1#\n"
+      },
+      {
+       "id": "netmiko-l03-predict",
+       "prompt": "leaf4 answers, but refuses our password. What does this print?",
+       "code": "try:\n    conn = login(\"leaf4\")\n    print(\"logged in\")\nexcept NetmikoTimeoutException:\n    print(\"no answer\")\nexcept NetmikoAuthenticationException:\n    print(\"bad login\")",
+       "options": [
+        "bad login",
+        "no answer",
+        "logged in",
+        "no answer bad login"
+       ],
+       "answer": 0,
+       "setup": "from netmiko import ConnectHandler\nfrom netmiko import NetmikoTimeoutException, NetmikoAuthenticationException\n\ndef login(host):\n    return ConnectHandler(\n        device_type=\"arista_eos\", host=host,\n        username=\"netops\", password=\"lab123\",\n    )\n",
+       "note": "<ul><li><code>login(host)</code> logs in to a device and gives you the connection.</li><li><code>NetmikoTimeoutException</code> is raised when a device doesn't answer.</li><li><code>NetmikoAuthenticationException</code> is raised when it answers but refuses the login.</li><li>When a line in <code>try</code> raises an error, Python skips the rest of the <code>try</code> and runs the matching <code>except</code>.</li></ul>",
+       "given": {
+        "Already set for you": "login(host)\n# logs in to a device and\n# returns the connection",
+        "The devices": "leaf1  answers\nleaf3  is unreachable\nleaf4  refuses our password"
+       },
+       "type": "predict"
+      },
+      {
+       "id": "netmiko-l03-tap",
+       "prompt": "leaf3 is unreachable. Fill the blanks so it prints: leaf3 no answer, then leaf1 ok",
+       "code": "for host in [\"leaf3\", \"leaf1\"]:\n    try:\n        conn = login(host)\n    except {0}:\n        print(host, \"no answer\")\n        {1}\n    print(host, \"ok\")",
+       "tokens": [
+        "NetmikoAuthenticationException",
+        "NetmikoTimeoutException",
+        "break",
+        "continue"
+       ],
+       "answer": [
+        "NetmikoTimeoutException",
+        "continue"
+       ],
+       "setup": "from netmiko import ConnectHandler\nfrom netmiko import NetmikoTimeoutException, NetmikoAuthenticationException\n\ndef login(host):\n    return ConnectHandler(\n        device_type=\"arista_eos\", host=host,\n        username=\"netops\", password=\"lab123\",\n    )\n",
+       "note": "<ul><li><code>NetmikoTimeoutException</code> is raised when a device doesn't answer.</li><li><code>NetmikoAuthenticationException</code> is raised when it answers but refuses the login.</li><li><code>continue</code> skips to the next item in the loop. <code>break</code> stops the whole loop.</li></ul>",
+       "given": {
+        "Already set for you": "login(host)\n# logs in to a device and\n# returns the connection",
+        "The devices": "leaf1  answers\nleaf3  is unreachable\nleaf4  refuses our password"
+       },
+       "type": "tap_fill"
+      },
+      {
+       "id": "netmiko-l03-bug",
+       "prompt": "This should print leaf4 login failed. It crashes with NetmikoAuthenticationException instead. Tap the broken line.",
+       "code": "host = \"leaf4\"\ntry:\n    conn = login(host)\n    print(host, \"ok\")\nexcept NetmikoTimeoutException:\n    print(host, \"login failed\")",
+       "bug_line": 4,
+       "fixed_line": "except NetmikoAuthenticationException:",
+       "explanation": "It catches the wrong error. A refused password is an authentication error, not a timeout.",
+       "setup": "from netmiko import ConnectHandler\nfrom netmiko import NetmikoTimeoutException, NetmikoAuthenticationException\n\ndef login(host):\n    return ConnectHandler(\n        device_type=\"arista_eos\", host=host,\n        username=\"netops\", password=\"lab123\",\n    )\n",
+       "note": "<ul><li><code>login(host)</code> logs in to a device and gives you the connection.</li><li><code>NetmikoTimeoutException</code> is raised when a device doesn't answer.</li><li><code>NetmikoAuthenticationException</code> is raised when it answers but refuses the login.</li><li>An <code>except</code> only catches the error it names. Any other error still crashes the script.</li></ul>",
+       "given": {
+        "Already set for you": "login(host)\n# logs in to a device and\n# returns the connection",
+        "The devices": "leaf1  answers\nleaf3  is unreachable\nleaf4  refuses our password"
+       },
+       "type": "spot_bug"
+      },
+      {
+       "id": "netmiko-l03-another",
+       "prompt": "leaf3 is unreachable. Different ways to end up with status set to \"failed\". Which ones give the same status?",
+       "setup": "from netmiko import ConnectHandler\nfrom netmiko import NetmikoTimeoutException, NetmikoAuthenticationException\n\ndef login(host):\n    return ConnectHandler(\n        device_type=\"arista_eos\", host=host,\n        username=\"netops\", password=\"lab123\",\n    )\n",
+       "target": "status",
+       "reference": "try:\n    login(\"leaf3\")\n    status = \"ok\"\nexcept NetmikoTimeoutException:\n    status = \"failed\"",
+       "variants": [
+        {
+         "code": "try:\n    login(\"leaf3\")\n    status = \"ok\"\nexcept (NetmikoTimeoutException, NetmikoAuthenticationException):\n    status = \"failed\"",
+         "same": true,
+         "why": "The pair includes the timeout, so it's caught."
+        },
+        {
+         "code": "try:\n    login(\"leaf3\")\n    status = \"ok\"\nexcept Exception:\n    status = \"failed\"",
+         "same": true,
+         "why": "It catches the timeout too, but it would also hide a typo in your own code."
+        },
+        {
+         "code": "try:\n    login(\"leaf3\")\n    status = \"ok\"\nexcept NetmikoAuthenticationException:\n    status = \"failed\"",
+         "same": false,
+         "why": "Nothing here catches a timeout, so the script crashes."
+        }
+       ],
+       "when_to_use": "Name the errors you expect. Use a separate except for each when the fix is different, and avoid a bare Exception because it hides your own bugs.",
+       "note": "<ul><li><code>NetmikoTimeoutException</code> is raised when a device doesn't answer.</li><li><code>NetmikoAuthenticationException</code> is raised when it answers but refuses the login.</li><li><code>except (A, B):</code> catches either error.</li><li><code>except Exception:</code> catches nearly every kind of error.</li></ul>",
+       "given": {
+        "Already set for you": "login(host)\n# logs in to a device and\n# returns the connection",
+        "The devices": "leaf1  answers\nleaf3  is unreachable\nleaf4  refuses our password"
+       },
+       "type": "another_way",
+       "result": "status = 'failed'"
+      },
+      {
+       "id": "netmiko-l03-code",
+       "prompt": "This crashes on leaf3, so leaf4 is never tried. Fix the loop so <code>report</code> gets one entry per device: <code>\"ok\"</code> when the login works, <code>\"unreachable\"</code> when it doesn't answer and <code>\"login failed\"</code> when it refuses the password. leaf1 and leaf2 work, leaf3 doesn't answer and leaf4 refuses the password.",
+       "starter": "from netmiko import ConnectHandler\nfrom netmiko import NetmikoTimeoutException, NetmikoAuthenticationException\n\ndef login(host):\n    return ConnectHandler(\n        device_type=\"arista_eos\", host=host,\n        username=\"netops\", password=\"lab123\",\n    )\n\n\nreport = {}\nfor host in [\"leaf1\", \"leaf2\", \"leaf3\", \"leaf4\"]:\n    # your code here\n    with login(host) as conn:\n        report[host] = \"ok\"\n\nprint(report)\n",
+       "solution": "from netmiko import ConnectHandler\nfrom netmiko import NetmikoTimeoutException, NetmikoAuthenticationException\n\ndef login(host):\n    return ConnectHandler(\n        device_type=\"arista_eos\", host=host,\n        username=\"netops\", password=\"lab123\",\n    )\n\n\nreport = {}\nfor host in [\"leaf1\", \"leaf2\", \"leaf3\", \"leaf4\"]:\n    try:\n        with login(host) as conn:\n            report[host] = \"ok\"\n    except NetmikoTimeoutException:\n        report[host] = \"unreachable\"\n    except NetmikoAuthenticationException:\n        report[host] = \"login failed\"\n\nprint(report)\n",
+       "checks": "check(\"report\", report, {\"leaf1\": \"ok\", \"leaf2\": \"ok\", \"leaf3\": \"unreachable\", \"leaf4\": \"login failed\"})\n",
+       "hints": [
+        "Put try: above the with, and indent the with and the line under it by four more spaces.",
+        "Then: except NetmikoTimeoutException: report[host] = \"unreachable\"",
+        "Add a second one: except NetmikoAuthenticationException: report[host] = \"login failed\""
+       ],
+       "alternatives": [],
+       "setup": "",
+       "note": "<ul><li><code>NetmikoTimeoutException</code> is raised when a device doesn't answer.</li><li><code>NetmikoAuthenticationException</code> is raised when it answers but refuses the login.</li><li>When a line in <code>try</code> raises an error, Python skips the rest of the <code>try</code> and runs the matching <code>except</code>.</li><li>One <code>try</code> can have several <code>except</code> parts, one per error.</li></ul>",
+       "given": {},
+       "type": "code"
+      }
+     ]
+    },
+    {
+     "id": "netmiko-l04",
+     "title": "Change config, only where it's needed",
+     "minutes": 10,
+     "steps": [
+      {
+       "id": "netmiko-l04-explain",
+       "body": "<p><code>send_command</code> is for show commands. To change config, use <code>conn.send_config_set([...])</code>. It enters config mode, sends each line in your list and leaves again.</p><p>List the lines the way you'd type them: first <code>interface Ethernet3</code>, then the lines that go under it.</p><p>The change is in the <b>running</b> config only. <code>conn.save_config()</code> saves it so it survives a reboot.</p>",
+       "example": "from netmiko import ConnectHandler\n\ndef login(host):\n    return ConnectHandler(\n        device_type=\"arista_eos\", host=host,\n        username=\"netops\", password=\"lab123\",\n    )\n\nwith login(\"leaf1\") as conn:\n    conn.send_config_set([\"interface Ethernet3\", \"description server-z\"])\n    print(conn.send_command(\"show running-config | section Ethernet3\"))\n    conn.save_config()\n",
+       "type": "explain",
+       "example_output": "interface Ethernet3\n   description server-z\n   switchport access vlan 10\n"
+      },
+      {
+       "id": "netmiko-l04-predict",
+       "prompt": "The change is made but never saved. What does this print?",
+       "code": "with login(\"leaf2\") as conn:\n    conn.send_config_set([\"ntp server 10.9.9.1\"])\n    print(\"ntp\" in conn.send_command(\"show running-config\"))\n    print(\"ntp\" in conn.send_command(\"show startup-config\"))",
+       "options": [
+        "True\nFalse",
+        "True\nTrue",
+        "False\nFalse",
+        "False\nTrue"
+       ],
+       "answer": 0,
+       "setup": "from netmiko import ConnectHandler\n\ndef login(host):\n    return ConnectHandler(\n        device_type=\"arista_eos\", host=host,\n        username=\"netops\", password=\"lab123\",\n    )\n",
+       "note": "<ul><li><code>conn.send_config_set([...])</code> enters config mode, sends each line in the list, and leaves config mode.</li><li>The running config is what the device uses now. The startup config is what it loads after a reboot, and only a save updates it.</li><li><code>\"ntp\" in text</code> is True when the text contains ntp.</li></ul>",
+       "given": {
+        "Already set for you": "login(host)\n# logs in to a device and\n# returns the connection",
+        "leaf1's ntp config": "ntp server 10.9.9.1",
+        "leaf2's ntp config": "(none)"
+       },
+       "type": "predict"
+      },
+      {
+       "id": "netmiko-l04-tap",
+       "prompt": "Fill the blanks so it adds the NTP server to leaf2, then shows the new config line: ntp server 10.9.9.1",
+       "code": "with login(\"leaf2\") as conn:\n    conn.{0}([\"ntp server 10.9.9.1\"])\n    print(conn.{1}(\"show running-config | include ntp\"))",
+       "tokens": [
+        "send_command",
+        "send_config_set",
+        "save_config"
+       ],
+       "answer": [
+        "send_config_set",
+        "send_command"
+       ],
+       "setup": "from netmiko import ConnectHandler\n\ndef login(host):\n    return ConnectHandler(\n        device_type=\"arista_eos\", host=host,\n        username=\"netops\", password=\"lab123\",\n    )\n",
+       "note": "<ul><li><code>conn.send_config_set([...])</code> enters config mode, sends each line in the list, and leaves config mode.</li><li><code>conn.send_command(\"show ...\")</code> runs one show command and gives back its output as one piece of text.</li><li><code>conn.save_config()</code> copies the running config to the startup config, so the change survives a reboot.</li><li><code>show running-config | include ntp</code> gives only the config lines that contain ntp, or empty text if there are none.</li></ul>",
+       "given": {
+        "Already set for you": "login(host)\n# logs in to a device and\n# returns the connection",
+        "leaf1's ntp config": "ntp server 10.9.9.1",
+        "leaf2's ntp config": "(none)"
+       },
+       "type": "tap_fill"
+      },
+      {
+       "id": "netmiko-l04-bug",
+       "prompt": "This should set the MTU on Ethernet1 to 9214, so that the config it prints has the line mtu 9214. The MTU stays at 1500 instead. Tap the broken line.",
+       "code": "with login(\"leaf2\") as conn:\n    lines = [\"mtu 9214\"]\n    conn.send_config_set(lines)\n    print(conn.send_command(\"show running-config | section Ethernet1\"))",
+       "bug_line": 1,
+       "fixed_line": "    lines = [\"interface Ethernet1\", \"mtu 9214\"]",
+       "explanation": "Send the interface line first, just as you would by hand.",
+       "setup": "from netmiko import ConnectHandler\n\ndef login(host):\n    return ConnectHandler(\n        device_type=\"arista_eos\", host=host,\n        username=\"netops\", password=\"lab123\",\n    )\n",
+       "note": "<ul><li><code>conn.send_config_set([...])</code> enters config mode, sends each line in the list, and leaves config mode.</li><li>Lines under an interface have to come after the <code>interface</code> line, in the same list.</li><li><code>| section Ethernet1</code> shows only that interface's part of the config.</li></ul>",
+       "given": {
+        "Already set for you": "login(host)\n# logs in to a device and\n# returns the connection",
+        "leaf2's config now": "interface Ethernet1\n   description spine1-uplink\n   mtu 1500"
+       },
+       "type": "spot_bug"
+      },
+      {
+       "id": "netmiko-l04-explain-check",
+       "body": "<p>A good change script can run twice without doing anything the second time. Look first, and only send what's missing:</p><ul><li><b>Look:</b> read the running config.</li><li><b>Decide:</b> is the line already there? Then leave the device alone.</li><li><b>Change, save, note it:</b> only if it's missing.</li></ul><p>The list of devices you touched is also your change record.</p>",
+       "example": "from netmiko import ConnectHandler\n\ndef login(host):\n    return ConnectHandler(\n        device_type=\"arista_eos\", host=host,\n        username=\"netops\", password=\"lab123\",\n    )\n\nfor host in [\"leaf1\", \"leaf2\"]:\n    with login(host) as conn:\n        running = conn.send_command(\"show running-config\")\n    if \"ntp server 10.9.9.1\" in running:\n        print(host, \"already done\")\n    else:\n        print(host, \"needs the change\")\n",
+       "type": "explain",
+       "example_output": "leaf1 already done\nleaf2 needs the change\n"
+      },
+      {
+       "id": "netmiko-l04-reorder",
+       "prompt": "leaf2 is missing the NTP line. Put the lines in order: read the config, change it if needed, save, and finish by printing True",
+       "lines": [
+        "conn = login(\"leaf2\")",
+        "running = conn.send_command(\"show running-config\")",
+        "if \"ntp server 10.9.9.1\" not in running:",
+        "    conn.send_config_set([\"ntp server 10.9.9.1\"])",
+        "    conn.save_config()",
+        "print(\"ntp server 10.9.9.1\" in conn.send_command(\"show startup-config\"))"
+       ],
+       "setup": "from netmiko import ConnectHandler\n\ndef login(host):\n    return ConnectHandler(\n        device_type=\"arista_eos\", host=host,\n        username=\"netops\", password=\"lab123\",\n    )\n",
+       "note": "<ul><li><code>conn.send_config_set([...])</code> enters config mode, sends each line in the list, and leaves config mode.</li><li><code>conn.save_config()</code> copies the running config to the startup config, so the change survives a reboot.</li><li>The last line prints whether the <b>saved</b> config now has the line, so it only prints True after a save.</li></ul>",
+       "given": {
+        "Already set for you": "login(host)\n# logs in to a device and\n# returns the connection",
+        "leaf1's ntp config": "ntp server 10.9.9.1",
+        "leaf2's ntp config": "(none)"
+       },
+       "type": "reorder"
+      },
+      {
+       "id": "netmiko-l04-another",
+       "prompt": "Different ways to build the config lines that set mtu 9214 on two ports. Which ones give the same lines list?",
+       "setup": "ports = [\"Ethernet1\", \"Ethernet2\"]",
+       "target": "lines",
+       "reference": "lines = []\nfor p in ports:\n    lines.append(f\"interface {p}\")\n    lines.append(\"mtu 9214\")",
+       "variants": [
+        {
+         "code": "lines = []\nfor p in ports:\n    lines += [f\"interface {p}\", \"mtu 9214\"]",
+         "same": true,
+         "why": "Adds both lines in one go."
+        },
+        {
+         "code": "lines = [f\"interface {p}\" for p in ports] + [\"mtu 9214\"]",
+         "same": false,
+         "why": "Both interface lines come first, so the MTU would only be set on the last port."
+        },
+        {
+         "code": "lines = []\nfor p in ports:\n    lines.append([f\"interface {p}\", \"mtu 9214\"])",
+         "same": false,
+         "why": "append adds the small list itself, so you get a list of lists."
+        }
+       ],
+       "when_to_use": "Use += when each port needs several lines. Print the list and read it before you send it.",
+       "note": "<ul><li><code>list.append(x)</code> adds one item. <code>list += [a, b]</code> adds each item of the second list.</li><li><code>f\"interface {p}\"</code> puts the value of p into the text.</li><li>The order of a list matters when comparing.</li></ul>",
+       "given": {
+        "Already set for you": "ports = [\"Ethernet1\", \"Ethernet2\"]"
+       },
+       "type": "another_way",
+       "result": "lines = ['interface Ethernet1', 'mtu 9214', 'interface Ethernet2', 'mtu 9214']"
+      },
+      {
+       "id": "netmiko-l04-code",
+       "prompt": "Make sure both leaves have the line in <code>LINE</code>. For each device where the running config doesn't have it: send it, <b>save</b> the config and add the host to <code>changed</code>. Leave a device alone if it already has the line. leaf1 has it and leaf2 doesn't, so <code>changed</code> should end up as <code>[\"leaf2\"]</code>.",
+       "starter": "from netmiko import ConnectHandler\n\ndef login(host):\n    return ConnectHandler(\n        device_type=\"arista_eos\", host=host,\n        username=\"netops\", password=\"lab123\",\n    )\n\n\nLINE = \"ntp server 10.9.9.1\"\n\nchanged = []\nfor host in [\"leaf1\", \"leaf2\"]:\n    with login(host) as conn:\n        running = conn.send_command(\"show running-config\")\n        # your code here\n\nprint(\"changed:\", changed)\n",
+       "solution": "from netmiko import ConnectHandler\n\ndef login(host):\n    return ConnectHandler(\n        device_type=\"arista_eos\", host=host,\n        username=\"netops\", password=\"lab123\",\n    )\n\n\nLINE = \"ntp server 10.9.9.1\"\n\nchanged = []\nfor host in [\"leaf1\", \"leaf2\"]:\n    with login(host) as conn:\n        running = conn.send_command(\"show running-config\")\n        if LINE not in running:\n            conn.send_config_set([LINE])\n            conn.save_config()\n            changed.append(host)\n\nprint(\"changed:\", changed)\n",
+       "checks": "check(\"changed\", changed, [\"leaf2\"])\nwith login(\"leaf2\") as _c:\n    _run = _c.send_command(\"show running-config | include ntp\")\n    _start = _c.send_command(\"show startup-config\")\ncheck(\"leaf2 has the line\", _run, \"ntp server 10.9.9.1\")\ncheck(\"and it is saved\", \"ntp server 10.9.9.1\" in _start, True)\n",
+       "hints": [
+        "Inside the with: if LINE not in running:",
+        "Send the line as a list: conn.send_config_set([LINE])",
+        "Then conn.save_config() and changed.append(host), both inside the if."
+       ],
+       "alternatives": [],
+       "setup": "",
+       "note": "<ul><li><code>conn.send_config_set([...])</code> enters config mode, sends each line in the list, and leaves config mode.</li><li><code>conn.save_config()</code> copies the running config to the startup config, so the change survives a reboot.</li><li><code>LINE not in running</code> is True when the text doesn't contain the line.</li></ul>",
+       "given": {},
+       "type": "code"
+      }
+     ]
+    },
+    {
+     "id": "netmiko-l05",
+     "title": "Ready for a real network",
+     "minutes": 10,
+     "steps": [
+      {
+       "id": "netmiko-l05-explain",
+       "body": "<p>A password typed into a script ends up in Git, in backups and on a colleague's screen. Keep it outside the file.</p><p>An <b>environment variable</b> is a named value your terminal holds and your script can read. Set it before you run the script:</p><ul><li>Linux or Mac: <code>export NET_PASSWORD=lab123</code></li><li>Windows PowerShell: <code>$env:NET_PASSWORD = \"lab123\"</code></li></ul><p>In Python, <code>os.environ[\"NET_PASSWORD\"]</code> reads it. When you run a script by hand, <code>getpass.getpass()</code> is another good choice: it asks you to type the password and doesn't show it.</p><p>The first two lines of this example stand in for your terminal, so it can run here.</p>",
+       "example": "import os\nos.environ[\"NET_PASSWORD\"] = \"lab123\"\n\nfrom netmiko import ConnectHandler\n\nwith ConnectHandler(\n    device_type=\"arista_eos\", host=\"leaf1\",\n    username=\"netops\", password=os.environ[\"NET_PASSWORD\"],\n) as conn:\n    print(conn.find_prompt())\n",
+       "type": "explain",
+       "example_output": "leaf1#\n"
+      },
+      {
+       "id": "netmiko-l05-predict",
+       "prompt": "What does this print?",
+       "code": "user = os.environ.get(\"NET_USER\", \"netops\")\nprint(user)",
+       "options": [
+        "netops",
+        "NET_USER",
+        "None",
+        "KeyError"
+       ],
+       "answer": 0,
+       "setup": "import os\nos.environ[\"NET_PASSWORD\"] = \"lab123\"\nos.environ.pop(\"NET_USER\", None)",
+       "note": "<ul><li><code>os.environ[\"NAME\"]</code> reads an environment variable as text, and raises a <code>KeyError</code> if it isn't set.</li><li><code>os.environ.get(\"NAME\", \"x\")</code> reads it too, but gives <code>x</code> if it isn't set.</li></ul>",
+       "given": {
+        "Already set for you": "import os",
+        "Environment variables on this computer": "NET_PASSWORD=lab123\n(NET_USER is not set)"
+       },
+       "type": "predict"
+      },
+      {
+       "id": "netmiko-l05-tap",
+       "prompt": "Fill the blanks so it reads the password from the environment, and prints how many characters it has instead of the password: 6",
+       "code": "password = os.environ[{0}]\nprint({1}(password))",
+       "tokens": [
+        "\"NET_PASSWORD\"",
+        "\"lab123\"",
+        "len",
+        "str"
+       ],
+       "answer": [
+        "\"NET_PASSWORD\"",
+        "len"
+       ],
+       "setup": "import os\nos.environ[\"NET_PASSWORD\"] = \"lab123\"\nos.environ.pop(\"NET_USER\", None)",
+       "note": "<ul><li><code>os.environ[\"NAME\"]</code> reads an environment variable as text, and raises a <code>KeyError</code> if it isn't set.</li><li><code>len(text)</code> counts the characters. <code>str(x)</code> turns x into text.</li><li>The name in the square brackets has to be the name of the variable.</li></ul>",
+       "given": {
+        "Already set for you": "import os",
+        "Environment variables on this computer": "NET_PASSWORD=lab123\n(NET_USER is not set)"
+       },
+       "type": "tap_fill"
+      },
+      {
+       "id": "netmiko-l05-bug",
+       "prompt": "NET_USER isn't set on this computer, so this should fall back to netops and print netops with 6 characters. It crashes with KeyError: 'NET_USER' instead. Tap the broken line.",
+       "code": "user = os.environ[\"NET_USER\"]\npassword = os.environ[\"NET_PASSWORD\"]\nprint(user, \"with\", len(password), \"characters\")",
+       "bug_line": 0,
+       "fixed_line": "user = os.environ.get(\"NET_USER\", \"netops\")",
+       "explanation": "Square brackets insist the variable exists. .get() lets you give a default. For a password, crashing is better than a default.",
+       "setup": "import os\nos.environ[\"NET_PASSWORD\"] = \"lab123\"\nos.environ.pop(\"NET_USER\", None)",
+       "note": "<ul><li><code>os.environ[\"NAME\"]</code> reads an environment variable as text, and raises a <code>KeyError</code> if it isn't set.</li><li><code>os.environ.get(\"NAME\", \"x\")</code> reads it too, but gives <code>x</code> if it isn't set.</li></ul>",
+       "given": {
+        "Already set for you": "import os",
+        "Environment variables on this computer": "NET_PASSWORD=lab123\n(NET_USER is not set)"
+       },
+       "type": "spot_bug"
+      },
+      {
+       "id": "netmiko-l05-explain-lab",
+       "body": "<p><b>Try it on real network software.</b> You need a computer for this part. <b>containerlab</b> runs network operating systems as containers on Linux, or inside WSL on Windows. Nokia's SR Linux is a free download, so it's an easy first device.</p><p>1. Install containerlab. The steps are at <b>containerlab.dev</b>.</p><p>2. Save this as <code>first.clab.yml</code>:</p><pre><code>name: first\ntopology:\n  nodes:\n    leaf1:\n      kind: nokia_srlinux\n      image: ghcr.io/nokia/srlinux:24.10</code></pre><p>3. Start it with <code>sudo containerlab deploy</code>, and install Netmiko with <code>pip install netmiko</code>.</p><p>4. Point your script at it:</p><ul><li><code>device_type</code>: <code>nokia_srl</code></li><li><code>host</code>: <code>clab-first-leaf1</code></li><li><code>username</code>: <code>admin</code></li><li><code>password</code>: <code>NokiaSrl1!</code> (the lab default)</li></ul><p>5. Run <code>show version</code>. Its output is laid out differently from Arista's, so your parsing needs a small change. When you're done, <code>sudo containerlab destroy</code> removes the lab.</p><p>On a work network, start with show commands only, and get permission first.</p>",
+       "example": "",
+       "type": "explain"
+      },
+      {
+       "id": "netmiko-l05-another",
+       "prompt": "Different ways to read the password from the environment. Which ones give the same password?",
+       "setup": "import os\nos.environ[\"NET_PASSWORD\"] = \"lab123\"\nos.environ.pop(\"NET_USER\", None)",
+       "target": "password",
+       "reference": "password = os.environ[\"NET_PASSWORD\"]",
+       "variants": [
+        {
+         "code": "password = os.environ.get(\"NET_PASSWORD\")",
+         "same": true,
+         "why": "The variable is set, so .get() finds it. If it weren't, you'd get None instead of an error."
+        },
+        {
+         "code": "password = os.environ.get(\"NET_USER\") or \"NET_PASSWORD\"",
+         "same": false,
+         "why": "NET_USER isn't set, so you get the text NET_PASSWORD, not the variable's value."
+        },
+        {
+         "code": "password = \"NET_PASSWORD\"",
+         "same": false,
+         "why": "That's just the name, as text. Nothing reads the environment."
+        }
+       ],
+       "when_to_use": "Use square brackets for things you can't run without, so a missing password stops the script early with a clear error.",
+       "note": "<ul><li><code>os.environ[\"NAME\"]</code> reads an environment variable as text, and raises a <code>KeyError</code> if it isn't set.</li><li><code>os.environ.get(\"NAME\", \"x\")</code> reads it too, but gives <code>x</code> if it isn't set.</li><li><code>x or y</code> gives x, unless x is empty or None. Then it gives y.</li></ul>",
+       "given": {
+        "Already set for you": "import os",
+        "Environment variables on this computer": "NET_PASSWORD=lab123\n(NET_USER is not set)"
+       },
+       "type": "another_way",
+       "result": "password = 'lab123'"
+      },
+      {
+       "id": "netmiko-l05-code",
+       "prompt": "Put the whole unit together. Finish <code>collect(hosts)</code>: log in to each host as <code>netops</code>, with the password from the <code>NET_PASSWORD</code> environment variable, and run <code>show version</code>. Fill <code>versions</code> with each host's software version (<code>{\"leaf1\": \"4.32.1F\", ...}</code>) and <code>failed</code> with the hosts that don't answer or refuse the login, in order. The version is the last word of the line <code>Software image version: 4.32.1F</code>.",
+       "starter": "import os\nfrom netmiko import ConnectHandler\nfrom netmiko import NetmikoTimeoutException, NetmikoAuthenticationException\n\n\ndef collect(hosts):\n    versions = {}\n    failed = []\n    # your code here\n    return versions, failed\n\n\nversions, failed = collect([\"leaf1\", \"leaf3\", \"leaf2\", \"leaf4\"])\nprint(\"versions:\", versions)\nprint(\"failed:\", failed)\n",
+       "solution": "import os\nfrom netmiko import ConnectHandler\nfrom netmiko import NetmikoTimeoutException, NetmikoAuthenticationException\n\n\ndef collect(hosts):\n    versions = {}\n    failed = []\n    for host in hosts:\n        try:\n            with ConnectHandler(\n                device_type=\"arista_eos\", host=host,\n                username=\"netops\", password=os.environ[\"NET_PASSWORD\"],\n            ) as conn:\n                output = conn.send_command(\"show version\")\n        except (NetmikoTimeoutException, NetmikoAuthenticationException):\n            failed.append(host)\n            continue\n        for line in output.splitlines():\n            if line.startswith(\"Software image version:\"):\n                versions[host] = line.split()[-1]\n    return versions, failed\n\n\nversions, failed = collect([\"leaf1\", \"leaf3\", \"leaf2\", \"leaf4\"])\nprint(\"versions:\", versions)\nprint(\"failed:\", failed)\n",
+       "checks": "check(\"versions\", versions, {\"leaf1\": \"4.32.1F\", \"leaf2\": \"4.30.5M\"})\ncheck(\"failed\", failed, [\"leaf3\", \"leaf4\"])\nos.environ[\"NET_PASSWORD\"] = \"wrong\"\ncheck(\"the password comes from the environment\", collect([\"leaf1\"]), ({}, [\"leaf1\"]))\n",
+       "hints": [
+        "Loop over hosts, with a try inside. The with ConnectHandler(...) as conn: goes in the try, with password=os.environ[\"NET_PASSWORD\"].",
+        "In the except: failed.append(host) and then continue, so the rest of the loop is skipped for that host.",
+        "After the try, loop over output.splitlines(), find the line that starts with Software image version: and set versions[host] = line.split()[-1]"
+       ],
+       "alternatives": [],
+       "setup": "import os\nos.environ[\"NET_PASSWORD\"] = \"lab123\"\nos.environ.pop(\"NET_USER\", None)",
+       "note": "<ul><li><code>os.environ[\"NAME\"]</code> reads an environment variable as text, and raises a <code>KeyError</code> if it isn't set.</li><li><code>ConnectHandler(device_type=\"arista_eos\", host=..., username=..., password=...)</code> logs in. <code>with ConnectHandler(...) as conn:</code> logs out for you when the indented part ends.</li><li><code>except (NetmikoTimeoutException, NetmikoAuthenticationException):</code> catches both problems.</li></ul>",
+       "given": {
+        "Environment variables on this computer": "NET_PASSWORD=lab123",
+        "The devices": "leaf1 and leaf2 work\nleaf3 doesn't answer\nleaf4 refuses the password"
+       },
+       "type": "code"
+      }
+     ]
+    }
+   ],
+   "labs": [
+    {
+     "id": "lab-netmiko-mtu",
+     "title": "Fabric MTU: find it, fix it, prove it",
+     "prompt": "<p>Large packets are being dropped somewhere in the fabric. Every <b>uplink</b> should have <code>mtu 9214</code>. An uplink is an interface whose description contains <code>uplink</code>.\n<code>devices.txt</code> lists the devices, one per line. The devices are simulated, so you can't break anything: each run starts again from the same fabric.</p>\n<p><code>bad_uplinks(config)</code> takes the text of <code>show running-config</code> and returns a list of the uplinks that need fixing, in order, like <code>[\"Ethernet2\"]</code>.\nAn uplink with a different MTU, or with no <code>mtu</code> line at all, needs fixing. Other interfaces are left out.</p>\n<p><code>fix_fabric(hosts)</code> logs in to each host, sets <code>mtu 9214</code> on each bad uplink, and saves the config if it changed anything. It returns a dict with one entry per host:</p>\n<ul><li>a list of the interfaces it fixed, like <code>[\"Ethernet2\"]</code>, or an empty list if there was nothing to do</li>\n<li><code>\"unreachable\"</code> if the device doesn't answer (<code>NetmikoTimeoutException</code>)</li>\n<li><code>\"login failed\"</code> if it refuses the login (<code>NetmikoAuthenticationException</code>)</li></ul>\n<p>In the config, each interface looks like this:</p>\n<pre><code>interface Ethernet1\n   description spine1-uplink\n   mtu 9214\n!</code></pre>",
+     "files": {
+      "devices.txt": "leaf1\nleaf2\nleaf3\nleaf4\n"
+     },
+     "starter": "from netmiko import ConnectHandler\nfrom netmiko import NetmikoTimeoutException, NetmikoAuthenticationException\n\n\ndef login(host):\n    return ConnectHandler(\n        device_type=\"arista_eos\", host=host,\n        username=\"netops\", password=\"lab123\",\n    )\n\n\ndef bad_uplinks(config):\n    # your code here\n    return []\n\n\ndef fix_fabric(hosts):\n    report = {}\n    # your code here\n    return report\n\n\nhosts = open(\"devices.txt\").read().split()\nreport = fix_fabric(hosts)\nprint(report)\n",
+     "solution": "from netmiko import ConnectHandler\nfrom netmiko import NetmikoTimeoutException, NetmikoAuthenticationException\n\n\ndef login(host):\n    return ConnectHandler(\n        device_type=\"arista_eos\", host=host,\n        username=\"netops\", password=\"lab123\",\n    )\n\n\ndef bad_uplinks(config):\n    bad = []\n    for block in config.split(\"!\"):\n        lines = [line.strip() for line in block.strip().splitlines()]\n        if not lines or not lines[0].startswith(\"interface \"):\n            continue\n        is_uplink = any(l.startswith(\"description \") and \"uplink\" in l for l in lines)\n        if is_uplink and \"mtu 9214\" not in lines:\n            bad.append(lines[0].split()[1])\n    return bad\n\n\ndef fix_fabric(hosts):\n    report = {}\n    for host in hosts:\n        try:\n            with login(host) as conn:\n                bad = bad_uplinks(conn.send_command(\"show running-config\"))\n                for intf in bad:\n                    conn.send_config_set([f\"interface {intf}\", \"mtu 9214\"])\n                if bad:\n                    conn.save_config()\n                report[host] = bad\n        except NetmikoTimeoutException:\n            report[host] = \"unreachable\"\n        except NetmikoAuthenticationException:\n            report[host] = \"login failed\"\n    return report\n\n\nhosts = open(\"devices.txt\").read().split()\nreport = fix_fabric(hosts)\nprint(report)\n",
+     "checks": "_sample = \"\"\"hostname x\n!\ninterface Ethernet1\n   description spine1-uplink\n   mtu 9214\n!\ninterface Ethernet2\n   description spine2-uplink\n!\ninterface Ethernet3\n   description server-a\n   mtu 1500\n!\ninterface Ethernet4\n   mtu 1500\n   description core-uplink\n\"\"\"\ncheck(\"bad_uplinks on a sample config\", bad_uplinks(_sample), [\"Ethernet2\", \"Ethernet4\"])\ncheck(\"report: what the first run fixed\", report, {\"leaf1\": [\"Ethernet2\"], \"leaf2\": [\"Ethernet1\"], \"leaf3\": \"unreachable\", \"leaf4\": \"login failed\"})\n_again = fix_fabric(hosts)\ncheck(\"a second run finds nothing left to fix\", [_again.get(\"leaf1\"), _again.get(\"leaf2\")], [[], []])\nwith login(\"leaf1\") as _c:\n    _saved, _run = _c.send_command(\"show startup-config\"), _c.send_command(\"show running-config\")\ncheck(\"leaf1 Ethernet2 is fixed and saved\", bad_uplinks(_saved), [])\ncheck(\"server ports are untouched\", _run.count(\"mtu 9214\"), 2)\nwith login(\"leaf2\") as _c:\n    check(\"leaf2 Ethernet1 is fixed and saved\", \"mtu 1500\" in _c.send_command(\"show startup-config\"), False)\n",
+     "hints": [
+      "Remember which interface you're under: <code>current = line.split()[1]</code> when a line starts with <code>interface </code>. Or cut the config at each <code>!</code> with <code>config.split(\"!\")</code> and look at one block at a time.",
+      "A block is a bad uplink when it has <code>uplink</code> in its description and no <code>mtu 9214</code> line.",
+      "In <code>fix_fabric</code>, put the login in a <code>try</code> with two <code>except</code> parts. Send <code>[f\"interface {intf}\", \"mtu 9214\"]</code> for each bad one, then save once."
+     ]
+    }
+   ],
+   "quiz": [
+    {
+     "id": "netmiko-quiz-connect",
+     "prompt": "Fill the blanks so it logs in, prints the prompt (leaf1#), and logs out by itself at the end",
+     "code": "with ConnectHandler({0}leaf1) as conn:\n    print(conn.{1}())",
+     "tokens": [
+      "**",
+      "*",
+      "find_prompt",
+      "disconnect"
+     ],
+     "answer": [
+      "**",
+      "find_prompt"
+     ],
+     "setup": "from netmiko import ConnectHandler\n\nleaf1 = {\n    \"device_type\": \"arista_eos\",\n    \"host\": \"10.0.0.11\",\n    \"username\": \"netops\",\n    \"password\": \"lab123\",\n}\n",
+     "note": "<ul><li><code>with ConnectHandler(...) as conn:</code> logs out for you when the indented part ends.</li><li><code>**leaf1</code> passes each key and value in the dict as a named setting. <code>*leaf1</code> passes only the keys.</li><li><code>conn.find_prompt()</code> returns the prompt. <code>conn.disconnect()</code> logs out and returns None.</li></ul>",
+     "given": {
+      "Already set for you": "from netmiko import ConnectHandler\n\nleaf1 = {\n    \"device_type\": \"arista_eos\",\n    \"host\": \"10.0.0.11\",\n    \"username\": \"netops\",\n    \"password\": \"lab123\",\n}\n"
+     },
+     "type": "tap_fill"
+    },
+    {
+     "id": "netmiko-quiz-text",
+     "prompt": "What does this print?",
+     "code": "with ConnectHandler(**leaf1) as conn:\n    output = conn.send_command(\"show interfaces status\")\nprint(type(output).__name__)",
+     "options": [
+      "str",
+      "list",
+      "dict",
+      "NoneType"
+     ],
+     "answer": 0,
+     "setup": "from netmiko import ConnectHandler\n\nleaf1 = {\n    \"device_type\": \"arista_eos\",\n    \"host\": \"10.0.0.11\",\n    \"username\": \"netops\",\n    \"password\": \"lab123\",\n}\n",
+     "note": "<ul><li><code>conn.send_command(\"show ...\")</code> runs one show command and gives back its output as one piece of text.</li><li><code>type(x).__name__</code> is the name of x's type: <code>str</code> is text, <code>list</code> is a list and <code>dict</code> is a dict.</li></ul>",
+     "given": {
+      "Already set for you": "from netmiko import ConnectHandler\n\nleaf1 = {\n    \"device_type\": \"arista_eos\",\n    \"host\": \"10.0.0.11\",\n    \"username\": \"netops\",\n    \"password\": \"lab123\",\n}\n"
+     },
+     "type": "predict"
+    },
+    {
+     "id": "netmiko-quiz-errors",
+     "prompt": "leaf3 never answers. What does this print?",
+     "code": "try:\n    login(\"leaf3\")\n    print(\"ok\")\nexcept NetmikoAuthenticationException:\n    print(\"refused\")\nexcept NetmikoTimeoutException:\n    print(\"silent\")",
+     "options": [
+      "silent",
+      "refused",
+      "ok",
+      "ok silent"
+     ],
+     "answer": 0,
+     "setup": "from netmiko import ConnectHandler\nfrom netmiko import NetmikoTimeoutException, NetmikoAuthenticationException\n\ndef login(host):\n    return ConnectHandler(\n        device_type=\"arista_eos\", host=host,\n        username=\"netops\", password=\"lab123\",\n    )\n",
+     "note": "<ul><li><code>login(host)</code> logs in to a device and gives you the connection.</li><li><code>NetmikoTimeoutException</code> means no answer. <code>NetmikoAuthenticationException</code> means the login was refused.</li><li>When a line in <code>try</code> raises an error, Python skips the rest of the <code>try</code> and runs the matching <code>except</code>.</li></ul>",
+     "given": {
+      "Already set for you": "login(host)\n# logs in to a device and\n# returns the connection",
+      "The devices": "leaf1  answers\nleaf2  answers\nleaf3  is unreachable"
+     },
+     "type": "predict"
+    },
+    {
+     "id": "netmiko-quiz-config",
+     "prompt": "This should add the NTP server to leaf2 and print ntp server 10.9.9.1. It prints an empty line. Tap the broken line.",
+     "code": "with login(\"leaf2\") as conn:\n    conn.send_command(\"ntp server 10.9.9.1\")\n    print(conn.send_command(\"show running-config | include ntp\"))",
+     "bug_line": 1,
+     "fixed_line": "    conn.send_config_set([\"ntp server 10.9.9.1\"])",
+     "explanation": "send_command never enters config mode, so the device rejects the line.",
+     "setup": "from netmiko import ConnectHandler\nfrom netmiko import NetmikoTimeoutException, NetmikoAuthenticationException\n\ndef login(host):\n    return ConnectHandler(\n        device_type=\"arista_eos\", host=host,\n        username=\"netops\", password=\"lab123\",\n    )\n",
+     "note": "<ul><li><code>send_command</code> is for show commands. <code>send_config_set</code> enters config mode, sends the lines in a list and leaves config mode.</li><li><code>show running-config | include ntp</code> gives only the lines that contain ntp.</li></ul>",
+     "given": {
+      "Already set for you": "login(host)\n# logs in to a device and\n# returns the connection",
+      "leaf2's ntp config": "(none)"
+     },
+     "type": "spot_bug"
+    },
+    {
+     "id": "netmiko-quiz-code",
+     "prompt": "Make sure <code>Ethernet1</code> has <code>mtu 9214</code> on every device. If it doesn't, send the lines in <code>FIX</code>, save the config and add the host to <code>fixed</code>. If it's already right, leave it alone. If a device doesn't answer, add it to <code>skipped</code> and carry on. The result should be fixed: <code>[\"leaf2\"]</code> and skipped: <code>[\"leaf3\"]</code>.",
+     "starter": "from netmiko import ConnectHandler\nfrom netmiko import NetmikoTimeoutException, NetmikoAuthenticationException\n\ndef login(host):\n    return ConnectHandler(\n        device_type=\"arista_eos\", host=host,\n        username=\"netops\", password=\"lab123\",\n    )\n\n\nFIX = [\"interface Ethernet1\", \"mtu 9214\"]\n\nfixed = []\nskipped = []\nfor host in [\"leaf1\", \"leaf2\", \"leaf3\"]:\n    # your code here\n    pass\n\nprint(\"fixed:\", fixed)\nprint(\"skipped:\", skipped)\n",
+     "solution": "from netmiko import ConnectHandler\nfrom netmiko import NetmikoTimeoutException, NetmikoAuthenticationException\n\ndef login(host):\n    return ConnectHandler(\n        device_type=\"arista_eos\", host=host,\n        username=\"netops\", password=\"lab123\",\n    )\n\n\nFIX = [\"interface Ethernet1\", \"mtu 9214\"]\n\nfixed = []\nskipped = []\nfor host in [\"leaf1\", \"leaf2\", \"leaf3\"]:\n    try:\n        with login(host) as conn:\n            section = conn.send_command(\"show running-config | section Ethernet1\")\n            if \"mtu 9214\" not in section:\n                conn.send_config_set(FIX)\n                conn.save_config()\n                fixed.append(host)\n    except NetmikoTimeoutException:\n        skipped.append(host)\n\nprint(\"fixed:\", fixed)\nprint(\"skipped:\", skipped)\n",
+     "checks": "check(\"fixed\", fixed, [\"leaf2\"])\ncheck(\"skipped\", skipped, [\"leaf3\"])\nwith login(\"leaf2\") as _c:\n    _start = _c.send_command(\"show startup-config\")\ncheck(\"leaf2's saved config has no mtu 1500 left\", \"mtu 1500\" in _start, False)\n",
+     "hints": [
+      "Replace pass with a try. Inside it: with login(host) as conn: and read the Ethernet1 section.",
+      "if \"mtu 9214\" not in section: then send_config_set(FIX), save_config() and fixed.append(host)",
+      "except NetmikoTimeoutException: skipped.append(host)"
+     ],
+     "alternatives": [],
+     "setup": "",
+     "note": "<ul><li><code>conn.send_command(\"show running-config | section Ethernet1\")</code> returns that interface's config as text.</li><li><code>conn.send_config_set(FIX)</code> sends the lines, and <code>conn.save_config()</code> saves them.</li><li><code>NetmikoTimeoutException</code> is raised when a device doesn't answer.</li></ul>",
      "given": {},
      "type": "code"
     }

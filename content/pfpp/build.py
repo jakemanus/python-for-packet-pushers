@@ -12,7 +12,7 @@ from pathlib import Path
 
 from pfpp import harness
 from pfpp.harness import run
-from pfpp.schema import AnotherWay, Course, Explain, validate, value_of
+from pfpp.schema import SIMULATED, AnotherWay, Course, Explain, validate, value_of
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent.parent / "public" / "course.json"
@@ -34,7 +34,8 @@ def _step_dict(step):
 def export(course: Course) -> str:
     data = {
         "version": course.version,
-        "harness": Path(harness.__file__).read_text(encoding="utf-8"),
+        # the check runner plus the simulated libraries it makes importable
+        "harness": Path(harness.__file__).read_text(encoding="utf-8") + f"\n\nsimulate({SIMULATED!r})\n",
         "units": [
             {
                 "id": u.id,

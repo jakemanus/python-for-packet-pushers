@@ -8,6 +8,7 @@ import contextlib
 import io
 import sys
 import traceback
+import types
 
 LEARNER_FILE = "<your code>"
 
@@ -86,12 +87,30 @@ def _describe_error(exc, sources):
     }
 
 
+_SIMULATED = {}  # module name -> compiled source
+
+
+def simulate(modules):
+    """Stand-ins for libraries that need a network (name -> Python source), importable by learner code."""
+    for name, source in modules.items():
+        _SIMULATED[name] = compile(source, f"<{name}>", "exec")
+
+
+def fresh_simulators():
+    """Put every simulated module back to its starting state, so no run sees what the last one changed."""
+    for name, compiled in _SIMULATED.items():
+        module = types.ModuleType(name)
+        sys.modules[name] = module
+        exec(compiled, module.__dict__)
+
+
 def run(code, checks, setup=""):
     """Execute setup, then code, then checks. Never raises.
 
     Returns {"ok", "stdout", "error", "checks": [{"name", "passed", "got", "expected"}]}.
     """
     results = []
+    fresh_simulators()
 
     def check(name, got, expected):
         results.append({"name": name, "passed": got == expected, "got": repr(got), "expected": repr(expected)})
