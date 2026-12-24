@@ -52,6 +52,8 @@ def export(course: Course) -> str:
         "drills": [{"id": d.id, "title": d.title, "levels": [_step_dict(s) for s in d.levels]} for d in course.drills],
         "drills_unlock_after": course.drills_unlock_after,
         "rewrites": [{**_step_dict(r.step()), "of": r.of, "when_to_use": r.when_to_use} for r in course.rewrites],
+        "incidents": [dataclasses.asdict(ticket) for ticket in course.incidents],
+        "incidents_unlock_after": course.incidents_unlock_after,
     }
     return json.dumps(data, indent=1, ensure_ascii=False) + "\n"
 

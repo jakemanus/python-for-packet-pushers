@@ -202,6 +202,9 @@ class Course:
     drills: list[Drill] = field(default_factory=list)
     drills_unlock_after: str = ""  # unit id: drills join review once this unit is finished
     rewrites: list[Rewrite] = field(default_factory=list)
+    # Daily incident tickets, one a day in turn. Same shape as a lab, solvable with the unit below alone.
+    incidents: list[Lab] = field(default_factory=list)
+    incidents_unlock_after: str = ""  # unit id: tickets open once this unit is finished
 
 
 # ------------------------------------------------------------------ validation
@@ -330,6 +333,15 @@ def _validate_step(step):
         _fail(getattr(step, "id", "?"), f"unknown step type {type(step).__name__}")
 
 
+def _validate_lab(lab):
+    if len(lab.hints) > MAX_HINTS:
+        _fail(lab.id, f"at most {MAX_HINTS} hints")
+    _check_runnable(lab.id, "solution", lab.solution, lab.checks, files=lab.files)
+    with _in_dir_with(lab.files):
+        if run(lab.starter, lab.checks)["ok"]:
+            _fail(lab.id, "starter already passes its checks")
+
+
 def validate(course: Course) -> None:
     """Raise ContentError on the first broken piece of content."""
     seen: set[str] = set()
@@ -360,12 +372,7 @@ def validate(course: Course) -> None:
                 _validate_step(step)
         for lab in unit.labs:
             claim(lab.id)
-            if len(lab.hints) > MAX_HINTS:
-                _fail(lab.id, f"at most {MAX_HINTS} hints")
-            _check_runnable(lab.id, "solution", lab.solution, lab.checks, files=lab.files)
-            with _in_dir_with(lab.files):
-                if run(lab.starter, lab.checks)["ok"]:
-                    _fail(lab.id, "starter already passes its checks")
+            _validate_lab(lab)
 
     if course.drills and course.drills_unlock_after not in {u.id for u in course.units}:
         _fail("drills", f"drills_unlock_after must name a unit, not {course.drills_unlock_after!r}")
@@ -391,3 +398,9 @@ def validate(course: Course) -> None:
             _fail(r.id, f"unknown style {unknown}")
         _check_runnable(r.id, "starter (it should be a working answer)", r.starter, r.checks, setup=r.setup)
         _validate_step(r.step())
+
+    if course.incidents and course.incidents_unlock_after not in {u.id for u in course.units}:
+        _fail("incidents", f"incidents_unlock_after must name a unit, not {course.incidents_unlock_after!r}")
+    for ticket in course.incidents:
+        claim(ticket.id)
+        _validate_lab(ticket)

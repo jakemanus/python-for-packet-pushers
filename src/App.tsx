@@ -9,6 +9,8 @@ import { GoalPicker, TodayStatus } from './home/Today'
 import { Celebration, type Moment } from './celebrate/Celebration'
 import { Profile } from './profile/Profile'
 import { review } from './engine/review'
+import { incident } from './engine/incident'
+import { IncidentCard } from './home/IncidentCard'
 import { REVIEW_LESSON_ID, reviewLesson, reviewRecorder } from './review/session'
 import { localDay } from './engine/daily'
 import type { QuizResult } from './engine/quiz'
@@ -45,12 +47,13 @@ export default function App({
   const [runner, setRunner] = useState<PythonRunner | null>(null)
   const [playing, setPlaying] = useState<Lesson | null>(null)
   const [playingLab, setPlayingLab] = useState<Lab | null>(null)
+  const [ticketDay, setTicketDay] = useState<string | null>(null) // set while playingLab is the daily ticket
   const [playRecord, setPlayRecord] = useState<{ fn: (e: ProgressEvent) => Promise<void> | void } | null>(null)
   const [pickingGoal, setPickingGoal] = useState(false)
   const [view, setView] = useState<'home' | 'profile'>('home')
   // set when a lesson starts, so its end can be compared with how things stood before
   const [before, setBefore] = useState<
-    { lesson: Lesson | null; lab?: Lab; xp: number; rank: string; goalMet: boolean; quiz?: { unit: Unit; result: () => QuizResult } } | null
+    { lesson: Lesson | null; lab?: Lab; ticket?: boolean; xp: number; rank: string; goalMet: boolean; quiz?: { unit: Unit; result: () => QuizResult } } | null
   >(null)
   const [finished, setFinished] = useState<typeof before>(null)
   const [momentIndex, setMomentIndex] = useState(0)
@@ -139,8 +142,18 @@ export default function App({
     setPlayRecord({ fn: rec })
     setPlaying(lesson)
   }
-  const startLab = (lab: Lab) => {
-    if (state && day) setBefore({ lesson: null, lab, xp: state.xp, rank: state.rank.name, goalMet: day.today.met })
+  const ticket = course
+    ? incident(
+        { units: course.units, incidents: course.incidents ?? [], incidentsUnlockAfter: course.incidents_unlock_after ?? '' },
+        events, clock(), timeZone,
+      )
+    : null
+  const ticketLab = course?.incidents?.find((i) => i.id === ticket?.id)
+  const ticketNeeds = course?.units.find((u) => u.id === course.incidents_unlock_after)
+
+  const startLab = (lab: Lab, forDay: string | null = null) => {
+    if (state && day) setBefore({ lesson: null, lab, ticket: forDay !== null, xp: state.xp, rank: state.rank.name, goalMet: day.today.met })
+    setTicketDay(forDay)
     setPlayingLab(lab)
   }
   const startQuiz = (unit: Unit) => {
@@ -152,6 +165,7 @@ export default function App({
     return (
       <LabPlayer
         lab={playingLab}
+        ticketDay={ticketDay ?? undefined}
         runner={runner}
         record={record}
         clock={clock}
@@ -186,7 +200,7 @@ export default function App({
   const moments: Moment[] = []
   if (finished && state && day) {
     const xp = state.xp - finished.xp
-    if (finished.lab) moments.push({ kind: 'lab', title: finished.lab.title, xp })
+    if (finished.lab) moments.push({ kind: finished.ticket ? 'incident' : 'lab', title: finished.lab.title, xp })
     else if (finished.quiz) moments.push({ kind: 'quiz', unit: finished.quiz.unit.title, ...finished.quiz.result(), xp })
     else if (finished.lesson?.id === REVIEW_LESSON_ID) moments.push({ kind: 'review', xp })
     else if (finished.lesson) moments.push({ kind: 'lesson', title: finished.lesson.title, xp })
@@ -253,6 +267,15 @@ export default function App({
         {!course && !error && <p className="notice">Loading lessons…</p>}
         {course && state && selected && (
           <>
+            {ticket && ticketLab && (
+              <IncidentCard
+                title={ticketLab.title}
+                status={ticket.status}
+                needs={ticketNeeds?.title ?? ''}
+                disabled={!runner}
+                onOpen={() => startLab(ticketLab, ticket.day)}
+              />
+            )}
             <SkillMap units={course.units} progress={state} selectedId={selected.id} onSelect={setSelectedId} />
             <h2 className="lessons-heading">{selected.title}</h2>
             {selected.lessons.length === 0 && (selected.labs ?? []).length === 0 && (
@@ -272,7 +295,7 @@ export default function App({
               </ol>
             )}
             {(selected.labs ?? []).length > 0 && (
-              <LabList unit={selected} units={course.units} state={state} onStart={startLab} disabled={!runner} />
+              <LabList unit={selected} units={course.units} state={state} onStart={(lab) => startLab(lab)} disabled={!runner} />
             )}
             {selected.quiz && selected.quiz.length > 0 && state.units[selected.id] === 'current' && (
               <div className="testout">

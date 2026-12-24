@@ -38,7 +38,11 @@ export type Lab = {
 }
 export type Unit = { id: string; title: string; host: string; lessons: Lesson[]; labs: Lab[]; quiz?: Step[] }
 export type Drill = { id: string; title: string; levels: CodeStep[] }
-export type Course = { version: number; harness: string; units: Unit[]; drills?: Drill[]; drills_unlock_after?: string; rewrites?: Rewrite[] }
+export type Course = {
+  version: number; harness: string; units: Unit[]; drills?: Drill[]; drills_unlock_after?: string; rewrites?: Rewrite[]
+  /** The daily incident tickets: same shape as a lab, one a day in turn. */
+  incidents?: Lab[]; incidents_unlock_after?: string
+}
 
 function fail(why: string): never {
   throw new Error(`course.json: ${why}`)
