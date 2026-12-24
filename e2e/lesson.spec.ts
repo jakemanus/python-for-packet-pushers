@@ -1,5 +1,5 @@
 import { devices, expect, test } from '@playwright/test'
-import { check, closeCelebrations, expectPass, next, playToCodeStep, replaceCode } from './lesson1'
+import { check, closeCelebrations, expectPass, next, playToCodeStep, replaceCode, selectAll } from './lesson1'
 
 test('a guest finishes lesson 1 by tapping and writing real Python', async ({ page }) => {
   test.setTimeout(150_000) // first Pyodide load downloads ~10 MB
@@ -99,7 +99,7 @@ test('the phone editor: typing, auto-indent, auto-close and the key bar', async 
 
   const editor = page.getByRole('textbox', { name: /your code/i })
   await editor.click()
-  await page.keyboard.press('ControlOrMeta+a')
+  await selectAll(page)
   await page.keyboard.press('Delete')
   // type like a person: Android's keyboard path handles Enter a beat after the key
   await page.keyboard.type('device = "spine2"\nasn = 65001\nif asn:\nmsg = f"{device} uses AS{asn}"', { delay: 40 })
@@ -131,7 +131,7 @@ test.describe('on a PC', () => {
     await playToCodeStep(page)
     const editor = page.getByRole('textbox', { name: /your code/i })
     await editor.click()
-    await page.keyboard.press('ControlOrMeta+a')
+    await selectAll(page)
     await page.keyboard.type('device = "spine2"\nasn = 65001\nmsg = f"{device} uses AS{asn}')
     await page.keyboard.press('ControlOrMeta+Enter')
     await expect(page.getByText(/all checks passed/i)).toBeVisible({ timeout: 60_000 })

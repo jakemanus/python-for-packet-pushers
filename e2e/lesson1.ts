@@ -13,10 +13,16 @@ export async function expectPass(page: Page) {
 }
 
 /** Replace everything in the editor. fill() alone can leave the starter behind on CI's Chromium. */
+/** The editor follows the device the page thinks it's on, so an iPhone selects all with Cmd even when the test runs on Linux. */
+export async function selectAll(page: Page) {
+  const apple = await page.evaluate(() => /iPhone|iPad|Mac/.test(navigator.userAgent))
+  await page.keyboard.press(apple ? 'Meta+a' : 'Control+a')
+}
+
 export async function replaceCode(page: Page, text: string) {
   const editor = page.getByRole('textbox', { name: /your code/i })
   await editor.click()
-  await page.keyboard.press('ControlOrMeta+a')
+  await selectAll(page)
   await page.keyboard.press('Delete')
   await expect(editor.locator('.cm-line')).toHaveCount(1)
   await expect(editor).toHaveText('')
