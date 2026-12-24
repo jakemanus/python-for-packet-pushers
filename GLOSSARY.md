@@ -8,6 +8,7 @@
 - **Event**: an append-only record of something the learner did; all progress is derived from events.
 - **Daily goal**: XP target per day (Casual, Regular, Serious).
 - **Streak / freeze**: consecutive days hitting the goal; a freeze is earned per full week and covers one missed day (max 2 banked).
+- **Weekly streak**: optional; the streak counts Monday-to-Sunday weeks that reach the weekly goal (5 daily goals). No freezes: the week absorbs missed days.
 - **Review queue**: items due for spaced repetition (Leitner boxes).
 - **Incident ticket**: the daily bonus puzzle.
 - **Rank**: NOC Tech, Network Engineer, Senior Network Engineer, Automation Engineer.

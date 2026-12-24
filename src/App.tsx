@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import './App.css'
 import { type Course, type Lab, type Lesson, type Unit, fetchCourse } from './course/course'
-import { type ProgressEvent, progress } from './engine/engine'
+import { type ProgressEvent, type StreakMode, progress } from './engine/engine'
 import { QUIZ } from './engine/config'
-import { daily as dailyStatus } from './engine/daily'
+import { daily as dailyStatus, followedStreak } from './engine/daily'
 import { SkillMap } from './home/SkillMap'
 import { GoalPicker, TodayStatus } from './home/Today'
 import { Celebration, type Moment } from './celebrate/Celebration'
@@ -139,6 +139,11 @@ export default function App({
     await record({ id: newEventId(), at: clock().toISOString(), type: 'goal_set', goal })
   }
 
+  const pickMode = async (mode: StreakMode) => {
+    setPickingGoal(false)
+    await record({ id: newEventId(), at: clock().toISOString(), type: 'streak_mode_set', mode })
+  }
+
   const exportData = async () => {
     if (!course || !store) throw new Error('still loading')
     const complete = await sync() // so progress from the learner's other devices is in the file
@@ -163,7 +168,7 @@ export default function App({
   const startLesson = (
     lesson: Lesson, rec: (e: ProgressEvent) => Promise<void> | void = record, quiz?: { unit: Unit; result: () => QuizResult },
   ) => {
-    if (state && day) setBefore({ lesson, xp: state.xp, rank: state.rank.name, goalMet: day.today.met, quiz })
+    if (state && day) setBefore({ lesson, xp: state.xp, rank: state.rank.name, goalMet: followedStreak(day).met, quiz })
     setPlayRecord({ fn: rec })
     setPlaying(lesson)
   }
@@ -177,7 +182,7 @@ export default function App({
   const ticketNeeds = course?.units.find((u) => u.id === course.incidents_unlock_after)
 
   const startLab = (lab: Lab, forDay: string | null = null) => {
-    if (state && day) setBefore({ lesson: null, lab, ticket: forDay !== null, xp: state.xp, rank: state.rank.name, goalMet: day.today.met })
+    if (state && day) setBefore({ lesson: null, lab, ticket: forDay !== null, xp: state.xp, rank: state.rank.name, goalMet: followedStreak(day).met })
     setTicketDay(forDay)
     setPlayingLab(lab)
   }
@@ -229,7 +234,8 @@ export default function App({
     else if (finished.quiz) moments.push({ kind: 'quiz', unit: finished.quiz.unit.title, ...finished.quiz.result(), xp })
     else if (finished.lesson?.id === REVIEW_LESSON_ID) moments.push({ kind: 'review', xp })
     else if (finished.lesson) moments.push({ kind: 'lesson', title: finished.lesson.title, xp })
-    if (!finished.goalMet && day.today.met) moments.push({ kind: 'goal', goal: day.goal, streak: day.streak })
+    const followed = followedStreak(day)
+    if (!finished.goalMet && followed.met) moments.push({ kind: 'goal', ...followed })
     if (state.rank.name !== finished.rank) moments.push({ kind: 'rank', name: state.rank.name })
   }
   const moment = moments[momentIndex]
@@ -253,6 +259,7 @@ export default function App({
         daily={day}
         today={localDay(clock(), timeZone)}
         onPickGoal={pickGoal}
+        onPickMode={pickMode}
         onBack={() => setView('home')}
         onInstall={pwaState?.canInstall ? () => void pwa?.install() : undefined}
         account={
@@ -281,7 +288,12 @@ export default function App({
           )}
         </div>
         {day && goalChosen && <TodayStatus daily={day} onOpenGoal={() => setPickingGoal(!pickingGoal)} />}
-        {day && (!goalChosen || pickingGoal) && <GoalPicker current={goalChosen ? day.goal : undefined} onPick={pickGoal} />}
+        {day && (!goalChosen || pickingGoal) && (
+          <GoalPicker
+            current={goalChosen ? day.goal : undefined} onPick={pickGoal}
+            mode={day.mode} onPickMode={goalChosen ? pickMode : undefined}
+          />
+        )}
         <p className="tagline">Bring each link up by finishing the device below it.</p>
       </header>
 

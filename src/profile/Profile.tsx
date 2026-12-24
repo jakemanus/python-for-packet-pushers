@@ -1,7 +1,7 @@
 // The learner's profile: streak, XP, rank badges, lessons done, active-days calendar, weekly totals.
 import { RANKS } from '../engine/config'
-import { type Daily, addDays, weekOf, weeklyTotals } from '../engine/daily'
-import type { Rank } from '../engine/engine'
+import { type Daily, addDays, followedStreak, weekOf, weeklyTotals } from '../engine/daily'
+import type { Rank, StreakMode } from '../engine/engine'
 import { GoalPicker } from '../home/Today'
 import { AccountPanel } from '../account/AccountPanel'
 import { YourData } from '../account/YourData'
@@ -17,6 +17,7 @@ type Props = {
   daily: Daily
   today: string
   onPickGoal: (goal: number) => void
+  onPickMode: (mode: StreakMode) => void
   onBack: () => void
   /** Set while the browser can install the app. */
   onInstall?: () => void
@@ -42,6 +43,7 @@ function nextRankNeeds(p: Props): string | null {
 
 export function Profile(p: Props) {
   const earnedIndex = RANKS.findIndex((r) => r.name === p.rank.name)
+  const { per, streak } = followedStreak(p.daily)
   const goalDays = new Set(p.daily.goalDays)
   const start = addDays(weekOf(p.today), -7 * (WEEKS - 1))
   const weeks = weeklyTotals(p.daily.xpByDay, p.today, 4)
@@ -65,7 +67,7 @@ export function Profile(p: Props) {
       {p.onInstall && <InstallCard onInstall={p.onInstall} />}
 
       <ul className="profile__stats">
-        <li>{p.daily.streak} day streak</li>
+        <li>{streak} {per} streak</li>
         <li>{p.xp} XP</li>
         <li>{p.lessonsDone} lesson{p.lessonsDone === 1 ? '' : 's'} done</li>
       </ul>
@@ -132,7 +134,7 @@ export function Profile(p: Props) {
         </ul>
       </section>
 
-      <GoalPicker current={p.daily.goal} onPick={p.onPickGoal} />
+      <GoalPicker current={p.daily.goal} onPick={p.onPickGoal} mode={p.daily.mode} onPickMode={p.onPickMode} />
 
       {p.yourData && <YourData {...p.yourData} />}
     </main>
