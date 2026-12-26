@@ -79,7 +79,7 @@ jobs:
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:e2e
         env:
-          BASE_PATH: /python-for-packet-pushers/
+          BASE_PATH: /pythernet/
       - if: failure()
         uses: actions/upload-artifact@v7
         with:

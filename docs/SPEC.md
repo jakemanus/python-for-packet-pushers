@@ -113,5 +113,5 @@ I'm a network engineer learning Python. Apps like Mimo and Brilliant are fun and
 
 ## Further Notes
 
-- The app was first called "Python for Packet Pushers". It was renamed Pythernet on 2026-12-24 because Packet Pushers is an active networking media brand (#31). The repository, web address and on-device database keep the old name so installed copies and saved progress carry on.
+- The app was first called "Python for Packet Pushers". It was renamed Pythernet on 2026-12-24 because Packet Pushers is an active networking media brand (#31). The repository and web address followed on 2026-12-26 (`jakemanus.github.io/pythernet/`). The on-device database keeps the old name so saved progress carries on.
 - Existing CoreWeave-Prep files stay untouched; the new repo copies and migrates content from them.

@@ -30,8 +30,8 @@ describe('parseCourse', () => {
 describe('fetchCourse', () => {
   it('loads course.json relative to the app base path', async () => {
     const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify(minimal)))
-    const course = await fetchCourse('/python-for-packet-pushers/', fetcher)
-    expect(fetcher).toHaveBeenCalledWith('/python-for-packet-pushers/course.json')
+    const course = await fetchCourse('/pythernet/', fetcher)
+    expect(fetcher).toHaveBeenCalledWith('/pythernet/course.json')
     expect(course.version).toBe(1)
   })
 
