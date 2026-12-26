@@ -29,7 +29,7 @@ A phone-first, gamified app that teaches Python through network engineering. Rea
 
 ### Issue tracker
 
-GitHub Issues on jakemanus/python-for-packet-pushers. See `docs/agents/issue-tracker.md`.
+GitHub Issues on jakemanus/pythernet. See `docs/agents/issue-tracker.md`.
 
 ### Domain docs
 

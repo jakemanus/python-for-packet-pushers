@@ -6,7 +6,7 @@ export type PushKeys = { publicKey: string; privateKey: JsonWebKey }
 export type PushTarget = { endpoint: string; p256dh: string; auth: string }
 
 /** Push services want a way to look up the sender: the app's address. */
-const CONTACT = 'https://jakemanus.github.io/python-for-packet-pushers/'
+const CONTACT = 'https://jakemanus.github.io/pythernet/'
 const KEEP_FOR = 3 * 60 * 60 // seconds a push service holds a reminder for a phone that's off
 const RECORD_SIZE = 4096
 const P256 = { namedCurve: 'P-256' }

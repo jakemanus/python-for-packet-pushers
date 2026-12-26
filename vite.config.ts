@@ -5,7 +5,7 @@ import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { viteStaticCopy } from 'vite-plugin-static-copy'
 
-// Served from https://<user>.github.io/python-for-packet-pushers/ in production.
+// Served from https://<user>.github.io/pythernet/ in production.
 const base = process.env.BASE_PATH ?? '/'
 // Python's folder carries its version, so an update never mixes old and new files.
 const pyodideVersion = (JSON.parse(readFileSync('node_modules/pyodide/package.json', 'utf8')) as { version: string }).version
